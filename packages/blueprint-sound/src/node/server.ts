@@ -3,6 +3,7 @@
  *
  *   /                  the served folder (the Player by default)
  *   /blueprint-sound/  the package's own dist/: blueprint-sound.iife.js, packs/…
+ *   /packs/…           the served folder's packs/, or else the package's dist/packs/
  *   /qr                a page with QR codes for phones
  *   /simdata           WebSocket proxy to SimData (the core finds it on its own)
  *
@@ -11,17 +12,24 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { lanAddresses, type LanAddress } from './network.js';
 import { qrPage } from './qr-page.js';
 import { createSimDataProxy, refuse, type ProxyHooks, type SimDataProxy } from './simdata-proxy.js';
 import type { SimDataState } from './simdata-status.js';
-import { NO_STORE, sendHtml, sendText, serveStatic } from './static-files.js';
+import { existsInside, NO_STORE, sendHtml, sendText, serveStatic } from './static-files.js';
 
 /** Where the package's dist/ is served, for pages that load the toolkit with no internet. */
 export const TOOLKIT_PREFIX = '/blueprint-sound';
 export const SIMDATA_PATH = '/simdata';
 export const QR_PATH = '/qr';
+/**
+ * Packs (the starter drone pack) live once, in the package's dist/packs/. A
+ * request under /packs/ that the served folder can't answer is served from
+ * there, so the Player and students' own pages find packs/drone-starter/.
+ */
+export const PACKS_PREFIX = '/packs';
 
 export interface ServeHooks extends ProxyHooks {
   /** A request for a file that does not exist (handy when a phone page breaks). */
@@ -113,6 +121,12 @@ export async function startServer(opts: ServeOptions): Promise<ServeHandle> {
         return;
       }
       const result = await serveStatic(req, res, { root: opts.toolkitDir, path: path.slice(TOOLKIT_PREFIX.length), rawPath, search });
+      if (result === 'not-found') hooks.notFound?.(path);
+      return;
+    }
+    if (opts.toolkitDir && (path === PACKS_PREFIX || path.startsWith(PACKS_PREFIX + '/')) && !(await existsInside(opts.folder, path))) {
+      const packs = join(opts.toolkitDir, 'packs');
+      const result = await serveStatic(req, res, { root: packs, path: path.slice(PACKS_PREFIX.length) || '/', rawPath, search });
       if (result === 'not-found') hooks.notFound?.(path);
       return;
     }

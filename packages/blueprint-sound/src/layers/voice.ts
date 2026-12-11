@@ -20,6 +20,8 @@ export interface NoteOptions {
    * layers that hold a sound for as long as the Scene plays.
    */
   forceLoop?: boolean;
+  /** A node whose output (cents) is added to the note's detune: a layer's pitch. */
+  detune?: AudioNode;
 }
 
 export interface Voice {
@@ -69,10 +71,13 @@ function startZone(ctx: BaseAudioContext, zone: SampleZone, o: NoteOptions, dest
     env.connect(panner);
     out = panner;
   }
+  // Browsers without detune on buffer sources (old Safari) keep the note as it is.
+  const detune = o.detune && source.detune ? source.detune : null;
+  if (detune) o.detune!.connect(detune);
   source.connect(env);
   out.connect(destination);
   source.start(t);
-  return { source, env, panner, release: Math.max(MIN_RELEASE, zone.release ?? 0.2) };
+  return { source, env, panner, detune, release: Math.max(MIN_RELEASE, zone.release ?? 0.2) };
 }
 
 /** Play a note now or later. Returns null when the set has no zone at all. */
@@ -114,6 +119,13 @@ export function playNote(ctx: BaseAudioContext, set: SampleSet, o: NoteOptions, 
   };
   for (const p of parts) {
     p.source.onended = () => {
+      if (p.detune) {
+        try {
+          o.detune!.disconnect(p.detune);
+        } catch {
+          // The layer's pitch was unplugged first (the layer stopped).
+        }
+      }
       p.source.disconnect();
       p.env.disconnect();
       p.panner?.disconnect();

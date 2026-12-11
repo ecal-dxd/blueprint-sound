@@ -17,12 +17,5 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // Two pages: the Simple view (index.html, what students open first) and the Advanced view (advanced.html).
-    rolldownOptions: {
-      input: {
-        simple: fileURLToPath(new URL('./index.html', import.meta.url)),
-        advanced: fileURLToPath(new URL('./advanced.html', import.meta.url)),
-      },
-    },
   },
 });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <meta name="description" content="Build a Scene step by step: choose which part of SimData's simulated body moves which part of the sound.">
   <title>Blueprint Sound player</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%233765F6'/%3E%3C/svg%3E">
@@ -11,22 +11,38 @@
 <body class="simple">
   <canvas id="bg" class="bg" aria-hidden="true"></canvas>
 
-  <header class="bar">
-    <a class="brand" href="./">Blueprint Sound</a>
-    <nav class="views" aria-label="View">
-      <a href="./" aria-current="page">Simple</a>
-      <a href="./advanced.html">Advanced</a>
-    </nav>
-    <div class="bar-end">
-      <span id="pill" class="pill" data-pill="connecting">Connecting</span>
-      <button id="use-simdata" type="button" class="text-button" hidden>Use SimData</button>
-      <div class="volume">
-        <label for="volume" class="visually-hidden">Volume</label>
-        <svg class="volume-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>
-        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
-      </div>
+  <!-- Floats at the top right: the four body Presets, always in view, and a black
+       circle (SimData is live) that opens the rest: the connection, the volume, and
+       the key and scale of a Layers Scene. -->
+  <div id="menu" class="menu" data-open="false" data-connection="connecting">
+    <div class="menu-bar">
+      <div id="presets" class="menu-presets" role="group" aria-label="Body"></div>
+      <button id="menu-button" type="button" class="menu-button" aria-expanded="false" aria-controls="menu-panel">
+        <span class="visually-hidden">Menu, SimData: </span>
+        <span id="pill" class="visually-hidden">Connecting</span>
+      </button>
     </div>
-  </header>
+    <div id="menu-panel" class="menu-panel" hidden>
+      <div class="menu-group">
+        <p id="menu-connection" class="menu-connection"></p>
+        <p id="body-note" class="menu-note"></p>
+        <button id="use-simdata" type="button" class="menu-link" hidden>Use SimData instead</button>
+      </div>
+      <div class="menu-group">
+        <label for="volume" class="menu-label">Volume</label>
+        <input id="volume" class="menu-volume" type="range" min="0" max="1" step="0.01" value="0.8">
+      </div>
+      <section id="menu-scene" class="menu-group menu-scene" aria-labelledby="menu-scene-h" hidden>
+        <h2 id="menu-scene-h" class="menu-label">Key and scale of the melodies</h2>
+        <div id="key-scale" class="menu-key-scale" hidden>
+          <label for="scene-key" class="visually-hidden">Key</label>
+          <select id="scene-key"></select>
+          <label for="scene-scale" class="visually-hidden">Scale</label>
+          <select id="scene-scale"></select>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <p id="resume" class="resume" role="status" hidden>The phone paused the sound. Tap anywhere to bring it back.</p>
 
@@ -54,44 +70,10 @@
         <button id="welcome-simdata" type="button" class="text-button" hidden>Use SimData instead</button>
       </div>
     </section>
-
-    <section id="step-instrument" class="card hero" aria-labelledby="instrument-h" hidden>
-      <button id="back" type="button" class="text-button back">Back</button>
-      <h1 id="instrument-h">Choose an instrument</h1>
-      <p class="lead">Your Scene starts empty and silent. Then you add mappings one by one.</p>
-      <div class="field">
-        <label for="new-name">Scene name</label>
-        <input id="new-name" type="text" autocomplete="off" maxlength="80" value="My Scene">
-      </div>
-      <button id="layers-scene" type="button" class="choice choice-primary layers-choice">
-        <span class="choice-title">Layers <span class="badge">Your sounds</span></span>
-        <span class="choice-text">Each mapping adds its own sound: your files (WAV, MP3, a pack, a SoundFont, an SFZ) or a built-in tone.</span>
-      </button>
-      <p class="examples-label">Or start from an example instrument</p>
-      <div id="instrument-choices" class="instrument-grid" role="group" aria-labelledby="instrument-h"></div>
-    </section>
   </main>
 
-  <!-- The studio: library and Scene -->
+  <!-- The studio: the Scene (left) and the visualizer (right) -->
   <main id="studio" class="studio" hidden>
-    <div class="studio-head">
-      <div class="scene-title">
-        <label for="scene-name" class="visually-hidden">Scene name</label>
-        <input id="scene-name" type="text" autocomplete="off" maxlength="80">
-        <span id="instrument-tag" class="tag"></span>
-        <div id="key-scale" class="key-scale" hidden>
-          <label for="scene-key" class="visually-hidden">Key</label>
-          <select id="scene-key"></select>
-          <label for="scene-scale" class="visually-hidden">Scale</label>
-          <select id="scene-scale"></select>
-        </div>
-      </div>
-      <div class="head-actions">
-        <button id="save" type="button" class="button">Save Scene</button>
-        <button id="leave" type="button" class="button quiet">New or upload</button>
-      </div>
-    </div>
-
     <div id="sounds-note" class="status sounds-note" role="status" hidden>
       <span id="sounds-note-text"></span>
       <button id="sounds-note-action" type="button" class="button small">Add sounds</button>
@@ -102,45 +84,47 @@
       <button id="status-action" type="button" class="button small"></button>
     </div>
 
-    <section id="body" class="card body-card" aria-labelledby="body-h">
-      <div class="body-head">
-        <h2 id="body-h">Body</h2>
-        <p id="body-state" class="body-state"></p>
-      </div>
-      <div id="presets" class="presets" role="group" aria-labelledby="body-h"></div>
-      <p id="body-note" class="note"></p>
-    </section>
-
     <div class="studio-grid">
-      <section id="library" class="card library zone" data-zone="library" aria-labelledby="library-h">
+      <section id="scene" class="card scene" aria-labelledby="scene-h">
         <div class="zone-head">
-          <h2 id="library-h">Library</h2>
+          <h2 id="scene-h">Scene</h2>
           <div class="zone-actions">
-            <button id="add-sounds" type="button" class="button" hidden>Add sounds</button>
             <button id="new-mapping" type="button" class="button primary">New mapping</button>
           </div>
         </div>
-        <p id="library-empty" class="empty">No mappings yet. Create your first one, or start from a suggestion below.</p>
-        <ol id="library-list" class="lines"></ol>
+        <ol id="scene-list" class="lines"></ol>
+        <div id="scene-empty" class="scene-empty">
+          <p><strong>Your Scene is silent.</strong></p>
+          <p>Create your first mapping, or add a suggestion below.</p>
+        </div>
         <div id="suggestions" class="suggestions" hidden>
           <h3 id="suggestions-h"></h3>
           <ul id="suggestion-list" class="suggestion-list"></ul>
         </div>
-      </section>
-
-      <section id="scene" class="card scene zone" data-zone="scene" aria-labelledby="scene-h">
-        <div class="zone-head">
-          <h2 id="scene-h">Scene</h2>
-          <span id="scene-count" class="count"></span>
-        </div>
-        <p id="scene-hint" class="hint">Only what is in the Scene plays.</p>
-        <ol id="scene-list" class="lines"></ol>
-        <div id="scene-empty" class="drop-empty">
-          <p><strong>Your Scene is silent.</strong></p>
-          <p>Drag a mapping from the library here to hear it.</p>
-        </div>
         <p id="instrument-status" class="instrument-status" aria-live="polite"></p>
       </section>
+
+      <section id="visual" class="card visual" aria-labelledby="visual-h">
+        <div class="zone-head">
+          <h2 id="visual-h">Visualizer</h2>
+        </div>
+        <canvas id="visualizer" class="visualizer" aria-hidden="true" hidden></canvas>
+        <p id="visual-empty" class="scene-empty">Create a mapping: you will see the body and the sound move here.</p>
+      </section>
+    </div>
+
+    <!-- Float at the bottom: the Scene's name and New or upload on the left, Save Scene on the right. -->
+    <div class="scene-bar">
+      <div class="scene-bar-left">
+        <label for="scene-name" class="visually-hidden">Scene name</label>
+        <input id="scene-name" class="scene-name" type="text" autocomplete="off" maxlength="80">
+        <span id="instrument-tag" class="scene-instrument"></span>
+        <button id="leave" type="button" class="scene-bar-link">New or upload</button>
+      </div>
+      <div class="scene-bar-right">
+        <p id="save-error" class="scene-bar-error" role="alert" hidden></p>
+        <button id="save" type="button" class="scene-save">Save Scene</button>
+      </div>
     </div>
   </main>
 
@@ -159,33 +143,53 @@
       <div class="creator-head">
         <h2 id="creator-h">New mapping</h2>
         <button type="submit" class="icon-button" aria-label="Close" value="cancel">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
         </button>
       </div>
-      <div class="kind" role="radiogroup" aria-label="What kind of mapping">
-        <button type="button" class="kind-option" data-kind="signal" role="radio" aria-checked="true">
-          <span class="kind-title">A signal</span>
-          <span class="kind-text">changes all the time, like breath</span>
-        </button>
-        <button type="button" class="kind-option" data-kind="event" role="radio" aria-checked="false">
-          <span class="kind-title">An event</span>
-          <span class="kind-text">a moment, like a heartbeat</span>
-        </button>
+      <div class="creator-body">
+        <div class="creator-choices">
+          <div class="creator-step">
+            <div class="segmented kind" role="radiogroup" aria-label="What kind of mapping">
+              <button type="button" class="kind-option" data-kind="signal" role="radio" aria-checked="true">Signal</button>
+              <button type="button" class="kind-option" data-kind="event" role="radio" aria-checked="false">Event</button>
+            </div>
+            <p id="kind-hint" class="creator-hint"></p>
+          </div>
+          <div class="creator-step">
+            <h3 id="body-step" class="step-h">Body</h3>
+            <div id="body-choices" class="chips" role="group" aria-labelledby="body-step"></div>
+            <button id="more-body" type="button" class="text-button more">More</button>
+          </div>
+          <div class="creator-step">
+            <h3 id="sound-step" class="step-h">Sound</h3>
+            <div id="sound-choices" class="sound-choices" role="group" aria-labelledby="sound-step"></div>
+            <p id="sound-hint" class="creator-hint" aria-live="polite"></p>
+            <div id="sound-options" class="sound-options" hidden></div>
+          </div>
+        </div>
+        <section class="creator-live" aria-labelledby="live-title">
+          <div class="live-head">
+            <h3 id="live-title" class="live-title"></h3>
+            <p id="live-now" class="live-now" aria-live="off"></p>
+          </div>
+          <p id="body-hint" class="creator-hint" aria-live="polite"></p>
+          <canvas id="live-trace" class="live-trace" aria-hidden="true"></canvas>
+          <div id="live-all" class="live-all" hidden></div>
+          <p id="live-foot" class="live-foot"></p>
+        </section>
       </div>
-      <h3 class="step-h"><span class="step-n">1</span> <span id="body-step">Choose a part of the body</span></h3>
-      <div id="body-choices" class="choice-grid"></div>
-      <button id="more-body" type="button" class="text-button">Show more</button>
-      <p id="focus-warning" class="note warn" hidden>Focus measures activation, not good concentration: it is highest under Stress and lowest in Drowsiness.</p>
-      <h3 class="step-h"><span class="step-n">2</span> <span id="sound-step">Choose what it changes in the sound</span></h3>
-      <div id="sound-choices" class="choice-grid sound-grid"></div>
       <div class="creator-foot">
-        <p id="creator-preview" class="preview">Choose a part of the body.</p>
-        <button id="create" type="button" class="button primary" disabled>Create mapping</button>
+        <p id="creator-preview" class="preview" aria-live="polite"></p>
+        <button id="creator-hear" type="button" class="button hear" aria-pressed="true" hidden></button>
+        <button id="create" type="button" class="button primary" disabled>Create</button>
       </div>
     </form>
   </dialog>
 
-  <div id="coach" class="coach" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-undo" type="button" class="toast-undo">Undo</button>
+  </div>
 
   <script type="module" src="./src/simple/main.ts"></script>
 </body>

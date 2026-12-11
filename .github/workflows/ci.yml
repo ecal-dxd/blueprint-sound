@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run; every push to main
+# runs to the end, so each merged commit gets a result.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -31,8 +33,6 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      # --allow-pending: while a ticket's files have not landed on main yet
-      # (starter pack T09, serve T08), they are warnings, not failures.
-      # Before publishing, run `npm run release:check` without it (docs/release.md).
-      - run: npm run release:check -- --allow-pending
+      # Strict: T08 (serve) and T09 (starter pack) are on main, so a missing file is an error.
+      - run: npm run release:check
       # The site is built and checked by pages.yml, on pull requests too.

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Blueprint Sound: design system</title>
+  <!-- Dev only (npm run dev:player, then /design.html): every token and component of the light identity on one page. Not part of the build. -->
+  <style>
+    body { margin: 0; padding: var(--gap); }
+    .sheet { display: grid; gap: var(--gap); }
+    .tile { display: grid; gap: var(--space-4); align-content: start; }
+    .tall { min-height: 260px; align-content: space-between; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--gap); }
+    .swatch { min-height: 120px; padding: var(--space-4); border-radius: var(--radius-lg); corner-shape: squircle; display: grid; align-content: space-between; font-size: var(--fs-sm); }
+    .big { font-size: var(--fs-3xl); font-weight: var(--fw-light); line-height: var(--lh-tight); letter-spacing: var(--tracking-tight); }
+    .stat { font-size: var(--fs-2xl); font-weight: var(--fw-light); letter-spacing: var(--tracking-tight); }
+    .slider-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 3rem; align-items: center; gap: var(--space-3); }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+    .wide { grid-column: span 2; }
+    @media (max-width: 640px) { .wide { grid-column: auto; } }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <div class="tile-grid">
+      <section class="tile tall wide">
+        <p class="label">Design system</p>
+        <h1>Order. Balance. Clarity.</h1>
+        <p class="muted">White page, light grey tiles, light type. No strokes: a tile, a fill or a little space separates things.</p>
+      </section>
+      <section class="tile tall">
+        <p class="stat">0.5rem</p>
+        <p class="label">Between tiles and from the edge</p>
+      </section>
+      <section class="tile tall dark">
+        <p class="stat">Inter</p>
+        <p class="label">300 titles · 400 text · 500 emphasis</p>
+      </section>
+    </div>
+
+    <section class="tile">
+      <h2>Colour</h2>
+      <div class="swatches">
+        <div class="swatch" style="background: var(--bg); box-shadow: inset 0 0 0 1px var(--surface-2)"><span>Page</span><span class="muted">--bg</span></div>
+        <div class="swatch" style="background: var(--surface-2)"><span>Field, hover</span><span class="muted">--surface-2</span></div>
+        <div class="swatch" style="background: var(--mist)"><span>Cool Mist</span><span class="muted">--mist</span></div>
+        <div class="swatch" style="background: var(--inverse); color: var(--on-inverse)"><span>Text, dark fill</span><span style="opacity: 0.6">--text, --inverse</span></div>
+        <div class="swatch" style="background: var(--accent); color: var(--white)"><span>Accent, sparingly</span><span style="opacity: 0.7">--accent</span></div>
+        <div class="swatch" style="background: var(--live)"><span>Live</span><span>--live</span></div>
+      </div>
+    </section>
+
+    <div class="tile-grid">
+      <section class="tile">
+        <h2>Type</h2>
+        <p class="big">Breath</p>
+        <h2>Scene</h2>
+        <h3>Breath → Swell</h3>
+        <p>Body text, regular. The sound follows the lungs.</p>
+        <p class="muted">Secondary text, soft.</p>
+        <p class="label">A label</p>
+      </section>
+
+      <section class="tile">
+        <h2>Buttons</h2>
+        <div class="row">
+          <button class="button primary" type="button">New sound</button>
+          <button class="button" type="button">Save Scene</button>
+          <button class="button quiet" type="button">Cancel</button>
+        </div>
+        <div class="row">
+          <button class="button small" type="button">Add</button>
+          <button class="button small danger" type="button">Remove</button>
+          <button class="button primary" type="button" disabled>Create</button>
+          <button class="icon-button" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button class="text-button" type="button">Use the demo body</button>
+        </div>
+      </section>
+
+      <section class="tile">
+        <h2>Choices</h2>
+        <div class="segmented" role="radiogroup" aria-label="Kind">
+          <button type="button" role="radio" aria-checked="true">A signal</button>
+          <button type="button" role="radio" aria-checked="false">An event</button>
+        </div>
+        <div class="row" role="group" aria-label="Body">
+          <button class="chip" type="button" aria-pressed="true">Baseline</button>
+          <button class="chip" type="button" aria-pressed="false">Meditation</button>
+          <button class="chip" type="button" aria-pressed="false">Stress</button>
+          <button class="chip" type="button" aria-pressed="false">Drowsiness</button>
+        </div>
+        <label class="switch-row">Breath → Swell <input class="toggle" type="checkbox" role="switch" checked></label>
+        <label class="switch-row">Heartbeat → Beat <input class="toggle" type="checkbox" role="switch"></label>
+      </section>
+
+      <section class="tile wide">
+        <h2>Thin slider</h2>
+        <div class="slider-row"><span class="label">Note</span><input class="filled" type="range" min="0" max="1" step="0.01" value="0.4" aria-label="Note"><output class="muted">40%</output></div>
+        <div class="slider-row"><span class="label">Smoothing</span><input type="range" min="0" max="5" step="0.1" value="1.5" aria-label="Smoothing"><output class="muted">1.5 s</output></div>
+        <div class="slider-row"><span class="label">Volume</span><input class="filled" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"><output class="muted">80%</output></div>
+      </section>
+
+      <section class="tile">
+        <h2>Fields</h2>
+        <input type="text" value="My Scene" aria-label="Scene name">
+        <select aria-label="Sound"><option>Breath swell</option><option>Warmth</option></select>
+        <label class="row"><input type="checkbox"> Flip (high becomes low)</label>
+      </section>
+
+      <section class="tile white" style="background: var(--surface-2)">
+        <h2>Tiles</h2>
+        <div class="tile white"><p>.tile.white on grey</p></div>
+        <div class="tile dark"><p>.tile.dark</p><p class="muted">Soft text on dark</p></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import './src/simple/tokens.css';
+    import './src/simple/components.css';
+    import { syncRangeFill } from './src/simple/ui/range-fill.ts';
+    for (const input of document.querySelectorAll('input[type="range"]')) {
+      syncRangeFill(input);
+      const out = input.nextElementSibling;
+      input.addEventListener('input', () => {
+        const v = Number(input.value);
+        out.textContent = input.max === '1' ? `${Math.round(v * 100)}%` : `${v.toFixed(1)} s`;
+      });
+    }
+  </script>
+</body>
+</html>

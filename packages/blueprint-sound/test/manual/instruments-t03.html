@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test page: Heart &amp; Breath and Band Choir</title>
+<style>
+  :root { color-scheme: light dark; --fg: #111; --bg: #fafafa; --muted: #666; --line: #ccc; --accent: #0a5fd8; --warn: #b00020; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #eee; --bg: #141414; --muted: #aaa; --line: #444; --accent: #6aa8ff; --warn: #ff7b8b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 16px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 760px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 20px 0 8px; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  button, select, input[type=text] { font: inherit; min-height: 44px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button[aria-pressed=true] { outline: 3px solid var(--accent); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+  .input { display: grid; grid-template-columns: 7.5rem 1fr 3.2rem; gap: 4px 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .input label.name { font-weight: 600; }
+  .input .desc { grid-column: 1 / -1; color: var(--muted); font-size: 0.85rem; }
+  .input .hand { grid-column: 1 / -1; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+  input[type=range] { width: 100%; min-height: 32px; }
+  input[type=checkbox] { width: 22px; height: 22px; }
+  output { font-variant-numeric: tabular-nums; text-align: right; }
+  .lost { color: var(--warn); font-weight: 600; }
+  #status { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; }
+  pre { white-space: pre-wrap; font-size: 0.85rem; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .pulse { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--line); vertical-align: middle; margin-left: 6px; transition: background 0.15s; }
+  .pulse.on { background: var(--accent); transition: none; }
+</style>
+</head>
+<body>
+<h1>Heart &amp; Breath and Band Choir</h1>
+<p class="muted">Manual test page for ticket T03. It plays the two instruments, driven by SimData (or the fake SimData built into the package) with each instrument's default scene, or by hand with the sliders.</p>
+<p class="muted">Run <code>npm run build -w blueprint-sound</code>, serve the <code>packages/blueprint-sound</code> folder (for example <code>npx vite packages/blueprint-sound --host</code>) and open <code>/test/manual/instruments-t03.html</code>. On an iPhone, switch the silent switch off.</p>
+
+<div class="row"><button id="start" class="primary">Tap to start sound</button></div>
+
+<h2>Instrument</h2>
+<div class="row" role="group" aria-label="Instrument" id="pick"></div>
+<p id="about" class="muted"></p>
+
+<h2>SimData</h2>
+<div class="row">
+  <label for="url" class="muted">Source</label>
+  <input id="url" type="text" value="demo:" size="22" aria-describedby="urlhelp">
+  <button id="connect">Connect</button>
+</div>
+<p id="urlhelp" class="muted"><code>demo:</code> is the fake SimData. For real SimData use <code>ws://127.0.0.1:8081</code>.</p>
+<div id="status" aria-live="polite">Not connected.</div>
+<p class="muted">These buttons change SimData for everyone connected to it.</p>
+<div class="row" id="presets"></div>
+<div class="row">
+  <button id="pause">Pause</button>
+  <button id="detach">Detach sensor</button>
+  <button id="normalize">Normalize signals</button>
+</div>
+
+<h2>Inputs</h2>
+<p class="muted">Each input follows its mapping from SimData. Tick "by hand" to drive it with the slider instead.</p>
+<div id="inputs"></div>
+
+<h2>Triggers</h2>
+<div class="row" id="triggers"></div>
+<div id="events"></div>
+
+<h2>Volume</h2>
+<div class="row"><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" style="max-width: 320px"></div>
+
+<h2>Levels</h2>
+<p class="muted">Renders 8 seconds offline (default inputs, a heartbeat or shimmer every second) and reports peak and RMS in dBFS. The target is about −22 dBFS RMS with peaks under −6 dBFS.</p>
+<div class="row"><button id="measure">Measure levels</button></div>
+<pre id="levels" hidden></pre>
+
+<script type="module">
+import { instruments, FakeSimDataSocket, normalise, LOST_ON_DETACH, PRESETS } from '../../dist/index.js';
+
+const $ = (id) => document.getElementById(id);
+const IDS = ['heart-breath', 'band-choir'];
+const EVENT_LABELS = { heartbeat: 'heartbeat', 'breath.in': 'breath in', 'breath.out': 'breath out', 'state.change': 'state change' };
+// Events the page derives itself (the core, ticket T01, will do this for real).
+const EVENT_TRIGGERS = { 'heart-breath': [['heartbeat', 'beat'], ['breath.in', 'inhale'], ['breath.out', 'exhale']], 'band-choir': [['state.change', 'shimmer']] };
+
+let ctx = null, volume = null, instrument = null, current = 'heart-breath';
+let socket = null, frame = null, paused = false;
+const manual = {};          // input name → true when driven by hand
+const smoothed = {};        // input name → smoothed value
+const lostNow = {};         // input name → true while its signal is lost
+const eventsOn = {};        // event name → enabled
+let heartPhase = 0, lastFrameAt = 0, lastBreath = null, lastState = null;
+
+// --- Instrument picker -------------------------------------------------------
+for (const id of IDS) {
+  const b = document.createElement('button');
+  b.textContent = instruments[id].label;
+  b.setAttribute('aria-pressed', String(id === current));
+  b.onclick = () => select(id);
+  b.dataset.id = id;
+  $('pick').append(b);
+}
+
+async function select(id) {
+  current = id;
+  for (const b of $('pick').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  $('about').textContent = instruments[id].description;
+  if (instrument) { instrument.dispose(); instrument = null; }
+  for (const k of Object.keys(smoothed)) delete smoothed[k];
+  for (const k of Object.keys(lostNow)) delete lostNow[k];
+  if (ctx) {
+    instrument = await instruments[id].create(ctx);
+    instrument.output.connect(volume);
+  }
+  buildInputs();
+}
+
+function buildInputs() {
+  const def = instruments[current];
+  const inputs = instrument ? instrument.inputs : [];
+  const box = $('inputs');
+  box.textContent = '';
+  if (!instrument) { box.innerHTML = '<p class="muted">Start sound to see the inputs.</p>'; }
+  for (const input of inputs) {
+    const mapping = def.defaultScene.mappings.find((m) => m.to === input.name);
+    const row = document.createElement('div');
+    row.className = 'input';
+    const id = 'in-' + input.name;
+    row.innerHTML = `<label class="name" for="${id}">${input.label}</label>
+      <input id="${id}" type="range" min="0" max="1" step="0.01" value="${input.default}">
+      <output id="${id}-v">${input.default.toFixed(2)}</output>
+      <span class="hand"><input type="checkbox" id="${id}-hand"><label for="${id}-hand">by hand</label>
+      <span class="muted">${mapping ? 'from ' + mapping.from + (mapping.from === 'focus' ? ' (focus measures activation, not good concentration)' : '') : 'no mapping'}</span>
+      <span id="${id}-lost" class="lost" hidden>signal lost</span></span>
+      <span class="desc">${input.description ?? ''}</span>`;
+    box.append(row);
+    const slider = row.querySelector('input[type=range]');
+    const hand = row.querySelector('input[type=checkbox]');
+    manual[input.name] = !mapping;
+    hand.checked = manual[input.name];
+    hand.onchange = () => {
+      manual[input.name] = hand.checked;
+      if (hand.checked && lostNow[input.name]) { instrument.setLost(input.name, false); lostNow[input.name] = false; }
+    };
+    slider.oninput = () => {
+      hand.checked = manual[input.name] = true;
+      instrument.set(input.name, Number(slider.value));
+      $(id + '-v').textContent = Number(slider.value).toFixed(2);
+    };
+  }
+  const trig = $('triggers');
+  trig.textContent = '';
+  for (const t of instrument ? instrument.triggers : []) {
+    const b = document.createElement('button');
+    b.textContent = t.label;
+    b.title = t.description ?? '';
+    b.onclick = () => instrument.trigger(t.name, ctx.currentTime + 0.02, 1);
+    trig.append(b);
+  }
+  const ev = $('events');
+  ev.textContent = '';
+  for (const [event, trigger] of EVENT_TRIGGERS[current]) {
+    const inScene = def.defaultScene.events.some((e) => e.from === event && e.to === trigger);
+    eventsOn[event] = inScene;
+    const label = document.createElement('label');
+    label.className = 'row';
+    label.innerHTML = `<input type="checkbox" ${inScene ? 'checked' : ''}> ${EVENT_LABELS[event]} → ${trigger}<span class="pulse" id="pulse-${trigger}"></span>`;
+    label.querySelector('input').onchange = (e) => (eventsOn[event] = e.target.checked);
+    ev.append(label);
+  }
+}
+
+// --- Audio -------------------------------------------------------------------
+$('start').onclick = async () => {
+  if (!ctx) {
+    ctx = new AudioContext();
+    volume = ctx.createGain();
+    volume.gain.value = Number($('volume').value);
+    volume.connect(ctx.destination);
+  }
+  await ctx.resume();
+  $('start').textContent = 'Sound is on';
+  if (!instrument) await select(current);
+  if (!socket) connect();
+};
+$('volume').oninput = () => volume && volume.gain.setTargetAtTime(Number($('volume').value), ctx.currentTime, 0.05);
+
+// --- SimData -------------------------------------------------------------------
+function connect() {
+  if (socket) socket.close();
+  const url = $('url').value.trim() || 'demo:';
+  socket = url.startsWith('demo:') ? new FakeSimDataSocket(url) : new WebSocket(url);
+  $('status').textContent = 'Connecting to ' + url + '…';
+  socket.onmessage = (e) => onMessage(JSON.parse(e.data));
+  socket.onclose = () => { $('status').textContent = "Can't reach SimData at " + url + '.'; markLost(() => true); };
+  socket.onerror = () => {};
+}
+$('connect').onclick = connect;
+for (const p of PRESETS) {
+  const b = document.createElement('button');
+  b.textContent = p[0].toUpperCase() + p.slice(1);
+  b.onclick = () => send({ type: 'SET_PRESET', preset: p });
+  $('presets').append(b);
+}
+const send = (cmd) => socket && socket.readyState === 1 && socket.send(JSON.stringify(cmd));
+$('pause').onclick = () => send({ type: 'SET_PAUSED', paused: !paused });
+$('detach').onclick = () => send({ type: 'TRIGGER_ARTIFACT', artifact: 'detach' });
+$('normalize').onclick = () => send({ type: 'TRIGGER_ARTIFACT', artifact: 'none' });
+
+const SOURCES = {
+  breath: (f) => f.biometrics.respiration.value, coherence: (f) => f.biometrics.hrv.coherence, bpm: (f) => f.biometrics.hrv.bpm,
+  calm: (f) => f.states.calm_index, focus: (f) => f.states.focus_index,
+  delta: (f) => f.biometrics.eeg.delta, theta: (f) => f.biometrics.eeg.theta, alpha: (f) => f.biometrics.eeg.alpha,
+  smr: (f) => f.biometrics.eeg.smr, beta: (f) => f.biometrics.eeg.beta, gamma: (f) => f.biometrics.eeg.gamma,
+};
+
+function onMessage(m) {
+  if (m.type === 'SIMDATA_INIT' || m.type === 'CONTROL_STATE') {
+    paused = m.isPaused;
+    $('pause').textContent = paused ? 'Play' : 'Pause';
+    return;
+  }
+  if (!m.biometrics) return;
+  frame = m;
+  const now = performance.now() / 1000;
+  const dt = lastFrameAt ? Math.min(0.2, now - lastFrameAt) : 1 / 30;
+  lastFrameAt = now;
+  const eeg = m.biometrics.eeg;
+  const detached = m.states.artifact_flag && eeg.alpha === 0 && eeg.beta === 0;
+  const lostWhy = paused ? 'SimData is paused' : detached ? 'A sensor is detached: EEG and EDA are lost' : '';
+  $('status').textContent = `Live: ${m.states.state_name} · ${Math.round(m.biometrics.hrv.bpm)} BPM` + (lostWhy ? ' · ' + lostWhy : '');
+  if (!instrument) return;
+  const def = instruments[current];
+
+  // Signal lost: paused → every signal; detached → EEG, EDA, calm and focus.
+  markLost((from) => paused || (detached && LOST_ON_DETACH.includes(from)));
+
+  // Mappings (a small stand-in for runScene, ticket T05).
+  for (const map of def.defaultScene.mappings) {
+    if (manual[map.to] || lostNow[map.to] || !SOURCES[map.from]) continue;
+    let v = normalise(map.from, SOURCES[map.from](m));
+    const [lo, hi] = map.outRange ?? [0, 1];
+    v = lo + (hi - lo) * v;
+    const tau = 0.15 + (map.smoothing ?? 0);
+    const prev = smoothed[map.to] ?? v;
+    v = prev + (v - prev) * (1 - Math.exp(-dt / tau));
+    smoothed[map.to] = v;
+    instrument.set(map.to, v, ctx.currentTime);
+    const slider = $('in-' + map.to);
+    if (slider) { slider.value = v; $('in-' + map.to + '-v').textContent = v.toFixed(2); }
+  }
+
+  // Events (a small stand-in for the core, ticket T01).
+  const at = ctx.currentTime + 0.05;
+  if (!paused) {
+    heartPhase += (m.biometrics.hrv.bpm / 60) * dt;
+    if (heartPhase >= 1) { heartPhase -= 1; fire('heartbeat', at, m.biometrics.hrv.coherence); }
+    const phase = m.biometrics.respiration.phase;
+    if (lastBreath && phase !== lastBreath) fire(phase === 'inhale' ? 'breath.in' : 'breath.out', at, 1);
+    lastBreath = phase;
+    if (lastState !== null && m.states.state_name !== lastState) fire('state.change', at, 1);
+    lastState = m.states.state_name;
+  }
+}
+
+function fire(event, at, strength) {
+  for (const [ev, trigger] of EVENT_TRIGGERS[current]) {
+    if (ev !== event || !eventsOn[event]) continue;
+    instrument.trigger(trigger, at, strength);
+    const dot = $('pulse-' + trigger);
+    if (dot) { dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), 120); }
+  }
+}
+
+function markLost(isLost) {
+  if (!instrument) return;
+  for (const map of instruments[current].defaultScene.mappings) {
+    if (manual[map.to]) continue;
+    const lost = isLost(map.from);
+    if (lost !== !!lostNow[map.to]) {
+      lostNow[map.to] = lost;
+      instrument.setLost(map.to, lost);
+      const tag = $('in-' + map.to + '-lost');
+      if (tag) tag.hidden = !lost;
+    }
+  }
+}
+
+// --- Levels --------------------------------------------------------------------
+$('measure').onclick = async () => {
+  const out = $('levels');
+  out.hidden = false;
+  out.textContent = 'Rendering…';
+  const lines = [];
+  for (const id of IDS) {
+    const sr = 48000;
+    const offline = new OfflineAudioContext(2, sr * 8, sr);
+    const inst = await instruments[id].create(offline);
+    inst.output.connect(offline.destination);
+    const trig = instruments[id].defaultScene.events[0].to;
+    for (let t = 0.5; t < 8; t += 1) inst.trigger(trig, t, 0.7);
+    const buf = await offline.startRendering();
+    let peak = 0, sum = 0, n = 0;
+    for (let c = 0; c < 2; c++) for (const v of buf.getChannelData(c).subarray(sr)) { peak = Math.max(peak, Math.abs(v)); sum += v * v; n++; }
+    const db = (x) => (20 * Math.log10(x)).toFixed(1);
+    lines.push(`${instruments[id].label.padEnd(16)} peak ${db(peak)} dBFS   RMS ${db(Math.sqrt(sum / n))} dBFS`);
+  }
+  out.textContent = lines.join('\n');
+};
+
+buildInputs();
+$('about').textContent = instruments[current].description;
+</script>
+</body>
+</html>

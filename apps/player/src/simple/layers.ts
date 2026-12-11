@@ -5,16 +5,24 @@
 //
 // The Scene is a normal Scene whose instrument is "layers", with the list of
 // layers. Each item (mapping) drives exactly one layer: its `to` is the layer id.
+//
+// A layer can also have modulations: signal mappings to "<layer>.pitch",
+// "<layer>.brightness", "<layer>.pan" or "<layer>.space". They are items too,
+// but the page shows them inside their layer's line, not as lines.
 import type { EventMapping, EventName, InstrumentId, Mapping, ReadableName, Scene } from 'blueprint-sound';
 import type { Item, Kind, SceneBase } from './items.js';
 import { itemId } from './items.js';
+import { OUTSIDE_OFF } from './outside.js';
 import {
   KEYS,
   LAYERS_ID,
   layerId,
   noteName,
+  paramInput,
+  parseParamInput,
   scaleNotes,
   type Layer,
+  type LayerParam,
   type LayerSound,
   type LayerSuggestion,
   type Melody,
@@ -66,9 +74,19 @@ export function sameSource(a: LayerSound, b: LayerSound): boolean {
   return a.file === b.file;
 }
 
-/** The suggestions not made yet: the same body part with the same sound. */
+/**
+ * The sounds a student can choose for a new layer: the built-in tones and the
+ * sounds they added. The starter pack still loads, so a Scene made with it
+ * plays, but it is not offered any more.
+ */
+export function pickableChoices(library: SoundLibrary): SoundChoice[] {
+  return library.choices().filter((c) => c.kind === 'tone' || !c.builtIn);
+}
+
+/** The suggestions not made yet: the same body part with the same sound. Only for sounds a student can choose. */
 export function layerSuggestions(items: readonly Item[], layers: readonly Layer[], library: SoundLibrary): LayerSuggestion[] {
-  const all = [...library.suggestions(), ...TONE_SUGGESTIONS];
+  const hidden = new Set(library.choices().filter((c) => c.builtIn && c.kind !== 'tone').map((c) => soundKey(c.sound)));
+  const all = [...library.suggestions().filter((s) => !hidden.has(soundKey(s.layer.sound))), ...TONE_SUGGESTIONS];
   return all.filter(
     (s) =>
       !items.some((i) => {
@@ -79,8 +97,8 @@ export function layerSuggestions(items: readonly Item[], layers: readonly Layer[
 }
 
 /**
- * Add a layer and the mapping that drives it. The mapping goes to the library
- * (not playing yet), like every new mapping in the Simple view.
+ * Add a layer and the mapping that drives it. The mapping plays straight
+ * away, like every new mapping in the Simple view.
  */
 export function addLayer(
   layers: readonly Layer[],
@@ -94,14 +112,79 @@ export function addLayer(
   if (full.play === 'hold') delete full.melody;
   const item: Item =
     kind === 'signal'
-      ? { id: itemId(), kind, mapping: { ...tuning, from: from as ReadableName, to: id }, inScene: false }
-      : { id: itemId(), kind, mapping: { from: from as EventName, to: id } as EventMapping, inScene: false };
+      ? // Its part of the signal is a window: outside it, the layer is silent.
+        { id: itemId(), kind, mapping: { ...tuning, ...OUTSIDE_OFF, from: from as ReadableName, to: id }, on: true }
+      : { id: itemId(), kind, mapping: { from: from as EventName, to: id } as EventMapping, on: true };
   return { layers: [...layers, full], item };
 }
 
-/** Drop the layers no mapping drives any more. */
+/** Drop the layers no mapping drives any more (modulations alone do not keep a layer). */
 export function prune(layers: readonly Layer[], items: readonly Item[]): Layer[] {
   return layers.filter((l) => items.some((i) => i.mapping.to === l.id));
+}
+
+// ------------------------------------------------------------- modulation
+
+/** The layer and parameter a modulation changes, or null for a layer's own mapping. */
+export function modulationOf(item: Pick<Item, 'kind' | 'mapping'>): { layer: string; param: LayerParam } | null {
+  return item.kind === 'signal' ? parseParamInput(item.mapping.to) : null;
+}
+
+export const isModulation = (item: Pick<Item, 'kind' | 'mapping'>) => modulationOf(item) !== null;
+
+/** A layer's modulations, in the order of LAYER_PARAMS. */
+export function modulationsOf(items: readonly Item[], layer: string): Item[] {
+  return items.filter((i) => modulationOf(i)?.layer === layer);
+}
+
+/** Drop modulations whose layer is gone. */
+export function pruneModulations(items: readonly Item[], layers: readonly Layer[]): Item[] {
+  return items.filter((i) => {
+    const mod = modulationOf(i);
+    return !mod || layers.some((l) => l.id === mod.layer);
+  });
+}
+
+/** How far a new modulation moves its parameter (see amountRange). */
+export const AMOUNT_DEFAULTS: Record<LayerParam, number> = { pitch: 5 / 12, brightness: 0.7, pan: 0.8, space: 0.6 };
+
+/**
+ * The part of a parameter's 0–1 input a modulation moves through, from one
+ * "Amount" (0–1). As the signal rises: pitch goes up from as played (amount 1
+ * is an octave), brightness opens up to fully open, pan sweeps left to right
+ * around the centre, space goes from dry to wet.
+ */
+export function amountRange(param: LayerParam, amount: number): [number, number] {
+  const a = Math.min(1, Math.max(0, amount));
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  if (param === 'pitch') return [0.5, r(0.5 + a / 2)];
+  if (param === 'brightness') return [r(1 - a), 1];
+  if (param === 'pan') return [r(0.5 - a / 2), r(0.5 + a / 2)];
+  return [0, r(a)];
+}
+
+/** The "Amount" of a modulation, from its outRange (amountRange's inverse). */
+export function amountOf(param: LayerParam, outRange: [number, number] | undefined): number {
+  const [lo, hi] = outRange ?? [0, 1];
+  const a = param === 'pitch' ? (hi - 0.5) * 2 : param === 'brightness' ? 1 - lo : param === 'pan' ? hi - lo : hi;
+  return Math.min(1, Math.max(0, a));
+}
+
+/** What an amount means, in a few words: "+5 semitones", "70%". */
+export function amountText(param: LayerParam, amount: number): string {
+  if (param === 'pitch') {
+    const st = Math.round(amount * 12);
+    return st === 0 ? 'Off' : `+${st} semitone${st > 1 ? 's' : ''}`;
+  }
+  return amount <= 0 ? 'Off' : `${Math.round(amount * 100)}%`;
+}
+
+/** A new modulation of a layer, driven by `from`, with the parent's part and smoothing. */
+export function newModulation(layer: string, param: LayerParam, from: ReadableName, parent?: Mapping): Item {
+  const mapping: Mapping = { from, to: paramInput(layer, param), outRange: amountRange(param, AMOUNT_DEFAULTS[param]) };
+  if (parent?.from === from && parent.inRange) mapping.inRange = parent.inRange;
+  mapping.smoothing = parent?.from === from && parent.smoothing !== undefined ? parent.smoothing : 0.5;
+  return { id: itemId(), kind: 'signal', mapping, on: true };
 }
 
 /** A layer's name from the sound chosen: "Rain", "Grand Piano", "Bell". */
