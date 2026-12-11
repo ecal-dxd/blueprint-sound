@@ -72,9 +72,9 @@ If the file has a mistake, `parseScene` says which one.
   draw();
 ```
 
-## No internet on the classroom router?
+## No internet?
 
-Your phone loads the toolkit from the internet. If the router has none, change the first `<script>` line to:
+The page loads the toolkit from the internet. On a Wi-Fi without internet, change the first `<script>` line to:
 
 ```html
 <script src="/blueprint-sound/blueprint-sound.iife.js"></script>

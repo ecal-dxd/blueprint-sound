@@ -79,7 +79,7 @@ The page loads on the phone but says "Can't reach SimData".
 - **"Port 8080 is already in use, so serve uses 8082"**: that's fine. Another `serve` is probably still running, so this one took the next free port. Use the address it shows.
 - **"Port 8090 is already in use. Stop the other server, or pick another port"**: you chose a port with `--port` and something else uses it. Stop the other `serve` with Ctrl + C, or pick another number.
 - **It stops at "Ok to proceed? (y)"**: type `y` and press Enter.
-- **It can't download**: the first run needs internet. If the classroom router has none, run the command once at home or on the school Wi-Fi, then switch to the router.
+- **It can't download**: the first run needs internet. Check that your laptop is on a Wi-Fi with internet, such as the classroom router.
 
 ## A sensor is detached
 

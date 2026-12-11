@@ -84,7 +84,7 @@ A phone gets live data from a small server on your laptop. You start it with one
 
 ### Start the server
 
-1. Connect your laptop and your phone to the **same Wi-Fi: the classroom router**. Ask your teacher for its name and password. School Wi-Fi often stops phones from reaching laptops.
+1. Connect your laptop and your phone to the **same Wi-Fi: the classroom router**. Ask your teacher which Wi-Fi it is. It has internet, and it lets phones reach laptops, which school Wi-Fi often doesn't.
 2. Make sure SimData is open.
 3. In Terminal (on Windows: Command Prompt), type `npx blueprint-sound serve` and press Enter.
 4. The first time, it asks "Ok to proceed? (y)". Type `y` and press Enter.
