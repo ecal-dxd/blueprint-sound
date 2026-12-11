@@ -1,7 +1,7 @@
-// The Simple view of the player: a guided way to build a Scene. Start empty,
-// create mappings one by one (with suggestions), keep them in a library, and
-// drag the ones you want to hear into the Scene. The Advanced view
-// (index.html) stays as it is.
+// The Simple view of the player, its first page (index.html): a guided way to
+// build a Scene. Start empty, create mappings one by one (with suggestions),
+// keep them in a library, and drag the ones you want to hear into the Scene.
+// The Advanced view (advanced.html) has every control.
 import './simple.css';
 import type { AudioKit } from 'blueprint-sound';
 import { byId } from '../ui/dom.js';
@@ -20,6 +20,7 @@ function boot() {
   const pill = byId('pill');
   const volume = byId<HTMLInputElement>('volume');
   const resume = byId('resume');
+  const useSimData = byId<HTMLButtonElement>('use-simdata');
 
   const background = mountBackground(byId<HTMLCanvasElement>('bg'), {
     bio: () => player.bio,
@@ -47,7 +48,10 @@ function boot() {
     const simple = simpleStatus(player.bio.status);
     pill.textContent = simple.pillText;
     pill.dataset.pill = view.pill;
+    // The demo body is remembered between visits: always offer the way back.
+    useSimData.hidden = player.bio.status.source !== 'demo';
   };
+  useSimData.addEventListener('click', () => player.connectTo(false));
   player.on('status', renderPill);
   renderPill();
 

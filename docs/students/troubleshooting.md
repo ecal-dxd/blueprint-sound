@@ -4,13 +4,14 @@ Find your problem below and try the fixes in order. Still stuck? Ask a classmate
 
 ## No sound
 
-1. Click or tap **Tap to start sound**. Browsers only play sound after a click or a tap.
-2. Turn the volume up: on the laptop or phone, and the player's **Volume**.
-3. iPhone: turn off Silent mode (the switch on the side, or the Action button or Control Centre on newer iPhones).
-4. Android: turn up the **media** volume, not the ringtone. Check that Do Not Disturb is off.
-5. Look at the connection bar. If it says a signal is lost, the voices it drives fade out on purpose: see [Signal lost](glossary.md#signal-lost).
-6. Check where the sound goes: Bluetooth headphones may still be connected.
-7. Reload the page and tap to start again.
+1. Start from the player's first window: click **New Scene**, **Upload a Scene** or **Continue**. Browsers only play sound after a click or a tap. On a phone that stopped the sound, tap anywhere on the page.
+2. Is anything in your **Scene**? An empty Scene is silent: drag a mapping from the **Library** into it, or press **Add**.
+3. Turn the volume up: on the laptop or phone, and the player's volume slider.
+4. iPhone: turn off Silent mode (the switch on the side, or the Action button or Control Centre on newer iPhones).
+5. Android: turn up the **media** volume, not the ringtone. Check that Do Not Disturb is off.
+6. Look for a message above the **Body** buttons. If it says a signal is lost, the sounds it drives fade out on purpose: see [Signal lost](glossary.md#signal-lost).
+7. Check where the sound goes: Bluetooth headphones may still be connected.
+8. Reload the page and click **Continue**.
 
 ## Can't reach SimData
 
@@ -21,7 +22,7 @@ The player says "Can't reach SimData" and its status says **No SimData**. Or the
 3. Using Safari? See [the next section](#safari-on-a-laptop-cant-reach-simdata).
 4. Did you click **Block** when Chrome asked a question? See [I clicked Block in Chrome](#i-clicked-block-in-chrome).
 5. On a phone? See [The phone opens the page but has no data](#the-phone-opens-the-page-but-has-no-data).
-6. Still nothing? Turn on **Demo** to keep working, and ask your teacher.
+6. Still nothing? Click **Use the demo body** to keep working, and ask your teacher. **Use SimData** at the top brings you back once SimData runs.
 
 ## Safari on a laptop can't reach SimData
 
@@ -83,11 +84,11 @@ The page loads on the phone but says "Can't reach SimData".
 
 ## A sensor is detached
 
-The player says "A sensor is detached: EEG and EDA are lost". Calm and focus are lost too, because SimData computes them from EEG. Someone pressed **Detach sensor**, in the player or in SimData. It lasts until someone fixes it: press **Normalize** in the player, or **Normalize signals** in SimData.
+The player says "A sensor is detached: EEG and EDA are lost". Calm and focus are lost too, because SimData computes them from EEG. Someone pressed **Detach sensor**, in the player's Advanced view or in SimData. It lasts until someone fixes it: press **Reattach sensor** in the player (**Normalize** in the Advanced view), or **Normalize signals** in SimData.
 
 ## Everything is frozen
 
-The bars don't move, the heartbeat stopped and the player says "SimData is paused". Press **Play SimData** in the player, or press play in SimData.
+The meters don't move, the heartbeat stopped and the player says "SimData is paused". Press **Play** in the player (**Play SimData** in the Advanced view), or press play in SimData.
 
 ## The preset changed by itself
 

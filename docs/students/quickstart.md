@@ -46,24 +46,33 @@ No Terminal? Try to open SimData once and click **Done**. Then open System Setti
 
 <!-- screenshot: Chrome's "Access other apps and services on this device" prompt on the player -->
 
-## 3. Hear it and change it
+## 3. Build your first Scene
 
-1. Click **Tap to start sound**. Browsers only play sound after a click or a tap.
-2. The status at the top says **Live**. If it says **No SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Switch on **Demo** to use a fake body for now.
-3. Choose **Heart & Breath**. You hear a soft "lub-dub" on every heartbeat and a drone that swells as the lungs fill.
-4. In **SimData controls**, press the presets: **Baseline**, **Meditation**, **Stress**, **Drowsiness**. The body glides to the new state over 3 seconds. Stress has a fast heart and short breaths. Meditation is slow and deep.
-5. Try the four instruments (see the table below).
-6. Change a mapping. Choose **Mood Pad**. In **Mappings**, find the card **calm → mood** and change its **Signal** to **breath**. Now the harmony follows each breath instead of how calm the body is. Then try **Invert** or another **Curve**.
-7. Save your Scene: click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. Click **Load Scene…** and choose that file to get your Scene back. **Reset to default** brings back the instrument's own Scene.
-8. Hear Signal lost: in **SimData controls**, press **Pause SimData**. The voices fade out over about 2 seconds and the heartbeat stops. Press **Play SimData** and they come back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
+The player opens on its **Simple** view. A Scene is your set of mappings: each mapping connects one part of the body to one part of the sound.
 
-The SimData controls in the player change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
+1. Click **New Scene**. This also starts the sound: browsers only play sound after a click or a tap. Made a Scene before? Click **Upload a Scene** instead, or **Continue**.
+2. Choose **Mood Pad**. Your Scene starts empty, so you hear nothing yet.
+3. The dot at the top says **Live**. If it says **No SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Click **Use the demo body** to use a fake body for now.
+4. Click **New mapping**. Choose **Breath** (a part of the body), then **Swell** (what it changes in the sound), and click **Create mapping**. Your mapping **Breath → Swell** goes to the **Library**.
+5. Drag **Breath → Swell** into the **Scene**, or press **Add**. Now the pad swells as the lungs fill. Only what is in the Scene plays.
+6. Under **Suggested for Mood Pad**, click **Create** next to **Calm → Mood**, then drag it into the Scene. Now calm turns the harmony from minor and tense to major and open.
+7. In **Body**, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
+8. Change a mapping: click its name to open it. Change **Body** to another signal, or try **Flip** and another **Shape**. To silence a mapping without losing it, drag it back to the Library or press **Remove**.
+9. Save your Scene: click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload**, then **Upload a Scene**.
 
-<!-- screenshot: the player on a laptop, connection bar on Live, Mood Pad open -->
+The **Body** buttons change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
+
+<!-- screenshot: the player on a laptop, Mood Pad with Breath → Swell and Calm → Mood in the Scene -->
+
+### The Advanced view
+
+Click **Advanced** at the top to see every control on one page: all signals as live bars, ranges and curves for each mapping, the SimData address, the **Demo** switch and buttons to test Signal lost. Try it: in **SimData controls**, press **Pause SimData**. The sound fades out over about 2 seconds and the heartbeat stops. Press **Play SimData** and it comes back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
+
+A Scene file opens in both views. Each view keeps its own Scene in the browser.
 
 ### The four instruments
 
-| Instrument | What you hear | It starts with these mappings |
+| Instrument | What you hear | Suggested mappings |
 |---|---|---|
 | **Heart & Breath** | A soft lub-dub on each heartbeat and a breath drone. | breath → breath, calm → warmth, coherence → pulse; heartbeat → beat |
 | **Band Choir** | Six voices, one for each EEG band, from deep (delta) to high (gamma). The stronger the band, the louder its voice. | each band → its own voice, calm → air; state.change → shimmer |
@@ -91,7 +100,7 @@ A phone gets live data from a small server on your laptop. You start it with one
 5. If your Mac or Windows asks whether node may accept incoming connections, click **Allow**. On Windows, tick **Private networks**.
 6. It shows the address for phones, like `Phones  http://192.168.1.23:8080`, and a QR code.
 7. Scan the QR code with your phone's camera and open the link. Or type the Phones address into the phone's browser. It starts with `http://`, not `https://`. The browser may say "Not secure": that is normal on the classroom network.
-8. Tap **Tap to start sound**.
+8. Tap **New Scene** (or **Continue**).
 9. Keep the Terminal window open while you work. To stop the server, click in it and press Ctrl + C.
 
 <!-- screenshot: Terminal after npx blueprint-sound serve, with the address and the QR code -->
