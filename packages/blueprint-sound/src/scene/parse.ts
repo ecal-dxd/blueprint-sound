@@ -1,10 +1,10 @@
 // Ticket T05: check scene files and write them back as readable JSON.
 import { DERIVED, EVENTS, SIGNALS } from '../contracts.js';
-import type { Curve, EventMapping, EventName, InstrumentId, Mapping, ReadableName, ScaleName, Scene } from '../contracts.js';
+import type { Curve, EventMapping, EventName, InstrumentId, Mapping, Outside, ReadableName, ScaleName, Scene } from '../contracts.js';
 import { INSTRUMENT_IDS } from '../instruments/index.js';
 import { parseLayers } from '../layers/layers.js';
 import { SCALE_NAMES } from '../layers/scale.js';
-import { CURVES } from './mapping.js';
+import { CURVES, OUTSIDES } from './mapping.js';
 
 export const SCENE_FORMAT = 'blueprint-sound/scene';
 
@@ -108,7 +108,7 @@ function checkName(value: unknown, where: string): string {
   return value;
 }
 
-const MAPPING_KEYS = ['name', 'from', 'to', 'inRange', 'outRange', 'curve', 'invert', 'smoothing', 'enabled'] as const;
+const MAPPING_KEYS = ['name', 'from', 'to', 'inRange', 'outside', 'outRange', 'curve', 'invert', 'smoothing', 'enabled'] as const;
 const EVENT_KEYS = ['name', 'from', 'to', 'enabled'] as const;
 const SCENE_KEYS = ['format', 'version', 'name', 'instrument', 'volume', 'pack', 'key', 'scale', 'layers', 'mappings', 'events'] as const;
 
@@ -124,6 +124,12 @@ function parseMapping(raw: unknown, index: number): Mapping {
   const m: Mapping = { from: raw.from as ReadableName, to: raw.to };
   if (given(raw.name)) m.name = checkName(raw.name, where);
   if (given(raw.inRange)) m.inRange = checkRange(raw.inRange, where, 'inRange');
+  if (given(raw.outside)) {
+    if (typeof raw.outside !== 'string' || !OUTSIDES.includes(raw.outside as Outside)) {
+      throw notOneOf(`${where}: "outside" is`, raw.outside, 'an option', OUTSIDES, `${where} has an empty "outside".`);
+    }
+    m.outside = raw.outside as Outside;
+  }
   if (given(raw.outRange)) m.outRange = checkRange(raw.outRange, where, 'outRange');
   if (given(raw.curve)) {
     if (typeof raw.curve !== 'string' || !CURVES.includes(raw.curve as Curve)) {

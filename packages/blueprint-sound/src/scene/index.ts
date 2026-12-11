@@ -10,4 +10,4 @@ export { parseScene, sceneToJSON, SCENE_FORMAT } from './parse.js';
 export { downloadScene, loadSceneFile, sceneFileName } from './files.js';
 export { play } from './play.js';
 export type { Playing } from './play.js';
-export { CURVES, mapValue, sourceOf as sourceSignalOf } from './mapping.js';
+export { CURVES, mapValue, OUTSIDE_FADE, OUTSIDES, outsideGain, sourceOf as sourceSignalOf } from './mapping.js';
