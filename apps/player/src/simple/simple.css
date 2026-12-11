@@ -1577,6 +1577,16 @@ input[type='checkbox'] {
     display: none;
   }
 
+  .part {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .part .value {
+    grid-row: 1;
+    text-align: left;
+  }
+
   .head-actions {
     width: 100%;
   }
