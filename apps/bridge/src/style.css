@@ -120,15 +120,14 @@ button.danger { color: var(--danger); border-color: var(--danger); font-weight: 
 .route:first-child { border-top: 0; }
 .route-name { grid-area: name; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .route-name code { font: inherit; }
-.route-about { grid-area: about; color: var(--muted); font-size: 0.9rem; }
-.route-about .msg { white-space: nowrap; }
+.route-about { grid-area: about; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .route-meter { grid-area: meter; }
 .route-learn { grid-area: learn; }
 .route.is-focus .route-about { color: var(--warn-fg); }
 
 .meter { height: 0.6rem; border-radius: 999px; background: var(--line); overflow: hidden; }
 .meter > span { display: block; height: 100%; width: 0; background: var(--bar); transition: width 80ms linear; }
-.pulse { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--line); margin-left: auto; }
+.pulse { height: 0.6rem; border-radius: 999px; background: var(--line); }
 .pulse.is-on { background: var(--bar); }
 
 .led { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--line); flex: none; }
@@ -140,7 +139,7 @@ button.danger { color: var(--danger); border-color: var(--danger); font-weight: 
 
 .help details { border-top: 1px solid var(--line); padding: 0.25rem 0; }
 .help details:first-of-type { border-top: 0; }
-.help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.help summary { padding: 0.65rem 0; cursor: pointer; font-weight: 600; }
 .help ol, .help ul { padding-left: 1.25rem; }
 
 @media (prefers-reduced-motion: reduce) {
