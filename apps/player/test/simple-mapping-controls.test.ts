@@ -6,6 +6,7 @@ import { baseOf, itemName, itemsFromScene, madeName, newScene, ownName, sceneFro
 import { layerSuggestions, pickableChoices } from '../src/simple/layers.js';
 import type { LayerSuggestion, SoundChoice, SoundLibrary } from '../src/simple/layers-kit.js';
 import { NOTE_HIGH, NOTE_LOW, noteLabel, noteSteps } from '../src/simple/ui/note-slider.js';
+import { rateText } from '../src/simple/ui/body-preview.js';
 
 describe('note slider', () => {
   it('starts with the sound’s own note, then the scale from low to high', () => {
@@ -77,5 +78,16 @@ describe('renaming a mapping', () => {
     const scene = sceneFromItems(baseOf(newScene('heart-breath', 'Test')), [named]);
     const back = itemsFromScene(parseScene(JSON.parse(JSON.stringify(scene))));
     expect(ownName(back[0]!.mapping)).toBe('Rain on calm');
+  });
+});
+
+describe('live view in New mapping', () => {
+  it('says how often an event happened in the last 10 seconds', () => {
+    expect(rateText([])).toBe('None in the last 10 seconds');
+    expect(rateText([], true)).toBe('None');
+    // 12 heartbeats in 10 seconds: 72 a minute.
+    const beats = Array.from({ length: 12 }, (_, i) => i * 800);
+    expect(rateText(beats)).toBe('About 72 a minute');
+    expect(rateText(beats, true)).toBe('72 a minute');
   });
 });

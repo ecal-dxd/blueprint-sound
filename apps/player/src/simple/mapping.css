@@ -401,9 +401,12 @@ button.line-name ~ .line-space {
 
 /* ------------------------------------------------------- New mapping */
 
+/* A large window in two parts: the choices, and a live view of the body. */
 .creator {
-  width: min(560px, calc(100% - 2 * var(--space-4)));
-  max-height: min(820px, calc(100dvh - 2 * var(--space-4)));
+  width: min(1080px, calc(100% - 2 * var(--space-5)));
+  height: min(760px, calc(100dvh - 2 * var(--space-5)));
+  max-width: none;
+  max-height: none;
   padding: 0;
   border: 0;
   border-radius: var(--radius-squircle);
@@ -418,31 +421,45 @@ button.line-name ~ .line-space {
 }
 
 .creator-inner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5) var(--space-5) 0;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 .creator-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: var(--space-5) var(--space-5) var(--space-3) var(--space-6);
 }
 
 .creator-head h2 {
   margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-regular);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-light);
 }
 
 .creator-head .icon-button svg {
   width: 20px;
   height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
+}
+
+.creator-body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: 0 var(--space-5) 0 var(--space-6);
+}
+
+.creator-choices {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-bottom: var(--space-5);
 }
 
 .creator-step {
@@ -482,12 +499,33 @@ button.line-name ~ .line-space {
   color: var(--text-faint);
 }
 
+.sound-options {
+  justify-self: stretch;
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.sound-options .field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sound-options .field-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.sound-options .segmented {
+  justify-self: start;
+}
+
 .creator-hint {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
-  min-height: 1.4em;
   margin: 0;
   font-size: var(--fs-sm);
   font-weight: var(--fw-light);
@@ -495,11 +533,16 @@ button.line-name ~ .line-space {
   color: var(--text-soft);
 }
 
+.creator-hint:empty {
+  display: none;
+}
+
 .creator-hint.warn {
   color: var(--text);
 }
 
 .creator-hint .text-button {
+  min-height: 0;
   font-size: inherit;
 }
 
@@ -507,21 +550,133 @@ button.line-name ~ .line-space {
 .chips .more {
   align-self: center;
   margin-left: var(--space-2);
+  min-height: 36px;
   font-size: var(--fs-sm);
   font-weight: var(--fw-light);
   color: var(--text-soft);
 }
 
+/* The live view: a grey tile on the right, as tall as the window allows. */
+.creator-live {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--pad);
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  corner-shape: squircle;
+  background: var(--surface);
+}
+
+.creator-live > * {
+  flex: none;
+}
+
+.live-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.live-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-light);
+  letter-spacing: var(--tracking-tight);
+}
+
+.live-now {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The trace fills the tile. Height 0 + grow, so the canvas's own size never pushes the tile. */
+.creator-live > .live-trace {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 0;
+  min-height: 180px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+/* Nothing chosen yet: every part of the body, one white row each. */
+.live-all {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.live-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease);
+}
+
+.live-row:hover {
+  background: color-mix(in srgb, var(--surface-raised) 60%, var(--surface));
+}
+
+.live-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.live-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-row-trace {
+  width: 100%;
+  height: 28px;
+}
+
+.live-row-now {
+  justify-self: end;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live-foot {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-light);
+  color: var(--text-faint);
+}
+
+.live-foot:empty {
+  display: none;
+}
+
 .creator-foot {
-  position: sticky;
-  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin: 0 calc(-1 * var(--space-5));
-  padding: var(--space-3) var(--space-5) var(--space-5);
-  background: var(--bg);
+  padding: var(--space-4) var(--space-5) var(--space-5) var(--space-6);
 }
 
 .preview {
@@ -530,29 +685,66 @@ button.line-name ~ .line-space {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--fs-lg);
   font-weight: var(--fw-light);
 }
 
-/* Phones: the form takes the whole screen. */
+/* Narrower windows: the live view goes on top, smaller. */
+@media (max-width: 760px) {
+  .creator-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .creator-live {
+    order: -1;
+    gap: var(--space-2);
+    margin-bottom: 0;
+    padding: var(--space-3) var(--space-4);
+    overflow: visible;
+  }
+
+  .live-title {
+    font-size: var(--fs-lg);
+  }
+
+  .creator-live > .live-trace {
+    flex: none;
+    height: 90px;
+    min-height: 0;
+  }
+
+  /* No room for every part of the body: choosing one shows it. */
+  .live-all,
+  .live-foot {
+    display: none;
+  }
+}
+
+/* Phones: the window takes the whole screen. */
 @media (max-width: 560px) {
   .creator {
     width: 100%;
-    max-width: 100%;
     height: 100dvh;
-    max-height: 100dvh;
     margin: 0;
     border-radius: 0;
   }
 
-  .creator-inner {
-    gap: var(--space-4);
-    padding: var(--space-4) var(--space-4) 0;
-    min-height: 100%;
+  .creator-head {
+    padding: var(--space-4) var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  .creator-body {
+    padding: 0 var(--space-4);
   }
 
   .creator-foot {
-    margin: auto calc(-1 * var(--space-4)) 0;
     padding: var(--space-3) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  }
+
+  .preview {
+    font-size: var(--fs-md);
   }
 
   .line-row {

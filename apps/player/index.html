@@ -146,23 +146,37 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
         </button>
       </div>
-      <div class="creator-step">
-        <div class="segmented kind" role="radiogroup" aria-label="What kind of mapping">
-          <button type="button" class="kind-option" data-kind="signal" role="radio" aria-checked="true">Signal</button>
-          <button type="button" class="kind-option" data-kind="event" role="radio" aria-checked="false">Event</button>
+      <div class="creator-body">
+        <div class="creator-choices">
+          <div class="creator-step">
+            <div class="segmented kind" role="radiogroup" aria-label="What kind of mapping">
+              <button type="button" class="kind-option" data-kind="signal" role="radio" aria-checked="true">Signal</button>
+              <button type="button" class="kind-option" data-kind="event" role="radio" aria-checked="false">Event</button>
+            </div>
+            <p id="kind-hint" class="creator-hint"></p>
+          </div>
+          <div class="creator-step">
+            <h3 id="body-step" class="step-h">Body</h3>
+            <div id="body-choices" class="chips" role="group" aria-labelledby="body-step"></div>
+            <button id="more-body" type="button" class="text-button more">More</button>
+          </div>
+          <div class="creator-step">
+            <h3 id="sound-step" class="step-h">Sound</h3>
+            <div id="sound-choices" class="sound-choices" role="group" aria-labelledby="sound-step"></div>
+            <p id="sound-hint" class="creator-hint" aria-live="polite"></p>
+            <div id="sound-options" class="sound-options" hidden></div>
+          </div>
         </div>
-        <p id="kind-hint" class="creator-hint"></p>
-      </div>
-      <div class="creator-step">
-        <h3 id="body-step" class="step-h">Body</h3>
-        <div id="body-choices" class="chips" role="group" aria-labelledby="body-step"></div>
-        <button id="more-body" type="button" class="text-button more">More</button>
-        <p id="body-hint" class="creator-hint" aria-live="polite"></p>
-      </div>
-      <div class="creator-step">
-        <h3 id="sound-step" class="step-h">Sound</h3>
-        <div id="sound-choices" class="sound-choices" role="group" aria-labelledby="sound-step"></div>
-        <p id="sound-hint" class="creator-hint" aria-live="polite"></p>
+        <section class="creator-live" aria-labelledby="live-title">
+          <div class="live-head">
+            <h3 id="live-title" class="live-title"></h3>
+            <p id="live-now" class="live-now" aria-live="off"></p>
+          </div>
+          <p id="body-hint" class="creator-hint" aria-live="polite"></p>
+          <canvas id="live-trace" class="live-trace" aria-hidden="true"></canvas>
+          <div id="live-all" class="live-all" hidden></div>
+          <p id="live-foot" class="live-foot"></p>
+        </section>
       </div>
       <div class="creator-foot">
         <p id="creator-preview" class="preview" aria-live="polite"></p>
