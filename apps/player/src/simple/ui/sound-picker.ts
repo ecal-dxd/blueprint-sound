@@ -5,7 +5,8 @@
 import type { Kind } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { h, nextId, select } from '../../ui/dom.js';
-import { layerName, MELODY_LABELS, noteOptions, soundKey, type LayersBase } from '../layers.js';
+import { layerName, MELODY_LABELS, soundKey, type LayersBase } from '../layers.js';
+import { noteSlider } from './note-slider.js';
 import { MELODIES, TONE_HINTS, type Layer, type Melody, type SoundChoice } from '../layers-kit.js';
 import type { Sounds } from './sounds.js';
 
@@ -57,15 +58,15 @@ export function pickOptions(player: SimplePlayer, kind: Kind, pick: SoundPick, o
     presets.addEventListener('change', () => onChange({ ...pick, preset: presets.value }));
     box.append(h('div', { class: 'field' }, h('label', { htmlFor: id, textContent: 'Preset' }), presets));
   }
-  const noteId = nextId('note');
-  const own = pick.choice.kind === 'file' ? 'As recorded' : 'Default (D4)';
-  const notes = select(
-    [{ value: '', label: own }, ...noteOptions(base?.key, base?.scale).map((n) => ({ value: String(n.value), label: n.inScale ? `${n.label} ·` : n.label }))],
-    pick.note === undefined ? '' : String(pick.note),
-    { id: noteId },
+  box.append(
+    noteSlider({
+      key: base?.key,
+      scale: base?.scale,
+      note: pick.note,
+      own: pick.choice.kind === 'file' ? 'As recorded' : 'Default',
+      onChange: (note) => onChange({ ...pick, note }),
+    }),
   );
-  notes.addEventListener('change', () => onChange({ ...pick, note: notes.value === '' ? undefined : Number(notes.value) }));
-  box.append(h('div', { class: 'field' }, h('label', { htmlFor: noteId, textContent: 'Note' }), notes));
   if (kind === 'event') {
     const melodyId = nextId('melody');
     const melody = select(MELODIES.map((m) => ({ value: m, label: MELODY_LABELS[m] })), pick.melody, { id: melodyId });

@@ -3,7 +3,8 @@
 import type { Item } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { h, nextId, select } from '../../ui/dom.js';
-import { layerName, MELODY_LABELS, noteOptions, soundKey, type LayersBase } from '../layers.js';
+import { layerName, MELODY_LABELS, soundKey, type LayersBase } from '../layers.js';
+import { noteSlider } from './note-slider.js';
 import { MELODIES, type Layer, type Melody } from '../layers-kit.js';
 
 export interface LayerFields {
@@ -46,18 +47,15 @@ export function layerFields(player: SimplePlayer, item: Item, soundId: string): 
   }
 
   const base = player.base as LayersBase | null;
-  const noteId = nextId('d-note');
-  const own = 'tone' in layer.sound || choice?.kind !== 'file' ? 'Default' : 'As recorded';
-  const notes = select(
-    [{ value: '', label: own }, ...noteOptions(base?.key, base?.scale).map((n) => ({ value: String(n.value), label: n.inScale ? `${n.label} ·` : n.label }))],
-    layer.note === undefined ? '' : String(layer.note),
-    { id: noteId },
+  box.append(
+    noteSlider({
+      key: base?.key,
+      scale: base?.scale,
+      note: layer.note,
+      own: 'tone' in layer.sound || choice?.kind !== 'file' ? 'Default' : 'As recorded',
+      onChange: (note) => player.updateLayer(layer.id, { note }),
+    }),
   );
-  notes.addEventListener('change', () => {
-    const patch: Partial<Layer> = { note: notes.value === '' ? undefined : Number(notes.value) };
-    player.updateLayer(layer.id, patch);
-  });
-  box.append(h('div', { class: 'field' }, h('label', { htmlFor: noteId, textContent: 'Note' }), notes));
 
   if (layer.play === 'once') {
     const melodyId = nextId('d-melody');
