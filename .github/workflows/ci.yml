@@ -31,8 +31,6 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      # --allow-pending: while a ticket's files have not landed on main yet
-      # (starter pack T09, serve T08), they are warnings, not failures.
-      # Before publishing, run `npm run release:check` without it (docs/release.md).
-      - run: npm run release:check -- --allow-pending
+      # Strict: T08 (serve) and T09 (starter pack) are on main, so a missing file is an error.
+      - run: npm run release:check
       # The site is built and checked by pages.yml, on pull requests too.
