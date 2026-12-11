@@ -7,7 +7,7 @@ The words used in the player, the bridge page and these pages. Each one comes wi
 ### SimData
 
 The app on your laptop that simulates a body and streams it 30 times per second. It is the only data source of the toolkit: there are no real sensors this semester.
-Example: when SimData is closed, the player's connection bar says "Can't reach SimData".
+Example: when SimData is closed, the player's status says **No SimData**.
 
 ### Preset
 
@@ -29,16 +29,16 @@ Example: switch from Meditation to Stress and watch the focus bar rise.
 A signal is lost when it no longer carries a live body. There are three reasons, and the player names each one:
 
 - "SimData is paused": every signal is lost.
-- "A sensor is detached: EEG and EDA are lost": the six EEG bands, eda.tonic, eda.phasic, calm and focus are lost. Breath and heart keep going.
+- "A sensor is detached: EEG and EDA are lost (so are calm and focus)": the six EEG bands, eda.tonic, eda.phasic, calm and focus are lost. Breath and heart keep going.
 - "Can't reach SimData": SimData is closed or the connection dropped. Every signal is lost.
 
 What it sounds like: the voices driven by a lost signal fade out over about 2 seconds. Nothing cuts to silence and no pitch drops to zero. While SimData is paused, the heartbeat stops. When the signal comes back, the voices fade back in. A lost signal is not a signal at zero: it keeps its last value.
-Example: press **Pause** in the player and listen to the fade.
+Example: press **Pause SimData** in the player and listen to the fade.
 
 ### Event
 
 A moment found in the signals, such as a heartbeat, the turn of a breath, an EDA burst or a change of state. SimData sends no events itself: the toolkit finds them. The full list is [below](#the-events).
-Example: the pulses next to the signal bars in the player, one flash per event.
+Example: the pulses in the player's **Signals** panel, one flash per event.
 
 ### Artifact
 
@@ -71,17 +71,17 @@ Example: in Mood Pad, every breath.out presses the trigger chord, and the pad mo
 
 A rule that connects one signal to one input of an instrument, or one event to one trigger. A mapping has:
 
-- a **range**: the part of the signal it uses, for example only the top half;
+- a **range** ("Part of the signal to use" in the player): the part of the signal it uses, for example only the top half;
 - a **curve**: how it bends the signal (linear: straight; exp: stays low, then rises fast; log: rises fast, then levels off; smooth: an S shape);
 - **invert**: flips it, so high becomes low;
 - **smoothing**: how slowly it follows the signal.
 
-Example: in Mood Pad, the mapping calm → mood. Change calm to breath and the harmony follows each breath.
+Example: in Mood Pad, the mapping card calm → mood. Change its Signal to breath and the harmony follows each breath.
 
 ### Scene
 
 A saved set of mappings for one instrument. You save it as a file that ends in `.scene.json`, hand it in and share it, and load it back later.
-Example: click **Save** in the player, then **Load** the same file.
+Example: click **Save Scene** in the player, then **Load Scene…** with the same file.
 
 ### Pack
 
@@ -103,7 +103,7 @@ Example: https://ecal-dxd.github.io/blueprint-sound/bridge/
 ### Demo
 
 A fake SimData built into the toolkit. Use it when SimData is not running. The body is made up, but it moves like SimData's.
-Example: turn on **Demo** in the player's connection bar.
+Example: switch on **Demo** at the top of the player.
 
 ### Toolkit, package, kit and recipe
 

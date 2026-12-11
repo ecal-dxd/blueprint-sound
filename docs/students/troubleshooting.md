@@ -14,7 +14,7 @@ Find your problem below and try the fixes in order. Still stuck? Ask a classmate
 
 ## Can't reach SimData
 
-The player or the bridge page can't find SimData on your laptop.
+The player says "Can't reach SimData" and its status says **No SimData**. Or the bridge page can't find SimData.
 
 1. Is SimData open? Open it and wait a few seconds: the page reconnects by itself.
 2. Check that SimData runs: on the laptop, open http://127.0.0.1:8081/status in a browser. A line that starts with `{"status"` means SimData is running. If the page doesn't load, quit every copy of SimData and open it once. Only one app can use port 8081.
@@ -28,7 +28,7 @@ The player or the bridge page can't find SimData on your laptop.
 Safari doesn't let a secure page (an address that starts with `https://`, like the player on GitHub Pages) read live data from your laptop. Two fixes:
 
 - Use **Chrome** or **Edge** for the player.
-- Or run `npx blueprint-sound serve` (see [Quickstart, step 4](quickstart.md#4-on-your-phone)) and open the `http://` address it shows. That works in any browser.
+- Or run `npx blueprint-sound serve` (see [Quickstart, step 4](quickstart.md#4-on-your-phone)) and open the **This laptop** address it shows (`http://localhost:8080`). That works in any browser.
 
 ## I clicked Block in Chrome
 
@@ -53,18 +53,17 @@ The QR code opens nothing, or the page never loads.
 2. School Wi-Fi usually stops devices from reaching each other. Use the classroom router.
 3. Check that the address starts with `http://`, not `https://`. Type it in full if needed.
 4. Is `serve` still running? Its Terminal window must stay open.
-5. `serve` may show more than one address. Try each one.
+5. `serve` may show more than one Phones address (the lines that start with "or"). Try each one.
 6. Turn off any VPN on the laptop and on the phone.
 7. **Mac** firewall: open System Settings → Network → Firewall. If it is on, click **Options** and make sure **node** is set to allow incoming connections.
-8. **Mac**: if your Mac asked whether Terminal may find devices on your local network and you said no, open System Settings → Privacy & Security → Local Network and turn on Terminal.
-9. **Windows**: the Wi-Fi must be a private network. Open Settings → Network & internet → Wi-Fi → the router's network, and set **Network profile type** to **Private network**. If the firewall asked about Node.js, it must be allowed on **Private networks**.
+8. **Windows**: the Wi-Fi must be a private network. Open Settings → Network & internet → Wi-Fi → the router's network, and set **Network profile type** to **Private network**. If the firewall asked about Node.js, it must be allowed on **Private networks**.
 
 ## The phone opens the page but has no data
 
 The page loads on the phone but says "Can't reach SimData".
 
 1. SimData must be open on the laptop that runs `serve`.
-2. Read the Terminal window: `serve` says so when it can't find SimData.
+2. Read the Terminal window: `serve` says "SimData is not running: open the SimData app." when it can't find it.
 3. Reload the page on the phone.
 
 ## The sound stops on the phone
@@ -77,17 +76,18 @@ The page loads on the phone but says "Can't reach SimData".
 
 - **"command not found: npx"** (Mac) or **"'npx' is not recognized"** (Windows): Node.js is not installed, or your Terminal was open before you installed it. Install the LTS version from [nodejs.org](https://nodejs.org), close the Terminal and open a new one.
 - **"npx.ps1 cannot be loaded because running scripts is disabled on this system"** (Windows PowerShell): use Command Prompt instead (Start, type `cmd`), or type `npx.cmd blueprint-sound serve`.
-- **"Port 8080 is already in use"** or **EADDRINUSE**: another `serve` is still running. Stop it with Ctrl + C, or choose another port: `npx blueprint-sound serve --port 8090`.
+- **"Port 8080 is already in use, so serve uses 8082"**: that's fine. Another `serve` is probably still running, so this one took the next free port. Use the address it shows.
+- **"Port 8090 is already in use. Stop the other server, or pick another port"**: you chose a port with `--port` and something else uses it. Stop the other `serve` with Ctrl + C, or pick another number.
 - **It stops at "Ok to proceed? (y)"**: type `y` and press Enter.
 - **It can't download**: the first run needs internet. If the classroom router has none, run the command once at home or on the school Wi-Fi, then switch to the router.
 
 ## A sensor is detached
 
-The player says "A sensor is detached: EEG and EDA are lost". Someone pressed **Detach sensor**, in the player or in SimData. It lasts until someone fixes it: press **Normalize** in the player, or **Normalize signals** in SimData.
+The player says "A sensor is detached: EEG and EDA are lost". Calm and focus are lost too, because SimData computes them from EEG. Someone pressed **Detach sensor**, in the player or in SimData. It lasts until someone fixes it: press **Normalize** in the player, or **Normalize signals** in SimData.
 
 ## Everything is frozen
 
-The bars don't move and the heartbeat stopped: SimData is paused. Press **Pause** again in the player, or press play in SimData.
+The bars don't move, the heartbeat stopped and the player says "SimData is paused". Press **Play SimData** in the player, or press play in SimData.
 
 ## The preset changed by itself
 

@@ -49,13 +49,13 @@ No Terminal? Try to open SimData once and click **Done**. Then open System Setti
 ## 3. Hear it and change it
 
 1. Click **Tap to start sound**. Browsers only play sound after a click or a tap.
-2. The connection bar at the top says **Live**. If it says "Can't reach SimData", see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Turn on **Demo** to use a fake body for now.
+2. The status at the top says **Live**. If it says **No SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Switch on **Demo** to use a fake body for now.
 3. Choose **Heart & Breath**. You hear a soft "lub-dub" on every heartbeat and a drone that swells as the lungs fill.
-4. Press the presets: **Baseline**, **Meditation**, **Stress**, **Drowsiness**. The body glides to the new state over 3 seconds. Stress has a fast heart and short breaths. Meditation is slow and deep.
+4. In **SimData controls**, press the presets: **Baseline**, **Meditation**, **Stress**, **Drowsiness**. The body glides to the new state over 3 seconds. Stress has a fast heart and short breaths. Meditation is slow and deep.
 5. Try the four instruments (see the table below).
-6. Change a mapping. Choose **Mood Pad** and find the mapping **calm → mood**. Change **calm** to **breath**. Now the harmony follows each breath instead of how calm the body is. Then try **Invert** or another curve.
-7. Save your Scene: click **Save**. Your browser downloads a file that ends in `.scene.json`. Click **Load** and choose that file to get your Scene back. **Reset** brings back the instrument's own Scene.
-8. Hear Signal lost: in the SimData controls, press **Pause**. The voices fade out over about 2 seconds and the heartbeat stops. Press it again and they come back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
+6. Change a mapping. Choose **Mood Pad**. In **Mappings**, find the card **calm → mood** and change its **Signal** to **breath**. Now the harmony follows each breath instead of how calm the body is. Then try **Invert** or another **Curve**.
+7. Save your Scene: click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. Click **Load Scene…** and choose that file to get your Scene back. **Reset to default** brings back the instrument's own Scene.
+8. Hear Signal lost: in **SimData controls**, press **Pause SimData**. The voices fade out over about 2 seconds and the heartbeat stops. Press **Play SimData** and they come back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
 
 The SimData controls in the player change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
 
@@ -89,8 +89,8 @@ A phone gets live data from a small server on your laptop. You start it with one
 3. In Terminal (on Windows: Command Prompt), type `npx blueprint-sound serve` and press Enter.
 4. The first time, it asks "Ok to proceed? (y)". Type `y` and press Enter.
 5. If your Mac or Windows asks whether node may accept incoming connections, click **Allow**. On Windows, tick **Private networks**.
-6. It shows an address like `http://192.168.1.23:8080` and a QR code.
-7. Scan the QR code with your phone's camera and open the link. Or type the address into the phone's browser. It starts with `http://`, not `https://`. The browser may say "Not secure": that is normal on the classroom network.
+6. It shows the address for phones, like `Phones  http://192.168.1.23:8080`, and a QR code.
+7. Scan the QR code with your phone's camera and open the link. Or type the Phones address into the phone's browser. It starts with `http://`, not `https://`. The browser may say "Not secure": that is normal on the classroom network.
 8. Tap **Tap to start sound**.
 9. Keep the Terminal window open while you work. To stop the server, click in it and press Ctrl + C.
 

@@ -27,7 +27,7 @@ Your own web page that plays SimData, on your laptop and on your phone. This is 
 
 1. Open SimData.
 2. In Terminal (on Windows: Command Prompt), type `npx blueprint-sound serve ` with a space at the end. Drag your `my-sketch` folder onto the window: its path appears. Press Enter.
-3. Open the address it shows in Chrome on your laptop. On your phone, scan the QR code. Laptop and phone must be on the classroom router.
+3. On your laptop, open the **This laptop** address it shows (usually `http://localhost:8080`) in Chrome. On your phone, scan the QR code. Laptop and phone must be on the classroom router.
 4. Click **Start sound**. You hear Mood Pad.
 5. On the laptop, open the console (Cmd + Option + J on a Mac, Ctrl + Shift + J on Windows): you see `beat 72` on every heartbeat.
 
