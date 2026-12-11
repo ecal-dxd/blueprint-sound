@@ -29,7 +29,10 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "build:assets": "tsx scripts/assets.ts",
+    "release:check": "tsx scripts/release-check.ts",
+    "prepublishOnly": "tsx scripts/release-check.ts --publish"
   },
   "repository": {
     "type": "git",
