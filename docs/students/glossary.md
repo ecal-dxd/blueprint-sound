@@ -74,7 +74,7 @@ A rule that connects one signal to one input of an instrument, or one event to o
 - a **range** ("Part of the signal" in the player): the part of the signal it uses, for example only the top half. In the player, a sound you make plays only inside this part and fades out when the signal leaves it (`"outside": "off"` in the Scene file);
 - a **curve** (in code and Scene files): how it bends the signal (linear: straight; exp: stays low, then rises fast; log: rises fast, then levels off; smooth: an S shape);
 - **invert** ("Flip" in the player): flips it, so high becomes low;
-- **contrast**: makes the signal's small changes bigger, so you hear them. It compares the signal with its own average over the last few seconds; at 1, a change is ten times bigger. 0 is off;
+- **contrast** ("Contrast" in the player, 0 is off): makes small changes of the signal bigger, around where it has been lately;
 - **smoothing**: how slowly it follows the signal.
 
 Example: in Mood Pad, the mapping **Calm → Mood**: the calmer the body, the more open the harmony.
