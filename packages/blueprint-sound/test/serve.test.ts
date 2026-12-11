@@ -16,6 +16,7 @@ let root: string;
 let toolkit: string;
 let serve: ServeHandle;
 let bare: ServeHandle;
+let player: ServeHandle;
 let origin: string;
 const notFound: string[] = [];
 
@@ -59,6 +60,12 @@ beforeAll(async () => {
   writeFileSync(join(root, '.git', 'config'), '[core]');
   writeFileSync(join(toolkit, 'blueprint-sound.iife.js'), 'var BlueprintSound={}');
   writeFileSync(join(toolkit, 'packs', 'drone-starter', 'pack.json'), '{"licence":"CC0"}');
+  mkdirSync(join(toolkit, 'packs', 'my-pack'), { recursive: true });
+  writeFileSync(join(toolkit, 'packs', 'my-pack', 'pack.json'), '{"own":false}');
+  mkdirSync(join(root, 'packs', 'my-pack'), { recursive: true });
+  writeFileSync(join(root, 'packs', 'my-pack', 'pack.json'), '{"own":true}');
+  mkdirSync(join(base, 'no-packs'));
+  writeFileSync(join(base, 'no-packs', 'index.html'), '<!doctype html><title>no packs</title>');
 
   serve = await startServer({
     folder: root,
@@ -75,11 +82,13 @@ beforeAll(async () => {
   });
   origin = `http://127.0.0.1:${serve.port}`;
   bare = await startServer({ folder: root, toolkitDir: null, port: 0, host: '127.0.0.1', simdata: new URL('ws://127.0.0.1:9') });
+  player = await startServer({ folder: join(base, 'no-packs'), toolkitDir: toolkit, port: 0, host: '127.0.0.1', simdata: new URL('ws://127.0.0.1:9') });
 });
 
 afterAll(async () => {
   await serve?.close();
   await bare?.close();
+  await player?.close();
   rmSync(base, { recursive: true, force: true });
 });
 
@@ -253,6 +262,44 @@ describe('serve: the toolkit at /blueprint-sound/', () => {
     const res = await raw('/blueprint-sound/blueprint-sound.iife.js', 'GET', {}, bare.port);
     expect(res.status).toBe(404);
     expect(res.body).toContain('npm run build');
+  });
+});
+
+describe('serve: /packs/ from the package', () => {
+  it('answers /packs/drone-starter/pack.json for a folder without packs/', async () => {
+    const res = await fetch(`http://127.0.0.1:${player.port}/packs/drone-starter/pack.json`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ licence: 'CC0' });
+  });
+
+  it("uses the folder's own packs/ first, file by file", async () => {
+    expect(await (await fetch(origin + '/packs/my-pack/pack.json')).json()).toEqual({ own: true });
+    expect(await (await fetch(origin + '/packs/drone-starter/pack.json')).json()).toEqual({ licence: 'CC0' });
+  });
+
+  it('adds the trailing slash to a pack folder', async () => {
+    const res = await raw('/packs/drone-starter', 'GET', {}, player.port);
+    expect(res.status).toBe(301);
+    expect(res.headers.location).toBe('/packs/drone-starter/');
+  });
+
+  it('keeps traversal blocked and reports missing packs', async () => {
+    for (const path of ['/packs/..%2fblueprint-sound.iife.js', '/packs/%2e%2e/blueprint-sound.iife.js', '/packs/../../secret.txt']) {
+      const res = await raw(path, 'GET', {}, player.port);
+      expect(res.status).not.toBe(200);
+      expect(res.body).not.toContain('BlueprintSound');
+      expect(res.body).not.toContain('top secret');
+    }
+    const missing = await raw('/packs/nope/pack.json');
+    expect(missing.status).toBe(404);
+    expect(notFound).toContain('/packs/nope/pack.json');
+  });
+
+  it('has no fallback when the package is not built', async () => {
+    const res = await raw('/packs/drone-starter/pack.json', 'GET', {}, bare.port);
+    expect(res.status).toBe(404);
   });
 });
 
