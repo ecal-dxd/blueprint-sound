@@ -70,22 +70,6 @@
         <button id="welcome-simdata" type="button" class="text-button" hidden>Use SimData instead</button>
       </div>
     </section>
-
-    <section id="step-instrument" class="card hero" aria-labelledby="instrument-h" hidden>
-      <button id="back" type="button" class="text-button back">Back</button>
-      <h1 id="instrument-h">Choose an instrument</h1>
-      <p class="lead">Your Scene starts empty and silent. Then you add mappings one by one.</p>
-      <div class="field">
-        <label for="new-name">Scene name</label>
-        <input id="new-name" type="text" autocomplete="off" maxlength="80" value="My Scene">
-      </div>
-      <button id="layers-scene" type="button" class="choice choice-primary layers-choice">
-        <span class="choice-title">Layers <span class="badge">Your sounds</span></span>
-        <span class="choice-text">Each mapping adds its own sound: your files (WAV, MP3, a pack, a SoundFont, an SFZ) or a built-in tone.</span>
-      </button>
-      <p class="examples-label">Or start from an example instrument</p>
-      <div id="instrument-choices" class="instrument-grid" role="group" aria-labelledby="instrument-h"></div>
-    </section>
   </main>
 
   <!-- The studio: the Scene (left) and the visualizer (right) -->
@@ -104,13 +88,10 @@
       <section id="scene" class="card scene" aria-labelledby="scene-h">
         <div class="zone-head">
           <h2 id="scene-h">Scene</h2>
-          <span id="scene-count" class="count"></span>
           <div class="zone-actions">
-            <button id="add-sounds" type="button" class="button" hidden>Add sounds</button>
             <button id="new-mapping" type="button" class="button primary">New mapping</button>
           </div>
         </div>
-        <p id="scene-hint" class="hint">Every mapping here plays. Mute one to stop it for a while, or remove it.</p>
         <ol id="scene-list" class="lines"></ol>
         <div id="scene-empty" class="scene-empty">
           <p><strong>Your Scene is silent.</strong></p>
@@ -162,28 +143,45 @@
       <div class="creator-head">
         <h2 id="creator-h">New mapping</h2>
         <button type="submit" class="icon-button" aria-label="Close" value="cancel">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
         </button>
       </div>
-      <div class="kind" role="radiogroup" aria-label="What kind of mapping">
-        <button type="button" class="kind-option" data-kind="signal" role="radio" aria-checked="true">
-          <span class="kind-title">A signal</span>
-          <span class="kind-text">changes all the time, like breath</span>
-        </button>
-        <button type="button" class="kind-option" data-kind="event" role="radio" aria-checked="false">
-          <span class="kind-title">An event</span>
-          <span class="kind-text">a moment, like a heartbeat</span>
-        </button>
+      <div class="creator-body">
+        <div class="creator-choices">
+          <div class="creator-step">
+            <div class="segmented kind" role="radiogroup" aria-label="What kind of mapping">
+              <button type="button" class="kind-option" data-kind="signal" role="radio" aria-checked="true">Signal</button>
+              <button type="button" class="kind-option" data-kind="event" role="radio" aria-checked="false">Event</button>
+            </div>
+            <p id="kind-hint" class="creator-hint"></p>
+          </div>
+          <div class="creator-step">
+            <h3 id="body-step" class="step-h">Body</h3>
+            <div id="body-choices" class="chips" role="group" aria-labelledby="body-step"></div>
+            <button id="more-body" type="button" class="text-button more">More</button>
+          </div>
+          <div class="creator-step">
+            <h3 id="sound-step" class="step-h">Sound</h3>
+            <div id="sound-choices" class="sound-choices" role="group" aria-labelledby="sound-step"></div>
+            <p id="sound-hint" class="creator-hint" aria-live="polite"></p>
+            <div id="sound-options" class="sound-options" hidden></div>
+          </div>
+        </div>
+        <section class="creator-live" aria-labelledby="live-title">
+          <div class="live-head">
+            <h3 id="live-title" class="live-title"></h3>
+            <p id="live-now" class="live-now" aria-live="off"></p>
+          </div>
+          <p id="body-hint" class="creator-hint" aria-live="polite"></p>
+          <canvas id="live-trace" class="live-trace" aria-hidden="true"></canvas>
+          <div id="live-all" class="live-all" hidden></div>
+          <p id="live-foot" class="live-foot"></p>
+        </section>
       </div>
-      <h3 class="step-h"><span class="step-n">1</span> <span id="body-step">Choose a part of the body</span></h3>
-      <div id="body-choices" class="choice-grid"></div>
-      <button id="more-body" type="button" class="text-button">Show more</button>
-      <p id="focus-warning" class="note warn" hidden>Focus measures activation, not good concentration: it is highest under Stress and lowest in Drowsiness.</p>
-      <h3 class="step-h"><span class="step-n">2</span> <span id="sound-step">Choose what it changes in the sound</span></h3>
-      <div id="sound-choices" class="choice-grid sound-grid"></div>
       <div class="creator-foot">
-        <p id="creator-preview" class="preview">Choose a part of the body.</p>
-        <button id="create" type="button" class="button primary" disabled>Create mapping</button>
+        <p id="creator-preview" class="preview" aria-live="polite"></p>
+        <button id="creator-hear" type="button" class="button hear" aria-pressed="true" hidden></button>
+        <button id="create" type="button" class="button primary" disabled>Create</button>
       </div>
     </form>
   </dialog>

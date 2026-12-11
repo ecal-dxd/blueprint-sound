@@ -1,33 +1,83 @@
-// "New mapping": a short guided form. 1 choose a part of the body, 2 choose
-// what it changes in the sound, then create. Suggestions come from the
-// instrument's own default Scene. The new mapping joins the Scene and plays.
-// In a Layers Scene, step 2 chooses the sound the mapping adds instead.
+// "New mapping": a large window in two parts. Left, the choices: a signal
+// or an event, a part of the body, the sound and (for a layer) its note and
+// which note it plays each time. Right, a live view of the part of the body
+// pointed at or chosen: the last ten seconds of a signal, or each time an
+// event happened, so students see how it arrives before they use it. Before
+// anything is chosen, it shows every part of the body at once.
+//
+// Once a part of the body and a sound are chosen (Layers), the mapping plays
+// live with the Scene, as it will after Create: Pause and Play stop and start
+// it. Closing the window stops it.
+//
+// In a Layers Scene (every new Scene) the sound is one of the built-in tones
+// or a sound the student added. In a Scene made with an example instrument,
+// it is the part of the instrument the mapping moves; parts another signal
+// already moves are left out.
 import type { Item, Kind } from '../items.js';
-import { BODY_EVENTS, BODY_SIGNALS, FAMILY_LABELS, FAMILIES, itemName, suggestedBody, suggestedSound } from '../items.js';
+import type { EventName, ReadableName } from 'blueprint-sound';
+import { BODY_EVENTS, BODY_SIGNALS, bodyChoice, itemName } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { byId, h } from '../../ui/dom.js';
+import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { soundLabels } from './labels.js';
-import { layerOfPick, pickOptions, renderSoundPicker, type SoundPick } from './sound-picker.js';
+import { hintOf, layerOfPick, renderSoundPicker, type SoundPick } from './sound-picker.js';
+import { drawEvents, drawSignal, nowText, rateText, recordBody } from './body-preview.js';
+import { MELODY_SHORT } from './layer-detail.js';
+import { noteSlider } from './note-slider.js';
+import type { LayersBase } from '../layers.js';
+import { MELODIES } from '../layers-kit.js';
 import type { Sounds } from './sounds.js';
 
 export interface Creator {
   open(): void;
 }
 
+const KIND_HINT: Record<Kind, string> = {
+  signal: 'Changes all the time, like your breath.',
+  event: 'A moment, like a heartbeat.',
+};
+
+/** Filled shapes for the preview button. */
+const PLAY = 'M8 5.5v13l10.5-6.5z';
+const PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+
+function icon(d: string): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = document.createElementNS(NS, 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', d);
+  el.append(path);
+  return el;
+}
+
+/** "beats per minute" → "Beats per minute". */
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (item: Item) => void): Creator {
   const dialog = byId<HTMLDialogElement>('creator');
   const kindButtons = [...dialog.querySelectorAll<HTMLButtonElement>('.kind-option')];
+  const kindHint = byId('kind-hint');
   const bodyBox = byId('body-choices');
+  const bodyHint = byId('body-hint');
   const soundBox = byId('sound-choices');
+  const soundHint = byId('sound-hint');
+  const soundOptions = byId('sound-options');
+  const liveTitle = byId('live-title');
+  const liveNow = byId('live-now');
+  const liveTrace = byId<HTMLCanvasElement>('live-trace');
+  const liveFoot = byId('live-foot');
+  const liveAll = byId('live-all');
+  /** The overview's rows: one small trace per part of the body shown on the left. */
+  let rows: { name: string; trace: HTMLCanvasElement; now: HTMLElement }[] = [];
+  const history = recordBody(player);
   const moreBody = byId<HTMLButtonElement>('more-body');
-  const bodyStep = byId('body-step');
-  const soundStep = byId('sound-step');
-  const focusWarning = byId('focus-warning');
   const preview = byId('creator-preview');
   const create = byId<HTMLButtonElement>('create');
-  const foot = dialog.querySelector<HTMLElement>('.creator-foot')!;
-  const optionsBox = h('div', { class: 'sound-options', hidden: true });
-  foot.before(optionsBox);
+  const hear = byId<HTMLButtonElement>('creator-hear');
 
   let kind: Kind = 'signal';
   let from: string | null = null;
@@ -35,170 +85,239 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   /** Layers mode: the sound chosen. */
   let pick: SoundPick | null = null;
   let showMore = false;
-  let meters: { name: string; fill: HTMLElement }[] = [];
+  /** Hear the mapping live while it is made (Pause turns it off). */
+  let hearing = true;
+  /** The chip under the pointer: the live view shows it until the pointer leaves. */
+  let hovered: string | null = null;
 
-  const items = () => player.items;
-  const recommended = () => player.recommended;
+  function chip(label: string, chosen: boolean, onClick: () => void, body?: string): HTMLButtonElement {
+    const b = h('button', { type: 'button', class: 'chip', textContent: label, attrs: { 'aria-pressed': String(chosen) } });
+    b.addEventListener('click', onClick);
+    if (body) {
+      b.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        hovered = body;
+        renderLive();
+      });
+      b.addEventListener('pointerleave', () => {
+        if (hovered !== body) return;
+        hovered = null;
+        renderLive();
+      });
+    }
+    return b;
+  }
 
-  function soundOptions() {
-    const inst = player.instrument;
-    if (!inst) return [];
-    return kind === 'signal'
-      ? inst.inputs.map((i) => ({ name: i.name, label: i.label || i.name, text: i.description ?? '' }))
-      : inst.triggers.map((t) => ({ name: t.name, label: t.label || t.name, text: t.description ?? '' }));
+  function shownBody() {
+    const list = kind === 'signal' ? BODY_SIGNALS : BODY_EVENTS;
+    return { list, shown: list.filter((c) => showMore || !c.more || c.name === from) };
+  }
+
+  function choose(name: string) {
+    from = name;
+    renderBody();
+    renderSound();
+    renderFoot();
+    tryLive();
+  }
+
+  /** Layers: the mapping being made plays live with the Scene, once it has a part of the body and a sound. */
+  function tryLive() {
+    const ready = player.isLayers && !!from && !!pick;
+    hear.hidden = !ready;
+    renderHear();
+    if (!ready || !hearing || !from || !pick) return player.setTrial(null);
+    if (!player.audio) void player.startSound();
+    player.setTrial({ kind, from, layer: layerOfPick(pick, kind) });
+  }
+
+  function renderHear() {
+    hear.setAttribute('aria-pressed', String(hearing));
+    hear.replaceChildren(icon(hearing ? PAUSE : PLAY), document.createTextNode(hearing ? 'Pause' : 'Play'));
+    hear.setAttribute('aria-label', hearing ? 'Pause the preview' : 'Play the preview');
   }
 
   function renderBody() {
-    bodyBox.replaceChildren();
-    meters = [];
-    const rec = recommended();
-    const suggested = rec ? suggestedBody(rec, items(), kind) : new Set<string>();
-    const list = kind === 'signal' ? BODY_SIGNALS : BODY_EVENTS;
-    let hidden = 0;
-    for (const family of FAMILIES) {
-      const choices = list.filter((c) => c.family === family && (showMore || !c.more || c.name === from || suggested.has(c.name)));
-      hidden += list.filter((c) => c.family === family).length - choices.length;
-      if (!choices.length) continue;
-      const group = h('div', { class: 'choice-group' }, h('p', { class: 'group-label', textContent: FAMILY_LABELS[family] }));
-      for (const c of choices) {
-        const fill = h('span', { class: 'fill' });
-        const b = h(
-          'button',
-          {
-            type: 'button',
-            class: 'pick',
-            attrs: { 'aria-pressed': String(c.name === from), 'data-family': c.family },
-          },
-          h('span', { class: 'pick-title' }, c.label, suggested.has(c.name) ? h('span', { class: 'badge', textContent: 'Suggested' }) : null),
-          h('span', { class: 'pick-text', textContent: c.hint }),
-          kind === 'signal' ? h('span', { class: 'mini-meter', attrs: { 'aria-hidden': 'true' } }, fill) : null,
-        );
-        if (kind === 'signal') meters.push({ name: c.name, fill });
-        b.addEventListener('click', () => {
-          from = c.name;
-          // Keep the sound part only if it is still a good fit.
-          to = null;
-          renderBody();
-          renderSound();
-          renderFoot();
-        });
-        group.append(b);
-      }
-      bodyBox.append(group);
-    }
+    const { list, shown } = shownBody();
+    bodyBox.replaceChildren(...shown.map((c) => chip(c.label, c.name === from, () => choose(c.name), c.name)));
+    const hidden = list.length - shown.length;
     moreBody.hidden = !showMore && hidden === 0;
-    moreBody.textContent = showMore ? 'Show fewer' : `Show more (${hidden})`;
-    focusWarning.hidden = from !== 'focus';
+    moreBody.textContent = showMore ? 'Fewer' : 'More';
+    // "More" sits at the end of the chips, so it takes no line of its own.
+    bodyBox.append(moreBody);
+    renderLive();
   }
 
-  function renderPick() {
-    optionsBox.hidden = !player.isLayers || !pick;
-    optionsBox.replaceChildren();
-    if (pick && player.isLayers) {
-      optionsBox.append(
-        pickOptions(player, kind, pick, (next) => {
-          pick = next;
-          renderPick();
-          renderFoot();
+  /** The live view: the part of the body pointed at, or else the one chosen. */
+  function renderLive() {
+    const name = hovered ?? from;
+    const choice = name ? bodyChoice(name) : undefined;
+    liveTitle.textContent = choice?.label ?? (kind === 'signal' ? 'Choose a signal' : 'Choose an event');
+    // Focus always says what it measures.
+    bodyHint.textContent = name === 'focus' ? FOCUS_WARNING : choice ? capital(choice.hint) : 'Choose a part of the body to see how it arrives.';
+    bodyHint.classList.toggle('warn', name === 'focus');
+    liveTrace.hidden = !choice;
+    liveAll.hidden = !!choice;
+    rows = [];
+    if (!choice) {
+      // Nothing chosen yet: every part of the body shown on the left, each in a small trace.
+      liveAll.replaceChildren(
+        ...shownBody().shown.map((c) => {
+          const trace = h('canvas', { class: 'live-row-trace', attrs: { 'aria-hidden': 'true' } });
+          const now = h('span', { class: 'live-row-now' });
+          const row = h('button', { type: 'button', class: 'live-row' }, h('span', { class: 'live-row-label', textContent: c.label }), trace, now);
+          row.addEventListener('click', () => choose(c.name));
+          rows.push({ name: c.name, trace, now });
+          return row;
         }),
       );
+    } else liveAll.replaceChildren();
+    // Under the large trace only: the small ones speak for themselves.
+    liveFoot.textContent = choice ? 'The last 10 seconds, newest on the right.' : '';
+    drawLive();
+  }
+
+  /** Draw one part of the body into a canvas, and say where it is now. */
+  function drawOne(name: string, canvas: HTMLCanvasElement, now: HTMLElement, short = false) {
+    if (kind === 'signal') {
+      drawSignal(canvas, history.signal(name as ReadableName));
+      now.textContent = nowText(player, name as ReadableName);
+    } else {
+      const times = history.events(name as EventName);
+      drawEvents(canvas, times);
+      now.textContent = rateText(times, short);
     }
+  }
+
+  function drawLive() {
+    const name = hovered ?? from;
+    if (name && !liveTrace.hidden) {
+      drawOne(name, liveTrace, liveNow);
+      return;
+    }
+    liveNow.textContent = '';
+    // The overview is hidden on narrow windows: nothing to draw there.
+    if (liveAll.hidden || !liveAll.offsetParent) return;
+    for (const r of rows) drawOne(r.name, r.trace, r.now, true);
+  }
+
+  /** Example instruments: the parts of the sound a mapping can move. */
+  function instrumentOptions() {
+    const inst = player.instrument;
+    if (!inst) return [];
+    if (kind === 'event') return inst.triggers.map((t) => ({ name: t.name, label: t.label || t.name, text: t.description ?? '' }));
+    // Two signals on one part of the sound fight each other: leave out the parts already moved.
+    const moved = new Set(player.items.filter((i) => i.kind === 'signal').map((i) => i.mapping.to));
+    return inst.inputs.filter((i) => !moved.has(i.name)).map((i) => ({ name: i.name, label: i.label || i.name, text: i.description ?? '' }));
   }
 
   function renderSound() {
-    soundBox.classList.toggle('layered', player.isLayers);
     if (player.isLayers) {
       renderSoundPicker(soundBox, player, sounds, kind, pick, (next) => {
         pick = next;
         renderSound();
         renderFoot();
+        // With a part of the body, the sound plays live; without one (or paused), it plays once to hear it.
+        if (from && hearing) tryLive();
+        else {
+          tryLive();
+          void player.preview(layerOfPick(next, kind)).catch(() => (soundHint.textContent = 'This sound could not play.'));
+        }
       });
-      renderPick();
+      soundHint.replaceChildren();
+      if (pick) soundHint.append(h('span', { textContent: capital(hintOf(pick.choice)) }));
+      renderSoundOptions();
       return;
     }
-    optionsBox.hidden = true;
-    soundBox.replaceChildren();
-    const options = soundOptions();
-    if (!from) {
-      soundBox.append(h('p', { class: 'muted', textContent: 'First choose a part of the body.' }));
+    soundOptions.hidden = true;
+    const options = instrumentOptions();
+    soundHint.textContent = '';
+    if (!player.instrument) {
+      soundBox.replaceChildren(h('p', { class: 'creator-hint', textContent: 'The instrument is still loading…' }));
       return;
     }
     if (!options.length) {
-      soundBox.append(
+      soundBox.replaceChildren(
         h('p', {
-          class: 'muted',
-          textContent: player.instrument ? `This instrument has no ${kind === 'signal' ? 'inputs' : 'events to play'}.` : 'The instrument is still loading…',
+          class: 'creator-hint',
+          textContent: kind === 'signal' ? 'Every part of this sound already moves. Remove a mapping to use its part again.' : 'This instrument has no events to play.',
         }),
       );
       return;
     }
-    const rec = recommended();
-    const suggested = rec
-      ? suggestedSound(rec, items(), kind, from, options.map((o) => o.name))
-      : new Set<string>();
-    const labels = soundLabels(player);
-    for (const o of options) {
-      const users = items().filter((i) => i.kind === kind && i.mapping.to === o.name);
-      const used = users.length ? `Already moved by ${users.map((u) => itemName(u, labels).split(' → ')[0]).join(', ')}` : '';
-      const b = h(
-        'button',
-        { type: 'button', class: 'pick', attrs: { 'aria-pressed': String(o.name === to) } },
-        h('span', { class: 'pick-title' }, o.label, suggested.has(o.name) ? h('span', { class: 'badge', textContent: 'Suggested' }) : null),
-        o.text ? h('span', { class: 'pick-text', textContent: o.text }) : null,
-        used ? h('span', { class: 'pick-used', textContent: used }) : null,
-      );
-      b.addEventListener('click', () => {
-        to = o.name;
-        renderSound();
-        renderFoot();
-      });
-      soundBox.append(b);
+    if (to && !options.some((o) => o.name === to)) to = null;
+    soundBox.replaceChildren(
+      ...options.map((o) =>
+        chip(o.label, o.name === to, () => {
+          to = o.name;
+          renderSound();
+          renderFoot();
+        }),
+      ),
+    );
+    soundHint.textContent = capital(options.find((o) => o.name === to)?.text ?? '');
+  }
+
+  /** Layers: the note, and for an event which note it plays each time, chosen right here. */
+  function renderSoundOptions() {
+    soundOptions.replaceChildren();
+    soundOptions.hidden = !pick;
+    if (!pick) return;
+    const base = player.base as LayersBase | null;
+    soundOptions.append(
+      noteSlider({
+        key: base?.key,
+        scale: base?.scale,
+        note: pick.note,
+        own: pick.choice.kind === 'file' ? 'As recorded' : 'Default',
+        onChange: (note) => {
+          if (pick) pick = { ...pick, note };
+          renderFoot();
+          tryLive();
+        },
+      }),
+    );
+    if (kind === 'event') {
+      const group = h('div', { class: 'segmented', attrs: { role: 'radiogroup', 'aria-label': 'Each time' } });
+      for (const m of MELODIES) {
+        const b = h('button', { type: 'button', textContent: MELODY_SHORT[m], attrs: { role: 'radio', 'aria-checked': String(m === pick.melody) } });
+        b.addEventListener('click', () => {
+          if (!pick) return;
+          pick = { ...pick, melody: m };
+          for (const other of group.children) other.setAttribute('aria-checked', String(other === b));
+          tryLive();
+        });
+        group.append(b);
+      }
+      soundOptions.append(h('div', { class: 'field' }, h('span', { class: 'field-label', textContent: 'Each time' }), group));
     }
   }
 
   function renderFoot() {
+    let name = '';
     if (player.isLayers) {
-      const body = from ? (BODY_SIGNALS.find((c) => c.name === from) ?? BODY_EVENTS.find((c) => c.name === from))?.label ?? from : null;
-      if (!from) preview.textContent = 'Choose a part of the body.';
-      else if (!pick) preview.textContent = 'Now choose the sound it adds.';
-      else {
-        const layer = layerOfPick(pick, kind);
-        preview.replaceChildren(
-          h('span', { class: 'preview-name', textContent: `${body} → ${layer.name}` }),
-          h('span', {
-            class: 'preview-text',
-            textContent: kind === 'signal' ? 'The sound holds; the signal sets its volume.' : 'The sound plays on each event.',
-          }),
-        );
-      }
+      if (from && pick) name = `${bodyChoice(from)?.label ?? from} → ${layerOfPick(pick, kind).name}`;
       create.disabled = !from || !pick;
-      return;
-    }
-    if (!from) {
-      preview.textContent = 'Choose a part of the body.';
-    } else if (!to) {
-      preview.textContent = kind === 'signal' ? 'Now choose what it changes in the sound.' : 'Now choose what it plays.';
     } else {
-      preview.replaceChildren(
-        h('span', { class: 'preview-name', textContent: itemName({ kind, mapping: { from, to } as Item['mapping'] }, soundLabels(player)) }),
-        h('span', { class: 'preview-text', textContent: 'It plays as soon as you create it. You can mute or remove it in your Scene.' }),
-      );
+      if (from && to) name = itemName({ kind, mapping: { from, to } as Item['mapping'] }, soundLabels(player));
+      create.disabled = !from || !to;
     }
-    create.disabled = !from || !to;
+    preview.textContent = name;
   }
 
   function setKind(next: Kind) {
     kind = next;
     from = null;
     to = null;
+    hovered = null;
     showMore = false;
     for (const b of kindButtons) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
-    bodyStep.textContent = 'Choose a part of the body';
-    soundStep.textContent = player.isLayers ? 'Choose the sound it adds' : kind === 'signal' ? 'Choose what it changes in the sound' : 'Choose what it plays';
+    kindHint.textContent = KIND_HINT[kind];
     if (pick) pick = { ...pick, melody: kind === 'event' && pick.choice.kind !== 'file' ? 'up' : 'same' };
     renderBody();
     renderSound();
     renderFoot();
+    tryLive();
   }
 
   for (const b of kindButtons) b.addEventListener('click', () => setKind(b.dataset.kind as Kind));
@@ -212,6 +331,14 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     }),
   );
 
+  hear.addEventListener('click', () => {
+    hearing = !hearing;
+    tryLive();
+  });
+
+  // Closing the window (×, Escape, or after Create) stops the mapping being tried.
+  dialog.addEventListener('close', () => player.setTrial(null));
+
   moreBody.addEventListener('click', () => {
     showMore = !showMore;
     renderBody();
@@ -220,6 +347,8 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   create.addEventListener('click', () => {
     if (player.isLayers) {
       if (!from || !pick) return;
+      // The mapping being tried becomes the real one: same layer, no break in the sound.
+      player.setTrial(null, false);
       const item = player.createLayer(kind, from, layerOfPick(pick, kind));
       dialog.close();
       onCreated(item);
@@ -231,18 +360,15 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     onCreated(item);
   });
 
-  // Live meters on the body choices, so students see what each signal does now.
-  let raf = 0;
-  const draw = () => {
+  // The live view moves while the window is open (30 times a second is plenty).
+  let last = 0;
+  const loop = (now: number) => {
     if (!dialog.open) return;
-    const bio = player.bio;
-    for (const m of meters) {
-      const n = bio.frame ? bio.n(m.name as Parameters<typeof bio.n>[0]) : 0;
-      m.fill.style.transform = `scaleX(${Number.isFinite(n) ? n : 0})`;
-    }
-    raf = requestAnimationFrame(draw);
+    requestAnimationFrame(loop);
+    if (now - last < 33) return;
+    last = now;
+    drawLive();
   };
-  dialog.addEventListener('close', () => cancelAnimationFrame(raf));
 
   // Re-render when the instrument finishes loading, or sounds are added, while the form is open.
   player.on('instrument', () => {
@@ -255,9 +381,10 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   return {
     open() {
       pick = null;
+      hearing = true;
       setKind('signal');
       dialog.showModal();
-      raf = requestAnimationFrame(draw);
+      requestAnimationFrame(loop);
     },
   };
 }

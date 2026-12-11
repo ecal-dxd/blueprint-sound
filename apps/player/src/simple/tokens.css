@@ -1,0 +1,104 @@
+/* Design tokens for the Simple view: the light identity.
+   White page, light grey tiles, light type, almost no strokes. Accent
+   colours from the style chart ("Order. Balance. Clarity.") are kept for
+   small, meaningful touches: what is live, what is selected.
+
+   Custom properties only, so any file can import this one alone.
+   Components live in components.css. */
+
+:root {
+  color-scheme: light;
+
+  /* ---------------------------------------------------------- palette */
+  --white: #ffffff;
+  --ghost: #f2f3f6; /* Ghost Grey */
+  --mist: #c3ced7; /* Cool Mist */
+  --slate: #606e80;
+  --obsidian: #181d25; /* Obsidian Black */
+  --cobalt: #3765f6; /* True Cobalt */
+  --mint: #70fc8e; /* Neon Mint */
+
+  /* ----------------------------------------------------------- colour */
+  --bg: var(--white); /* the page */
+  --surface: var(--ghost); /* a tile */
+  --surface-2: #e8ebef; /* a field or a hover on a tile */
+  --surface-raised: var(--white); /* an element sitting on a tile */
+  --surface-float: rgba(255, 255, 255, 0.86); /* menus and sheets over the page */
+
+  --text: var(--obsidian);
+  --text-soft: var(--slate); /* secondary text: 5:1 on white, 4.6:1 on a tile */
+  --text-faint: #9aa4b0; /* hints and disabled only, never essential text */
+
+  --inverse: var(--obsidian); /* a dark fill: primary button, selected chip */
+  --on-inverse: var(--white);
+
+  --accent: var(--cobalt); /* use sparingly: one thing per screen */
+  --live: var(--mint); /* something is live or sounding */
+  --level: #ffe36e; /* a sound's level: the soft shade behind a mapping's name */
+  --on-live: var(--obsidian);
+  --danger: #b3261e;
+  --warn: #f5a524;
+
+  --track: #d6dce3; /* slider and meter tracks */
+  --focus: var(--cobalt);
+
+  /* ----------------------------------------------------------- radius */
+  --radius-squircle: 28px; /* tiles */
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+
+  /* ---------------------------------------------------------- spacing */
+  --gap: 0.5rem; /* between tiles, and from the page edge */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --pad: clamp(1rem, 0.6rem + 1.5vw, 1.75rem); /* inside a tile */
+  --tap: 44px; /* smallest touch target */
+
+  /* ------------------------------------------------------------- type */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: clamp(2rem, 1.6rem + 1.8vw, 2.75rem);
+  --fs-3xl: clamp(2.5rem, 1.8rem + 3.2vw, 4rem);
+
+  --lh: 1.45;
+  --lh-tight: 1.1;
+  --tracking-tight: -0.02em;
+
+  /* ------------------------------------------------------------ slider */
+  --slider-track: 2px;
+  --slider-thumb: 14px;
+
+  /* ------------------------------------------------- depth and motion */
+  --blur-float: 24px;
+  --shadow-float: 0 12px 40px rgba(24, 29, 37, 0.08); /* floating things only */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 140ms;
+  --slow: 320ms;
+}
+
+/* Where the browser draws real squircles (corner-shape), the same radius
+   looks tighter, so the tokens grow to keep the same softness. Elsewhere
+   the corners stay plain rounded. */
+@supports (corner-shape: squircle) {
+  :root {
+    --radius-squircle: 44px;
+    --radius-lg: 32px;
+    --radius-md: 22px;
+    --radius-sm: 16px;
+  }
+}
