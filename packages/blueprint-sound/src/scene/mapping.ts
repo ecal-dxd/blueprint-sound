@@ -30,6 +30,25 @@ export function applyCurve(curve: Curve, x: number): number {
   }
 }
 
+/** Seconds: the running average a mapping's Contrast compares the signal with. */
+export const CONTRAST_AVERAGE = 10;
+
+/** How many times bigger Contrast makes a change: 10^contrast, so ×1 (off) to ×10. */
+export function contrastGain(contrast: number | undefined): number {
+  if (!(typeof contrast === 'number' && contrast > 0)) return 1;
+  return 10 ** Math.min(contrast, 1);
+}
+
+/**
+ * The signal with Contrast: its distance from its running average `avg`,
+ * multiplied by contrastGain(), kept within 0–1. Off (contrast 0), it is `n`.
+ */
+export function contrastValue(n: number, avg: number, contrast: number | undefined): number {
+  const gain = contrastGain(contrast);
+  if (gain === 1 || !Number.isFinite(n) || !Number.isFinite(avg)) return n;
+  return clamp01(avg + (n - avg) * gain);
+}
+
 /**
  * 1 inside the mapping's part of the signal, fading to 0 just past either end.
  * Always 1 unless the mapping has `outside: 'off'`.

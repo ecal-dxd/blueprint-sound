@@ -384,6 +384,14 @@ export interface Mapping {
   /** Default 'linear'. */
   curve?: Curve;
   invert?: boolean;
+  /**
+   * Contrast, 0–1. Default 0 (off). Makes the signal's recent changes bigger,
+   * so small moves become audible: the signal is compared with its own
+   * running average (over about CONTRAST_AVERAGE seconds) and the difference
+   * is multiplied by 10^contrast (×1 at 0, about ×3 at 0.5, ×10 at 1). It
+   * acts on the signal first, before inRange and the rest.
+   */
+  contrast?: number;
   /** Extra smoothing in seconds, on top of the core's. Default 0. */
   smoothing?: number;
   /** Default true. */
