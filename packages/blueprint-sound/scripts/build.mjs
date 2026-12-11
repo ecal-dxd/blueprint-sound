@@ -1,8 +1,13 @@
 // Builds dist/: ESM (dist/index.js), the CDN script (dist/blueprint-sound.iife.js,
-// global BlueprintSound), type declarations and bio-schema.json.
+// global BlueprintSound), type declarations, bio-schema.json and the Node code
+// of the `serve` command (dist/node/, ticket T08).
+//
+// The root `npm run build` then builds the apps and runs scripts/assets.ts,
+// which copies the player into dist/player/ and the starter pack into
+// dist/packs/drone-starter/. Building this package alone clears those folders.
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
@@ -10,6 +15,28 @@ mkdirSync('dist', { recursive: true });
 const common = { entryPoints: ['src/index.ts'], bundle: true, platform: 'browser', target: 'es2020', sourcemap: true, logLevel: 'info' };
 await build({ ...common, format: 'esm', outfile: 'dist/index.js' });
 await build({ ...common, format: 'iife', globalName: 'BlueprintSound', minify: true, outfile: 'dist/blueprint-sound.iife.js' });
+
+// Node-only code (never part of the browser bundles): each top-level
+// src/node/*.ts becomes dist/node/<name>.js. npm packages stay external, so
+// they must be listed in the package's dependencies.
+const nodeEntries = existsSync('src/node')
+  ? readdirSync('src/node')
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts') && !f.endsWith('.test.ts'))
+      .map((f) => `src/node/${f}`)
+  : [];
+if (nodeEntries.length > 0) {
+  await build({
+    entryPoints: nodeEntries,
+    outdir: 'dist/node',
+    bundle: true,
+    platform: 'node',
+    target: 'node20',
+    format: 'esm',
+    packages: 'external',
+    sourcemap: true,
+    logLevel: 'info',
+  });
+}
 
 execSync('npx tsc -p tsconfig.build.json', { stdio: 'inherit' });
 copyFileSync('src/schema/bio-schema.json', 'dist/bio-schema.json');

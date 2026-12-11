@@ -13,9 +13,12 @@
   },
   "scripts": {
     "check": "npm run typecheck && npm test",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "test": "vitest run",
-    "build": "npm run build -w blueprint-sound && npm run build -w @blueprint-sound/player && npm run build -w @blueprint-sound/bridge",
+    "build": "npm run build -w blueprint-sound && npm run build -w @blueprint-sound/player && npm run build -w @blueprint-sound/bridge && npm run build:assets -w blueprint-sound",
+    "build:site": "tsx scripts/build-site.ts",
+    "preview:site": "vite preview --outDir site/dist --host",
+    "release:check": "tsx packages/blueprint-sound/scripts/release-check.ts",
     "fake-simdata": "tsx tools/fake-simdata.ts",
     "dev:player": "npm run dev -w @blueprint-sound/player",
     "dev:bridge": "npm run dev -w @blueprint-sound/bridge"
