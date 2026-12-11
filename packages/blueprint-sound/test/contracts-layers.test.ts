@@ -41,7 +41,9 @@ describe('Layers is an instrument', () => {
     const playing = await play('layers', bio, fakeKit(ctx));
     const inst = playing.instrument as LayersInstrument;
     expect(inst.id).toBe('layers');
-    expect(inst.inputs.map((i) => i.name)).toEqual(['pad', 'air']);
+    // A hold layer's input is its id (other inputs, such as a layer's pitch, may come too).
+    expect(inst.inputs.map((i) => i.name)).toEqual(expect.arrayContaining(['pad', 'air']));
+    expect(inst.inputs.map((i) => i.name)).not.toContain('thump');
     expect(inst.triggers.map((t) => t.name)).toEqual(['thump', 'bell']);
     expect([...inst.problems.values()]).toEqual([]);
     playing.stop();
