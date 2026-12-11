@@ -57,7 +57,7 @@ A Scene is your set of mappings: each mapping connects one part of the body to o
 5. Under **Suggestions**, click **Add** next to **Heartbeat → Soft thump**. Now a soft thump plays on each heartbeat.
 6. Open the menu at the top right. Under **Body**, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
 7. Change a mapping: click its name to open it. Drag the two ends of **Part of the signal** to use only part of it, set its **Smoothing**, or turn on **Flip**. Move **Note** to make the sound higher or lower; for an event, choose which note it plays **Each time**. To use another part of the body or another sound, remove the mapping and create a new one.
-8. Press the speaker on a mapping's line to mute it (it stays in your Scene, silent), or the cross to remove it.
+8. Press the speaker on a mapping's line to mute it (it stays in your Scene, silent), or the cross to remove it. To rename it, point at its name and press the pencil (on a phone the pencil is always there).
 9. Save your Scene: open the menu and click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload** in the menu, then **Upload a Scene**.
 
 The **Body** buttons change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
