@@ -11,20 +11,22 @@
 <body class="simple">
   <canvas id="bg" class="bg" aria-hidden="true"></canvas>
 
-  <!-- The menu floats at the top right: connection, Body, volume, and the Scene file. -->
-  <div id="menu" class="menu" data-open="false">
-    <button id="menu-button" type="button" class="menu-button" aria-expanded="false" aria-controls="menu-panel">
-      <span class="visually-hidden">Menu, </span>
-      <span id="pill" class="menu-status" data-pill="connecting">Connecting</span>
-      <span class="menu-icon" aria-hidden="true"><span></span><span></span></span>
-    </button>
+  <!-- Floats at the top right: the four body Presets, always in view, and a black
+       circle (SimData is live) that opens the rest: volume and the Scene file. -->
+  <div id="menu" class="menu" data-open="false" data-connection="connecting">
+    <div class="menu-bar">
+      <div id="presets" class="menu-presets" role="group" aria-label="Body"></div>
+      <button id="menu-button" type="button" class="menu-button" aria-expanded="false" aria-controls="menu-panel">
+        <span class="visually-hidden">Menu, SimData: </span>
+        <span id="pill" class="visually-hidden">Connecting</span>
+      </button>
+    </div>
     <div id="menu-panel" class="menu-panel" hidden>
-      <section class="menu-group" aria-labelledby="body-h">
-        <h2 id="body-h" class="menu-label">Body</h2>
-        <div id="presets" class="menu-presets" role="group" aria-labelledby="body-h"></div>
+      <div class="menu-group">
+        <p id="menu-connection" class="menu-connection"></p>
         <p id="body-note" class="menu-note"></p>
         <button id="use-simdata" type="button" class="menu-link" hidden>Use SimData instead</button>
-      </section>
+      </div>
       <div class="menu-group">
         <label for="volume" class="menu-label">Volume</label>
         <input id="volume" class="menu-volume" type="range" min="0" max="1" step="0.01" value="0.8">

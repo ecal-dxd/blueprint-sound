@@ -1,13 +1,21 @@
-// The menu that floats at the top right, on a squircle. Closed, it shows one
-// word for the connection (Live, Demo body, No SimData). Open, it holds the
-// few things that are not about one mapping: the body (Presets), the volume,
-// and the Scene file (save it, or go back to New or upload).
+// The bar that floats at the top right, on a squircle: the four body Presets,
+// always in view, and a black circle (SimData is live; grey while it is not).
+// The circle opens the few other things that are not about one mapping: the
+// connection, the volume, and the Scene file (save it, or New or upload).
 import { PRESETS } from 'blueprint-sound';
 import type { BioStatus } from 'blueprint-sound';
 import { currentPreset } from '../../ui/signals.js';
 import { byId, h } from '../../ui/dom.js';
 import { MOOD_LABELS, simpleStatus } from '../mood.js';
 import type { SimplePlayer } from '../simple-player.js';
+
+/** What the circle means, in words, at the top of the open menu. */
+const CONNECTION: Record<ReturnType<typeof simpleStatus>['pill'], string> = {
+  live: 'SimData is live.',
+  demo: 'Using the demo body.',
+  connecting: 'Looking for SimData…',
+  offline: "Can't reach SimData.",
+};
 
 export interface Menu {
   /** The Scene part shows only while a Scene is open. */
@@ -20,6 +28,7 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
   const button = byId<HTMLButtonElement>('menu-button');
   const panel = byId('menu-panel');
   const pill = byId('pill');
+  const connection = byId('menu-connection');
   const presetBox = byId('presets');
   const bodyNote = byId('body-note');
   const useSimData = byId<HTMLButtonElement>('use-simdata');
@@ -44,7 +53,7 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
     setOpen(false);
     button.focus();
   });
-  // A tap or click anywhere else closes it.
+  // A tap or click anywhere else closes it (the Presets in the bar don't).
   document.addEventListener('pointerdown', (e) => {
     if (isOpen() && !menu.contains(e.target as Node)) setOpen(false);
   });
@@ -54,9 +63,12 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
   const renderStatus = (s: BioStatus) => {
     const view = simpleStatus(s);
     pill.textContent = view.pillText;
-    pill.dataset.pill = view.pill;
+    menu.dataset.connection = view.pill;
+    connection.textContent = CONNECTION[view.pill];
     const demo = s.source === 'demo';
-    bodyNote.textContent = demo ? 'Changes the demo body in this page.' : 'Changes SimData for every page and phone connected to it.';
+    bodyNote.textContent = demo
+      ? 'The body buttons change the demo body in this page.'
+      : 'The body buttons change SimData for every page and phone connected to it.';
     // The demo body is remembered between visits: always offer the way back.
     useSimData.hidden = !demo;
     for (const b of presetBox.querySelectorAll('button')) b.disabled = s.connection !== 'live';

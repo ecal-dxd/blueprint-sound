@@ -10,6 +10,7 @@
   top: calc(env(safe-area-inset-top) + var(--gap, 0.5rem));
   right: calc(env(safe-area-inset-right) + var(--gap, 0.5rem));
   z-index: 40;
+  width: fit-content;
   max-width: calc(100vw - 2 * var(--gap, 0.5rem));
   max-height: calc(100dvh - env(safe-area-inset-top) - 2 * var(--gap, 0.5rem));
   overflow: auto;
@@ -23,76 +24,88 @@
   color: var(--text, #181d25);
 }
 
-.menu[data-open='true'] {
-  width: min(20rem, calc(100vw - 2 * var(--gap, 0.5rem)));
-}
-
-.menu-button {
+/* The bar: four Presets and the circle. Its width sets the menu's width. */
+.menu-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4, 1rem);
-  width: 100%;
-  min-height: var(--tap, 44px);
-  padding: 0 var(--space-4, 1rem) 0 var(--space-5, 1.5rem);
+  gap: var(--space-1, 0.25rem);
+  padding: var(--space-1, 0.25rem);
+}
+
+/* Body: the four Presets, text only, the current one on light grey. */
+.menu-presets {
+  display: flex;
+  gap: 2px;
+}
+
+.menu-preset {
+  min-height: 40px;
+  padding: 0 var(--space-4, 1rem);
   border: 0;
+  border-radius: var(--radius-pill, 999px);
   background: transparent;
-  color: inherit;
+  color: var(--text-soft, #606e80);
   font: inherit;
   font-size: var(--fs-sm, 0.875rem);
   font-weight: var(--fw-light, 300);
-  cursor: pointer;
-  border-radius: inherit;
-}
-
-/* One word for the connection, no dot: soft when waiting, red when lost. */
-.menu-status {
   white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--fast, 150ms) var(--ease, ease), color var(--fast, 150ms) var(--ease, ease);
 }
 
-.menu-status[data-pill='connecting'] {
-  color: var(--text-soft, #606e80);
+.menu-preset:hover {
+  color: var(--text, #181d25);
 }
 
-.menu-status[data-pill='offline'] {
-  color: var(--danger, #b3261e);
+.menu-preset[aria-pressed='true'] {
+  background: var(--surface, #f2f3f6);
+  color: var(--text, #181d25);
+  font-weight: var(--fw-regular, 400);
 }
 
-/* Two thin lines; they turn into a cross while the menu is open. */
-.menu-icon {
+.menu-preset:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The circle: black while SimData (or the demo body) is live, grey otherwise. It opens the rest. */
+.menu-button {
   position: relative;
-  width: 16px;
-  height: 8px;
   flex: none;
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
+  margin-left: var(--space-1, 0.25rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
 }
 
-.menu-icon span {
+.menu-button::before {
+  content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  transition: transform var(--fast, 150ms) var(--ease, ease);
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--inverse, #181d25);
+  transition: background var(--slow, 300ms) var(--ease, ease), transform var(--fast, 150ms) var(--ease, ease);
 }
 
-.menu-icon span:first-child {
-  top: 0;
+.menu-button:hover::before,
+.menu[data-open='true'] .menu-button::before {
+  transform: scale(0.86);
 }
 
-.menu-icon span:last-child {
-  bottom: 0;
-}
-
-.menu[data-open='true'] .menu-icon span:first-child {
-  transform: translateY(3.25px) rotate(45deg);
-}
-
-.menu[data-open='true'] .menu-icon span:last-child {
-  transform: translateY(-3.25px) rotate(-45deg);
+.menu[data-connection='connecting'] .menu-button::before,
+.menu[data-connection='offline'] .menu-button::before {
+  background: var(--text-faint, #c3ced7);
 }
 
 .menu-panel {
+  /* Never wider than the bar above it. */
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
   display: grid;
   gap: var(--space-5, 1.5rem);
   padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-4, 1rem);
@@ -128,44 +141,15 @@
   color: var(--text-soft, #606e80);
 }
 
+.menu-connection {
+  margin: 0;
+  padding: 0 var(--space-2, 0.5rem);
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-regular, 400);
+}
+
 .menu-error {
   color: var(--danger, #b3261e);
-}
-
-/* Body: the four Presets, text only. */
-.menu-presets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1, 0.25rem);
-}
-
-.menu-preset {
-  min-height: var(--tap, 44px);
-  padding: 0 var(--space-3, 0.75rem);
-  border: 0;
-  border-radius: var(--radius-md, 16px);
-  corner-shape: squircle;
-  background: var(--surface, #f2f3f6);
-  color: var(--text, #181d25);
-  font: inherit;
-  font-size: var(--fs-sm, 0.875rem);
-  font-weight: var(--fw-light, 300);
-  cursor: pointer;
-  transition: background var(--fast, 150ms) var(--ease, ease), color var(--fast, 150ms) var(--ease, ease);
-}
-
-.menu-preset:hover {
-  background: var(--surface-2, #e8ebef);
-}
-
-.menu-preset[aria-pressed='true'] {
-  background: var(--inverse, #181d25);
-  color: var(--on-inverse, #ffffff);
-}
-
-.menu-preset:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .menu input.menu-volume {
@@ -228,8 +212,8 @@
   flex-wrap: wrap;
   gap: 0 var(--space-3, 0.75rem);
   min-height: var(--tap, 44px);
-  /* Room for the menu, so the name never runs under it. */
-  padding: var(--space-1, 0.25rem) 11rem 0 var(--space-4, 1rem);
+  /* Room for the bar at the top right, so the name never runs under it. */
+  padding: var(--space-1, 0.25rem) 30rem 0 var(--space-4, 1rem);
 }
 
 .studio-head input.scene-name {
@@ -298,20 +282,41 @@
 
 /* --------------------------------------------------------------- phones */
 
-@media (max-width: 560px) {
+/* Narrower: the name goes under the bar. */
+@media (max-width: 1100px) {
   .studio-head {
-    padding-right: 9.5rem;
-    padding-left: var(--space-2, 0.5rem);
+    padding-top: calc(var(--tap, 44px) + 2 * var(--space-1, 0.25rem) + var(--gap, 0.5rem));
+    padding-right: var(--space-4, 1rem);
+  }
+}
+
+/* Phones: the bar spans the width, the four Presets share it. */
+@media (max-width: 560px) {
+  .menu {
+    left: calc(env(safe-area-inset-left) + var(--gap, 0.5rem));
+    width: auto;
   }
 
-  .menu[data-open='true'] {
-    width: calc(100vw - 2 * var(--gap, 0.5rem));
+  .menu-presets {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .menu-preset {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 var(--space-1, 0.25rem);
+    font-size: var(--fs-xs, 0.75rem);
+  }
+
+  .studio-head {
+    padding-left: var(--space-2, 0.5rem);
   }
 }
 
 /* The header is gone: keep the first window and the studio clear of the menu. */
 .welcome {
-  padding-top: calc(var(--tap, 44px) + 2 * var(--gap, 0.5rem));
+  padding-top: calc(var(--tap, 44px) + 2 * var(--space-1, 0.25rem) + 2 * var(--gap, 0.5rem));
 }
 
 .studio {

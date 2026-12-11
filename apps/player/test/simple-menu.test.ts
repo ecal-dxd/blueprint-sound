@@ -1,18 +1,20 @@
 // @vitest-environment happy-dom
-// The menu that floats at the top right: one word for the connection, the
-// Body Presets as plain text, the volume, and the Scene file.
+// The bar that floats at the top right: the body Presets as plain text,
+// always in view, and a circle for the connection that opens the volume and
+// the Scene file.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BioStatus } from 'blueprint-sound';
 import { mountMenu } from '../src/simple/ui/menu.js';
 import type { SimplePlayer } from '../src/simple/simple-player.js';
 
 const MARKUP = `
-  <div id="menu" class="menu" data-open="false">
+  <div id="menu" class="menu" data-open="false" data-connection="connecting">
+    <div id="presets"></div>
     <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu-panel">
-      <span id="pill" data-pill="connecting">Connecting</span>
+      <span id="pill">Connecting</span>
     </button>
     <div id="menu-panel" hidden>
-      <div id="presets"></div>
+      <p id="menu-connection"></p>
       <p id="body-note"></p>
       <button id="use-simdata" type="button" hidden>Use SimData instead</button>
       <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
@@ -72,22 +74,26 @@ describe('floating menu', () => {
     expect($('menu-panel').hidden).toBe(true);
   });
 
-  it('shows one word for the connection, and offers SimData back on the demo body', () => {
+  it('tells the connection through the circle, in words inside, and offers SimData back on the demo body', () => {
     const { emit, asPlayer } = fakePlayer();
     mountMenu(asPlayer, () => undefined);
+    expect($('menu').dataset.connection).toBe('live');
     expect($('pill').textContent).toBe('Live');
+    expect($('menu-connection').textContent).toBe('SimData is live.');
     expect($('use-simdata').hidden).toBe(true);
     emit('status', { ...live, source: 'demo' });
-    expect($('pill').textContent).toBe('Demo body');
+    expect($('menu').dataset.connection).toBe('demo');
+    expect($('menu-connection').textContent).toBe('Using the demo body.');
     expect($('use-simdata').hidden).toBe(false);
     emit('status', { ...live, connection: 'disconnected' });
+    expect($('menu').dataset.connection).toBe('offline');
     expect($('pill').textContent).toBe('No SimData');
-    expect($('pill').dataset.pill).toBe('offline');
   });
 
-  it('lists the four Presets as plain text buttons, no dots', () => {
+  it('lists the four Presets as plain text buttons, no dots, outside the panel', () => {
     const { player, asPlayer } = fakePlayer();
     mountMenu(asPlayer, () => undefined);
+    expect($('menu-panel').contains($('presets'))).toBe(false);
     const buttons = [...$('presets').querySelectorAll('button')];
     expect(buttons.map((b) => b.textContent)).toEqual(['Baseline', 'Meditation', 'Stress', 'Drowsiness']);
     expect(buttons.every((b) => b.children.length === 0)).toBe(true);
