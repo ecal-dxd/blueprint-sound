@@ -3,13 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Send SimData's simulated body as MIDI from Chrome or Edge, to music software or a keyboard with built-in sounds.">
   <title>Blueprint Sound bridge</title>
+  <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
   <main>
-    <h1>Blueprint Sound bridge</h1>
-    <p>Placeholder from the scaffold. Ticket T07 builds this page.</p>
-    <pre id="out">Waiting for the fake SimData…</pre>
+    <header>
+      <h1>Blueprint Sound bridge</h1>
+      <p class="lead">Sends SimData’s body as MIDI: to music software, or to a keyboard with built-in sounds.</p>
+    </header>
+
+    <p id="no-midi" class="notice" role="alert" hidden></p>
+
+    <section aria-labelledby="h-simdata">
+      <h2 id="h-simdata">SimData</h2>
+      <p id="connection" class="connection" role="status" aria-live="polite">Starting…</p>
+      <p id="lost" class="lost" role="status" aria-live="polite" hidden></p>
+      <label class="check">
+        <input type="checkbox" id="demo">
+        <span>Demo: use the built-in fake SimData</span>
+      </label>
+    </section>
+
+    <section aria-labelledby="h-midi">
+      <h2 id="h-midi">MIDI</h2>
+      <button type="button" id="enable" class="primary">Turn on MIDI</button>
+      <div id="midi-controls" class="midi-controls" hidden>
+        <div class="field">
+          <label for="output">Output</label>
+          <select id="output"></select>
+        </div>
+        <fieldset class="field">
+          <legend>Profile</legend>
+          <div class="segmented">
+            <label><input type="radio" name="profile" value="map" checked> <span>Software (map)</span></label>
+            <label><input type="radio" name="profile" value="gm"> <span>Keyboard (GM)</span></label>
+          </div>
+          <p id="profile-hint" class="hint"></p>
+        </fieldset>
+        <div class="field">
+          <label for="channel">Channel</label>
+          <select id="channel"></select>
+        </div>
+        <div class="actions">
+          <button type="button" id="sending">Stop sending</button>
+          <button type="button" id="panic" class="danger">Panic</button>
+        </div>
+      </div>
+      <p id="midi-status" class="midi-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="h-routes">
+      <h2 id="h-routes">Signals and events</h2>
+      <p class="hint">The bar follows each signal and flashes on each event. The dot lights when MIDI goes out.</p>
+      <p id="learn" class="learn-banner" role="status" aria-live="polite" hidden></p>
+      <ul id="routes" class="routes"></ul>
+    </section>
+
+    <section aria-labelledby="h-help" class="help">
+      <h2 id="h-help">Help</h2>
+      <details>
+        <summary>Mac: GarageBand, Logic, Ableton…</summary>
+        <ol>
+          <li>Open <b>Audio MIDI Setup</b> (Applications › Utilities), then <b>Window › Show MIDI Studio</b>.</li>
+          <li>Double-click <b>IAC Driver</b> and tick <b>Device is online</b>.</li>
+          <li>Here, choose <b>IAC Driver Bus 1</b> as Output. GarageBand and most music software listen to it on their own.</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Windows</summary>
+        <ul>
+          <li>For music software, create a virtual MIDI port with <b>loopMIDI</b> (free), or with the loopback ports of <b>Windows MIDI Services</b> on an up-to-date Windows 11. Choose it as Output here and as MIDI input in your software.</li>
+          <li>No keyboard? <b>Microsoft GS Wavetable Synth</b> may appear as an Output: choose it with <b>Keyboard (GM)</b> to hear General MIDI sounds.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>A keyboard with built-in sounds</summary>
+        <p>Plug the keyboard’s USB “to host” port into your laptop (a keyboard with only a 5-pin MIDI IN needs a USB-MIDI interface). Choose it as Output and choose <b>Keyboard (GM)</b>.</p>
+        <p>You hear a kick on each heartbeat, a pad that swells with your breath and changes chord on each exhale, more reverb when calm, a brighter tone with beta, a detuned copy that beats when coherence falls, a crash on skin responses, and a new sound for each SimData state. Keyboards differ: some ignore brightness (CC 74) or reverb (CC 91).</p>
+      </details>
+      <details>
+        <summary>Learn: map a signal to a control</summary>
+        <p>Press <b>Learn</b> on one row: only that signal or event goes out, about once a second. In your software, turn on MIDI learn (or MIDI mapping), click the control, and it catches that signal. Press <b>Learn</b> again to send everything.</p>
+      </details>
+      <details>
+        <summary>Chrome asks for permission</summary>
+        <p>Chrome asks to let this page use your MIDI devices. When the page comes from the web, it also asks to connect to apps on this device: that is SimData. Allow both. If you blocked one, click the icon left of the address and allow it.</p>
+        <p>Chrome slows down hidden pages. If beats stutter, keep this window visible next to your music software.</p>
+      </details>
+      <details>
+        <summary>Signal lost</summary>
+        <p>When SimData is paused, a sensor is detached or SimData can’t be reached, the lost signals stop sending: a control keeps its last value, it never drops to zero. With Keyboard (GM), the pad fades out over 2 seconds and comes back with the data. <b>Panic</b> stops sending and silences every channel.</p>
+      </details>
+    </section>
   </main>
   <script type="module" src="./src/main.ts"></script>
 </body>
