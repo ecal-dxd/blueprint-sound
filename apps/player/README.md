@@ -20,3 +20,13 @@ npm run dev:player     # http://localhost:5173, also on the Wi-Fi (vite --host)
 The build uses relative URLs (`base: './'`), so the same `dist/` runs on GitHub Pages, from `npx blueprint-sound serve` and from any static server.
 
 Phones on the dev server: the core uses `ws://<page host>/simdata` on http pages from another device, so the dev server proxies `/simdata` to `ws://127.0.0.1:8081`.
+
+## Simple view
+
+`simple.html` is a second page: a guided way to build a Scene, for students who find the page above (the Advanced view) too much at first. Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions from the instrument's default Scene), keep them in a library, and drag the ones you want to hear into the Scene area. An empty Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
+
+- `src/simple/items.ts` the model: mappings as library or Scene items, stored as a normal Scene (library ones are saved with `enabled: false`, so the file also opens in the Advanced view).
+- `src/simple/simple-player.ts` the state: Bio, audio, instrument, the silence gate, remembered draft (`localStorage`, its own key).
+- `src/simple/shader.ts` the background; `src/simple/mood.ts` mood weights and status words.
+- `src/simple/ui/` the first window, the studio (library, Scene, body), the "New mapping" form and drag and drop (pointer events, so it works with a finger on phones; every line also has Add and Remove buttons).
+- Inter comes from `@fontsource-variable/inter` (SIL OFL 1.1), bundled at build time: latin and latin-ext only.

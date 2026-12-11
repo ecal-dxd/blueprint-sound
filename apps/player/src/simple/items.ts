@@ -1,0 +1,223 @@
+// The Simple view's model. The student creates mappings one by one. Each one
+// lives in the library and plays only while it sits in the Scene area.
+//
+// It is stored as a normal Scene: a mapping that is only in the library is
+// saved with `enabled: false`, so the same file opens in the Advanced view,
+// where it shows as a mapping that is off.
+import type {
+  EventMapping,
+  EventName,
+  InstrumentDefinition,
+  InstrumentId,
+  Mapping,
+  ReadableName,
+  Scene,
+} from 'blueprint-sound';
+
+/** Which part of the body a signal or an event comes from. The background shader draws one touch per family. */
+export type Family = 'breath' | 'heart' | 'brain' | 'skin' | 'state';
+
+export const FAMILIES: Family[] = ['breath', 'heart', 'brain', 'skin', 'state'];
+
+export const FAMILY_LABELS: Record<Family, string> = {
+  breath: 'Breath',
+  heart: 'Heart',
+  brain: 'Brain (EEG)',
+  skin: 'Skin (EDA)',
+  state: 'State',
+};
+
+export interface BodyChoice<N extends string = ReadableName | EventName> {
+  name: N;
+  /** Short and plain, used in mapping names: "Calm → Mood". */
+  label: string;
+  /** A few words on what it is. */
+  hint: string;
+  family: Family;
+  /** Shown under "More" so the first list stays short. */
+  more?: boolean;
+}
+
+/** Signals, in the order the Simple view lists them. */
+export const BODY_SIGNALS: BodyChoice<ReadableName>[] = [
+  { name: 'breath', label: 'Breath', hint: 'lungs empty to full', family: 'breath' },
+  { name: 'breath.rate', label: 'Breathing speed', hint: 'breaths per minute', family: 'breath', more: true },
+  { name: 'breath.phase', label: 'Breath cycle', hint: 'where you are inside one breath', family: 'breath', more: true },
+  { name: 'bpm', label: 'Heart rate', hint: 'beats per minute', family: 'heart' },
+  { name: 'coherence', label: 'Coherence', hint: 'heart and breath in step', family: 'heart' },
+  { name: 'rmssd', label: 'Heart variability', hint: 'how much the beat changes', family: 'heart', more: true },
+  { name: 'heart.phase', label: 'Heartbeat cycle', hint: 'where you are inside one beat', family: 'heart', more: true },
+  { name: 'alpha', label: 'Alpha', hint: 'brain, relaxed', family: 'brain' },
+  { name: 'theta', label: 'Theta', hint: 'brain, drowsy', family: 'brain' },
+  { name: 'beta', label: 'Beta', hint: 'brain, busy thinking', family: 'brain' },
+  { name: 'delta', label: 'Delta', hint: 'brain, deep sleep', family: 'brain', more: true },
+  { name: 'smr', label: 'SMR', hint: 'brain, still and alert', family: 'brain', more: true },
+  { name: 'gamma', label: 'Gamma', hint: 'brain, fastest band', family: 'brain', more: true },
+  { name: 'eda.phasic', label: 'Skin bursts', hint: 'quick sweat responses', family: 'skin' },
+  { name: 'eda.tonic', label: 'Skin level', hint: 'slow sweat level', family: 'skin', more: true },
+  { name: 'calm', label: 'Calm', hint: 'how calm the body is', family: 'state' },
+  { name: 'focus', label: 'Focus', hint: 'activation, not concentration', family: 'state' },
+];
+
+/** Events (moments), in the order the Simple view lists them. */
+export const BODY_EVENTS: BodyChoice<EventName>[] = [
+  { name: 'heartbeat', label: 'Heartbeat', hint: 'every beat', family: 'heart' },
+  { name: 'breath.in', label: 'Breath in', hint: 'the inhale starts', family: 'breath' },
+  { name: 'breath.out', label: 'Breath out', hint: 'the exhale starts', family: 'breath' },
+  { name: 'eda.burst', label: 'Skin burst', hint: 'a sweat response starts', family: 'skin' },
+  { name: 'state.change', label: 'State change', hint: 'the body changes state', family: 'state' },
+  { name: 'stage.change', label: 'Stage change', hint: "SimData's stage changes", family: 'state', more: true },
+  { name: 'artifact.on', label: 'Artifact starts', hint: 'a sensor glitch starts', family: 'state', more: true },
+  { name: 'artifact.off', label: 'Artifact ends', hint: 'the glitch ends', family: 'state', more: true },
+];
+
+const BODY = new Map<string, BodyChoice>([...BODY_SIGNALS, ...BODY_EVENTS].map((c) => [c.name, c]));
+
+export function bodyChoice(name: string): BodyChoice | undefined {
+  return BODY.get(name);
+}
+
+export function familyOf(name: string): Family {
+  return BODY.get(name)?.family ?? 'state';
+}
+
+export type Item =
+  | { id: string; kind: 'signal'; mapping: Mapping; inScene: boolean }
+  | { id: string; kind: 'event'; mapping: EventMapping; inScene: boolean };
+
+export type Kind = Item['kind'];
+
+let uid = 0;
+export function itemId(): string {
+  return `item-${++uid}`;
+}
+
+/** The parts of a Scene that are not mappings: name, instrument, level, pack. */
+export type SceneBase = Omit<Scene, 'mappings' | 'events'>;
+
+export function newScene(instrument: InstrumentId, name: string, pack?: string): Scene {
+  const scene: Scene = { format: 'blueprint-sound/scene', version: 1, name, instrument, mappings: [], events: [] };
+  if (pack) scene.pack = pack;
+  return scene;
+}
+
+export function baseOf(scene: Scene): SceneBase {
+  const { mappings: _m, events: _e, ...base } = scene;
+  return base;
+}
+
+/** A Scene's mappings as items: on (or not set) means in the Scene area, off means library only. */
+export function itemsFromScene(scene: Scene): Item[] {
+  const signals: Item[] = scene.mappings.map((m) => {
+    const { enabled, ...mapping } = m;
+    return { id: itemId(), kind: 'signal', mapping, inScene: enabled !== false };
+  });
+  const events: Item[] = scene.events.map((e) => {
+    const { enabled, ...mapping } = e;
+    return { id: itemId(), kind: 'event', mapping, inScene: enabled !== false };
+  });
+  return [...signals, ...events];
+}
+
+/** The Scene the engine runs and the file saves: every item, the library ones switched off. */
+export function sceneFromItems(base: SceneBase, items: readonly Item[]): Scene {
+  const mappings: Mapping[] = [];
+  const events: EventMapping[] = [];
+  for (const item of items) {
+    if (item.kind === 'signal') mappings.push(item.inScene ? { ...item.mapping } : { ...item.mapping, enabled: false });
+    else events.push(item.inScene ? { ...item.mapping } : { ...item.mapping, enabled: false });
+  }
+  return { ...base, mappings, events };
+}
+
+/** True when at least one mapping plays: an empty Scene is silent. */
+export function hasSound(items: readonly Item[]): boolean {
+  return items.some((i) => i.inScene);
+}
+
+/** The body families the Scene area tracks now, for the background. */
+export function trackedFamilies(items: readonly Item[]): Set<Family> {
+  return new Set(items.filter((i) => i.inScene).map((i) => familyOf(i.mapping.from)));
+}
+
+export interface SoundLabels {
+  /** Input and trigger names → their labels on the running instrument. */
+  inputs: ReadonlyMap<string, string>;
+  triggers: ReadonlyMap<string, string>;
+}
+
+/** "Calm → Mood", "Breath out → Next chord". Mappings have no name of their own in a Scene. */
+export function itemName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
+  const from = bodyChoice(item.mapping.from)?.label ?? item.mapping.from;
+  const map = item.kind === 'signal' ? labels.inputs : labels.triggers;
+  const to = map.get(item.mapping.to) ?? item.mapping.to;
+  return `${from} → ${to}`;
+}
+
+/** Two mappings are the same when they connect the same body part to the same sound part. */
+export function samePair(a: Pick<Item, 'kind' | 'mapping'>, b: Pick<Item, 'kind' | 'mapping'>): boolean {
+  return a.kind === b.kind && a.mapping.from === b.mapping.from && a.mapping.to === b.mapping.to;
+}
+
+export type Suggestion = Pick<Item, 'kind' | 'mapping'>;
+
+/**
+ * Recommendations for this instrument: the mappings of its own default Scene,
+ * in its order, without those the student already made.
+ */
+export function suggestions(defaultScene: Scene, items: readonly Item[]): Suggestion[] {
+  const all: Suggestion[] = [
+    ...defaultScene.mappings.map((m): Suggestion => {
+      const { enabled: _e, ...mapping } = m;
+      return { kind: 'signal', mapping };
+    }),
+    ...defaultScene.events.map((e): Suggestion => {
+      const { enabled: _e, ...mapping } = e;
+      return { kind: 'event', mapping };
+    }),
+  ];
+  return all.filter((s) => !items.some((i) => samePair(i, s)));
+}
+
+/** Body parts to mark "Suggested" in the creator: they appear in a recommendation. */
+export function suggestedBody(defaultScene: Scene, items: readonly Item[], kind: Kind): Set<string> {
+  return new Set(suggestions(defaultScene, items).filter((s) => s.kind === kind).map((s) => s.mapping.from));
+}
+
+/**
+ * Sound parts to mark "Suggested" once a body part is chosen: the instrument's
+ * own pairing for it, or else the parts that nothing drives yet.
+ */
+export function suggestedSound(
+  defaultScene: Scene,
+  items: readonly Item[],
+  kind: Kind,
+  from: string,
+  available: readonly string[],
+): Set<string> {
+  const paired = suggestions(defaultScene, items)
+    .filter((s) => s.kind === kind && s.mapping.from === from)
+    .map((s) => s.mapping.to)
+    .filter((to) => available.includes(to));
+  if (paired.length) return new Set(paired);
+  const used = new Set(items.filter((i) => i.kind === kind).map((i) => i.mapping.to));
+  return new Set(available.filter((to) => !used.has(to)));
+}
+
+/**
+ * A new mapping. A recommendation keeps the instrument's own range and
+ * smoothing, so it sounds as its designer meant.
+ */
+export function createItem(kind: Kind, from: string, to: string, defaultScene?: Scene): Item {
+  if (kind === 'signal') {
+    const tuned = defaultScene?.mappings.find((m) => m.from === from && m.to === to);
+    const { enabled: _e, ...rest } = tuned ?? { from: from as ReadableName, to };
+    return { id: itemId(), kind, mapping: { ...rest, from: from as ReadableName, to }, inScene: false };
+  }
+  return { id: itemId(), kind, mapping: { from: from as EventName, to }, inScene: false };
+}
+
+/** The default Scene that recommendations come from. The Drone Pack's comes from its pack. */
+export function recommendedScene(def: InstrumentDefinition, packScene: Scene | null): Scene {
+  return packScene && packScene.mappings.length ? packScene : def.defaultScene;
+}

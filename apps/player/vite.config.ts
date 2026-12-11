@@ -14,5 +14,15 @@ export default defineConfig({
     // ws://<page host>/simdata (see ConnectOptions.url): pass it on to SimData.
     proxy: { '/simdata': { target: 'ws://127.0.0.1:8081', ws: true, rewrite: (path) => path.replace(/^\/simdata/, '') || '/' } },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    // Two pages: the Advanced view (index.html) and the Simple view (simple.html).
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        simple: fileURLToPath(new URL('./simple.html', import.meta.url)),
+      },
+    },
+  },
 });
