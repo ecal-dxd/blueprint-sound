@@ -1,14 +1,16 @@
 // Layers: each mapping drives its own sound layer, with sounds the student
 // adds (sound files, packs, SoundFonts, SFZ) or built-in tones.
 //
-// Until the contract change request lands, this module is not exported from
-// src/index.ts: the player imports it from here.
+//   const library = new SoundLibrary();
+//   await library.add(files);
+//   const layers = await play('layers', bio, audio, scene, { sounds: library });
 export {
   createLayers,
   parseLayers,
   layerId,
   layerNote,
   equalPower,
+  sameLayers,
   paramInput,
   parseParamInput,
   LAYER_PARAMS,
@@ -16,7 +18,7 @@ export {
   LAYER_PARAM_LABELS,
   LAYERS_ID,
   MELODIES,
-  OUTPUT_GAIN,
+  OUTPUT_GAIN as LAYERS_OUTPUT_GAIN,
 } from './layers.js';
 export type { Layer, LayerParam, LayerSound, LayersInstrument, LayersOptions, LayersSettings, Melody } from './layers.js';
 export { SoundLibrary, SOUNDS_FOLDER, soundsOfSceneZip } from './library.js';

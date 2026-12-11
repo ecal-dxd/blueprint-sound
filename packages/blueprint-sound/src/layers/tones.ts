@@ -6,10 +6,12 @@
  * Tones that sustain (soft, pad, air) loop a section that holds a whole
  * number of cycles of every partial, so the loop has no seam.
  */
+import type { ToneName } from '../contracts.js';
 import type { SampleSet, SampleZone } from './samples.js';
 
-export const TONES = ['soft', 'pad', 'air', 'pluck', 'bell', 'thump'] as const;
-export type ToneName = (typeof TONES)[number];
+export type { ToneName };
+
+export const TONES = ['soft', 'pad', 'air', 'pluck', 'bell', 'thump'] as const satisfies readonly ToneName[];
 
 export const TONE_LABELS: Record<ToneName, string> = {
   soft: 'Soft tone',

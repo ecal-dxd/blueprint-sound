@@ -3,6 +3,10 @@
  * (C4), 62 is D4. Note names follow the same octave numbers ("D4", "F#3", "Bb2").
  */
 
+import type { ScaleName } from '../contracts.js';
+
+export type { ScaleName };
+
 export const SCALES = {
   pentatonic: [0, 2, 4, 7, 9],
   'minor-pentatonic': [0, 3, 5, 7, 10],
@@ -10,9 +14,7 @@ export const SCALES = {
   minor: [0, 2, 3, 5, 7, 8, 10],
   fifths: [0, 7],
   chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-} as const;
-
-export type ScaleName = keyof typeof SCALES;
+} as const satisfies Record<ScaleName, readonly number[]>;
 export const SCALE_NAMES = Object.keys(SCALES) as ScaleName[];
 
 export const SCALE_LABELS: Record<ScaleName, string> = {
@@ -41,11 +43,11 @@ export function noteName(midi: number): string {
  * an octave ("D") it is the pitch class 0–11. Returns null when it is not a note.
  */
 export function parseNote(text: string): number | null {
-  const m = /^\s*([a-gA-G])([#♯sb♭]?)(-?\d+)?\s*$/.exec(text);
+  const m = /^\s*([a-gA-G])([#\u266fsb\u266d]?)(-?\d+)?\s*$/.exec(text);
   if (!m) return null;
   let pc = STEPS[m[1]!.toLowerCase()]!;
-  if (m[2] === '#' || m[2] === '♯' || m[2] === 's') pc += 1;
-  if (m[2] === 'b' || m[2] === '♭') pc -= 1;
+  if (m[2] === '#' || m[2] === '\u266f' || m[2] === 's') pc += 1; // ♯
+  if (m[2] === 'b' || m[2] === '\u266d') pc -= 1; // ♭
   if (m[3] === undefined) return ((pc % 12) + 12) % 12;
   const midi = (Number(m[3]) + 1) * 12 + pc;
   return midi >= 0 && midi <= 127 ? midi : null;

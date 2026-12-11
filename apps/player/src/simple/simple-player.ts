@@ -42,7 +42,7 @@ import {
   type ScaleName,
   type Voice,
   layerNote,
-  OUTPUT_GAIN as LAYERS_OUTPUT_GAIN,
+  LAYERS_OUTPUT_GAIN,
   playNote,
 } from './layers-kit.js';
 import {
