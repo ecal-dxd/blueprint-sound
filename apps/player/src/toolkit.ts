@@ -47,7 +47,7 @@ export const instruments = {} as Record<InstrumentId, InstrumentDefinition>;
 for (const id of pkg.INSTRUMENT_IDS) {
   const real = pkg.instruments[id];
   const stub = real.description.startsWith('Not built yet');
-  instruments[id] = stub ? dev.instruments[id] : real;
+  instruments[id] = (stub && dev.instruments[id]) || real;
   if (stub) standIns.push(`${real.label} (${id === 'heart-breath' || id === 'band-choir' ? 'T03' : 'T04'})`);
 }
 

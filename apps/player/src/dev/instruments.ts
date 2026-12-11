@@ -381,7 +381,7 @@ const dronePack: InstrumentDefinition = {
   },
 };
 
-export const instruments: Record<InstrumentId, InstrumentDefinition> = {
+export const instruments: Partial<Record<InstrumentId, InstrumentDefinition>> = {
   'heart-breath': heartBreath,
   'band-choir': bandChoir,
   'mood-pad': moodPad,

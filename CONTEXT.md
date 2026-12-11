@@ -41,8 +41,12 @@ A rule that connects one signal or event to one input of an instrument, with its
 _Avoid_: binding, link, preset
 
 **Scene**:
-A saved set of mappings.
+A saved set of mappings. A Layers Scene also holds its layers.
 _Avoid_: preset, configuration, setup
+
+**Layer**:
+One sound that one mapping drives: a signal sets its volume, or an event plays it. A pack's sound files are layers, and so are the student's own sounds in a Layers Scene.
+_Avoid_: track, stem, voice
 
 **Pack**:
 A folder of sound files in one key, with a manifest that says which signal or event drives each file.

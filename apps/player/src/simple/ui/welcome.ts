@@ -8,8 +8,8 @@ import { byId, h } from '../../ui/dom.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { LAYERS_ID } from '../layers-kit.js';
 
-/** One plain line per instrument, shorter than the package's descriptions. */
-const SHORT: Record<InstrumentId, string> = {
+/** One plain line per ready-made instrument, shorter than the package's descriptions. */
+const SHORT: Record<Exclude<InstrumentId, typeof LAYERS_ID>, string> = {
   'heart-breath': 'A soft beat on each heartbeat and a drone that breathes.',
   'band-choir': 'Six voices, one for each brain band, from deep to high.',
   'mood-pad': 'A warm chord pad that turns from tense to open.',
@@ -74,6 +74,7 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
   });
 
   for (const id of INSTRUMENT_IDS) {
+    if (id === LAYERS_ID) continue; // it has its own button, above
     const def = instruments[id];
     const b = h(
       'button',

@@ -13,46 +13,29 @@
  *
  * Graph: per layer, voices → trim (gainDb) → level (hold: equal-power) → lost → mix → output.
  */
-import type { Instrument, InstrumentId, InstrumentInput, InstrumentTrigger } from '../contracts.js';
+import type {
+  Instrument,
+  InstrumentId,
+  InstrumentInput,
+  InstrumentTrigger,
+  Layer,
+  LayerSound,
+  Melody,
+  ScaleName,
+  Scene,
+} from '../contracts.js';
 import { FILE_ROOT, type SampleSet } from './samples.js';
-import { type ScaleName, scaleNotes, snapToScale, stepInScale } from './scale.js';
-import { isTone, type ToneName } from './tones.js';
+import { scaleNotes, snapToScale, stepInScale } from './scale.js';
+import { isTone } from './tones.js';
 import { playNote, type Voice } from './voice.js';
 
-/**
- * The Layers instrument's id. It is not in `InstrumentId` yet (see the
- * contract change request in the pull request): until it is, it is cast here.
- */
-export const LAYERS_ID = 'layers' as unknown as InstrumentId;
+// The Scene file's types live in contracts.ts; they are re-exported here for older imports.
+export type { Layer, LayerSound, Melody };
 
-/** Where a layer's sound comes from. Paths are those of the files you added (or of a Scene's sounds/ folder). */
-export type LayerSound =
-  /** A built-in tone. */
-  | { tone: ToneName }
-  /** A sound file (WAV, MP3…), an SFZ instrument (.sfz), or a SoundFont (.sf2/.sf3) with the name of one of its presets. */
-  | { file: string; preset?: string };
+/** The Layers instrument's id. */
+export const LAYERS_ID = 'layers' satisfies InstrumentId;
 
-export type Melody = 'same' | 'up' | 'down' | 'random';
 export const MELODIES: readonly Melody[] = ['same', 'up', 'down', 'random'];
-
-/** One layer of a Layers Scene. */
-export interface Layer {
-  /** The name of its input (hold) or trigger (once). Short, lower case, no spaces. */
-  id: string;
-  /** Shown to students: "Rain", "Piano". */
-  name: string;
-  sound: LayerSound;
-  /** `hold`: plays all the time, its input sets the volume. `once`: plays on its trigger. */
-  play: 'hold' | 'once';
-  /** The note it plays (MIDI, 62 is D4). Default: the sound as recorded (sound files), else 62. */
-  note?: number;
-  /** Once layers: which note each trigger plays. Default 'same'. */
-  melody?: Melody;
-  /** Once layers: seconds before the note is let go. Default: the whole sound (4 s for sounds that loop). */
-  length?: number;
-  /** Trim in dB. Default 0. */
-  gainDb?: number;
-}
 
 export interface LayersSettings {
   /** The key for melodies, e.g. "D". Default "D". */
@@ -73,7 +56,8 @@ export interface LayersInstrument extends Instrument {
   readonly problems: ReadonlyMap<string, string>;
   /**
    * Replace the layers. Unchanged layers keep playing, new ones start,
-   * removed ones fade out. Inputs and triggers change: run the Scene again after.
+   * removed ones fade out. Inputs and triggers change. A Scene runner does
+   * this itself from the Scene's `layers` (applyScene).
    */
   setLayers(layers: Layer[]): Promise<void>;
   setSettings(settings: LayersSettings): void;
@@ -102,6 +86,12 @@ export function layerNote(layer: Layer, set?: SampleSet | null): number {
   if (set?.source === 'file') return set.zones[0]?.root ?? FILE_ROOT;
   return 62;
 }
+
+/** A layer in a fixed form, so two lists compare equal whatever their key order. */
+const layerKey = (l: Layer) =>
+  JSON.stringify([l.id, l.name || l.id, soundKey(l.sound), l.play, l.note ?? null, l.melody ?? null, l.length ?? null, l.gainDb ?? null]);
+/** True when two layer lists play the same thing. */
+export const sameLayers = (a: readonly Layer[], b: readonly Layer[]) => a.length === b.length && a.every((l, i) => layerKey(l) === layerKey(b[i]!));
 
 const soundKey = (s: LayerSound) => ('tone' in s ? `tone:${s.tone}` : `file:${s.file}#${s.preset ?? ''}`);
 /** What makes a layer need a new voice: its sound, how it plays and its note. */
@@ -288,6 +278,14 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
       notes = scaleNotes(settings.key, settings.scale);
     },
 
+    applyScene(scene: Scene) {
+      if (disposed) return;
+      instrument.setSettings({ key: scene.key, scale: scene.scale });
+      const next = scene.layers ?? [];
+      if (sameLayers(next, layers)) return;
+      return setLayers(next);
+    },
+
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -364,7 +362,7 @@ export function layerId(name: string, taken: Iterable<string>): string {
   let base = name
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '') // accents, after NFD (escaped: the CDN script must stay ASCII)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 24);

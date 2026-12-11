@@ -19,6 +19,7 @@ export function mountInstruments(player: Player) {
   const radios = new Map<InstrumentId, HTMLInputElement>();
 
   for (const id of INSTRUMENT_IDS) {
+    if (id === 'layers') continue; // Layers needs your sounds: it lives in the Simple view
     const def = instruments[id];
     const descId = `inst-desc-${id}`;
     const radio = h('input', {

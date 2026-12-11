@@ -5,9 +5,10 @@
 //   const playing = await playLayers(bio, audio, scene, library);
 //   playing.stop();
 import type { AudioKit, Bio, SceneRunner } from '../contracts.js';
-import { createLayers, type LayersInstrument } from './layers.js';
+import { play } from '../scene/play.js';
+import { LAYERS_ID, type LayersInstrument } from './layers.js';
 import { SoundLibrary } from './library.js';
-import { isLayersScene, missingSounds, parseLayersScene, runLayers, type LayersScene } from './scene.js';
+import { isLayersScene, missingSounds, parseLayersScene, type LayersScene } from './scene.js';
 
 export interface OpenLayersOptions {
   /**
@@ -32,10 +33,6 @@ export interface PlayingLayers {
   /** Fade out quickly, stop the mappings, disconnect and dispose the instrument. */
   stop(): void;
 }
-
-const DEFAULT_VOLUME = 0.8;
-const VOLUME_GLIDE = 0.05;
-const STOP_FADE = 0.02;
 
 /** True when these first bytes start a .zip file. */
 export function looksLikeZip(bytes: Uint8Array): boolean {
@@ -74,71 +71,13 @@ export async function openLayersZip(blob: Blob, name = 'scene.zip', options: Ope
   return { scene, library, missing: missingSounds(scene, library) };
 }
 
-/** Play a Layers Scene: like play(), with the sounds of a SoundLibrary. */
+/**
+ * Play a Layers Scene with the sounds of a SoundLibrary. The same as
+ * play('layers', bio, audio, scene, { sounds: library }).
+ */
 export async function playLayers(bio: Bio, audio: AudioKit, scene: LayersScene, library: SoundLibrary): Promise<PlayingLayers> {
-  const { ctx } = audio;
-  const instrument = await createLayers(ctx, {
-    layers: scene.layers,
-    key: scene.key,
-    scale: scene.scale,
-    resolve: (sound) => library.resolve(ctx, sound),
-  });
-  const level = ctx.createGain();
-  level.gain.value = scene.volume ?? DEFAULT_VOLUME;
-  instrument.output.connect(level);
-  level.connect(audio.input);
-
-  let inner: SceneRunner;
-  try {
-    inner = runLayers(bio, instrument, scene);
-  } catch (err) {
-    level.disconnect();
-    instrument.dispose();
-    throw err;
-  }
-
-  // A new Scene with other layers: give them to the instrument, then run it again.
-  let current = inner;
-  const runner: SceneRunner = {
-    get scene() {
-      return current.scene;
-    },
-    update(next) {
-      const s = next as unknown as LayersScene;
-      level.gain.setTargetAtTime(s.volume ?? DEFAULT_VOLUME, ctx.currentTime, VOLUME_GLIDE);
-      if (JSON.stringify(s.layers) === JSON.stringify(instrument.layers)) {
-        current.update(next);
-        return;
-      }
-      void instrument.setLayers(s.layers);
-      current.stop();
-      current = runLayers(bio, instrument, s);
-    },
-    stop: () => current.stop(),
-  };
-
-  let stopped = false;
-  return {
-    instrument,
-    runner,
-    stop() {
-      if (stopped) return;
-      stopped = true;
-      runner.stop();
-      const now = ctx.currentTime;
-      level.gain.cancelScheduledValues(now);
-      level.gain.setTargetAtTime(0, now, STOP_FADE);
-      setTimeout(() => {
-        try {
-          instrument.output.disconnect(level);
-        } catch {
-          // already disconnected
-        }
-        level.disconnect();
-        instrument.dispose();
-      }, STOP_FADE * 6 * 1000);
-    },
-  };
+  const playing = await play(LAYERS_ID, bio, audio, scene, { sounds: library });
+  return { ...playing, instrument: playing.instrument as LayersInstrument };
 }
 
 /**
