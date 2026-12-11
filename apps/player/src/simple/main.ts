@@ -11,6 +11,7 @@ import { simpleStatus } from './mood.js';
 import { mountBackground } from './shader.js';
 import { mountCreator } from './ui/creator.js';
 import { mountStudio } from './ui/studio.js';
+import { mountSounds } from './ui/sounds.js';
 import { mountWelcome } from './ui/welcome.js';
 import { describeStatus } from '../logic/status-text.js';
 
@@ -29,13 +30,19 @@ function boot() {
   });
   player.on('bio', () => background.rebind());
 
-  const welcome = mountWelcome(player, () => {
+  const openStudio = () => {
     welcome.hide();
     studioEl.hidden = false;
     window.scrollTo({ top: 0 });
     byId('new-mapping').focus({ preventScroll: true });
+  };
+  const welcome = mountWelcome(player, openStudio);
+  // Files dropped on the first window: a Scene opens, sounds start a Layers Scene.
+  const sounds = mountSounds(player, (files) => {
+    player.startSound().catch(() => undefined);
+    player.openFiles(files).then(openStudio, (err: unknown) => welcome.fail(err instanceof Error ? err.message : String(err)));
   });
-  const creator = mountCreator(player, (item) => studio.welcomeItem(item));
+  const creator = mountCreator(player, sounds, (item) => studio.welcomeItem(item));
   const studio = mountStudio(player, creator, () => {
     studioEl.hidden = true;
     welcome.show();
