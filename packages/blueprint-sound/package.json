@@ -36,5 +36,8 @@
     "url": "git+https://github.com/ecal-dxd/blueprint-sound.git",
     "directory": "packages/blueprint-sound"
   },
-  "keywords": ["sonification", "biofeedback", "web-audio", "simdata", "education"]
+  "keywords": ["sonification", "biofeedback", "web-audio", "simdata", "education"],
+  "dependencies": {
+    "uqr": "^0.1.3"
+  }
 }
