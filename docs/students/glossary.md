@@ -54,7 +54,7 @@ Example: change the preset and the state name in the player changes with it.
 
 ### Instrument
 
-A sound engine with named inputs that mappings drive. The player has four: Heart & Breath, Band Choir, Mood Pad and Drone Pack.
+A sound engine with named inputs that mappings drive. The player has four ready-made ones: Heart & Breath, Band Choir, Mood Pad and Drone Pack. **Layers** plays your own sounds instead.
 Example: choose **Band Choir** to hear one voice per EEG band.
 
 ### Input
@@ -87,6 +87,16 @@ Example: click **Save Scene** in the player, then **New or upload** and **Upload
 
 A folder of sound files in one musical key, with a file called `pack.json` that says which signal or event plays each file. The Drone Pack instrument plays a pack.
 Example: the starter pack has four looping layers in D (sub, body, air, tension) and gusts for EDA bursts.
+
+### Layer
+
+One sound that one mapping drives: a signal sets its volume, or an event plays it. In **Layers**, each of your sounds is a layer: a sound file, a SoundFont, an SFZ or a built-in tone.
+Example: choose **Layers**, add a rain recording, and let calm set its volume.
+
+### Mix
+
+Several Scenes playing together in one page, each with its own volume. A mix can crossfade from one Scene to another, or follow the body's state.
+Example: in your own page, play a calm Scene and a tension Scene together, and let the body's state fade from one to the other.
 
 ## The toolkit
 

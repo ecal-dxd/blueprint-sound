@@ -4,8 +4,8 @@
 //   const { scene, library } = await openLayersZip(file);
 //   const playing = await playLayers(bio, audio, scene, library);
 //   playing.stop();
-import type { AudioKit, Bio, SceneRunner } from '../contracts.js';
-import { play } from '../scene/play.js';
+import type { AudioKit, Bio } from '../contracts.js';
+import { play, type Playing } from '../scene/play.js';
 import { LAYERS_ID, type LayersInstrument } from './layers.js';
 import { SoundLibrary } from './library.js';
 import { isLayersScene, missingSounds, parseLayersScene, type LayersScene } from './scene.js';
@@ -27,11 +27,9 @@ export interface OpenedLayers {
   missing: string[];
 }
 
-export interface PlayingLayers {
+/** What play('layers', …) returns, with the Layers instrument's own type. */
+export interface PlayingLayers extends Playing {
   instrument: LayersInstrument;
-  runner: SceneRunner;
-  /** Fade out quickly, stop the mappings, disconnect and dispose the instrument. */
-  stop(): void;
 }
 
 /** True when these first bytes start a .zip file. */
@@ -76,8 +74,8 @@ export async function openLayersZip(blob: Blob, name = 'scene.zip', options: Ope
  * play('layers', bio, audio, scene, { sounds: library }).
  */
 export async function playLayers(bio: Bio, audio: AudioKit, scene: LayersScene, library: SoundLibrary): Promise<PlayingLayers> {
-  const playing = await play(LAYERS_ID, bio, audio, scene, { sounds: library });
-  return { ...playing, instrument: playing.instrument as LayersInstrument };
+  // The same object play() returns: its instrument is a LayersInstrument.
+  return (await play(LAYERS_ID, bio, audio, scene, { sounds: library })) as PlayingLayers;
 }
 
 /**
