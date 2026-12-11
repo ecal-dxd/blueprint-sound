@@ -1,6 +1,6 @@
 // Ticket T05: run a scene's mappings live against a Bio and an Instrument.
 import type { Bio, EventMapping, HeartbeatEvent, Instrument, Mapping, Scene, SceneRunner, Unsubscribe } from '../contracts.js';
-import { glide, mapValue, sourceOf } from './mapping.js';
+import { CONTRAST_AVERAGE, contrastValue, glide, mapValue, sourceOf } from './mapping.js';
 import { parseScene } from './parse.js';
 
 const PREFIX = 'blueprint-sound:';
@@ -62,6 +62,8 @@ export function createRunner(
   let scene = check(initial);
   let plan: Plan = { drives: [], driven: new Set(), events: [] };
   const smoothed = new Map<string, number>();
+  /** Each driven input's running average of its signal, for Contrast (kept even while it is off). */
+  const averages = new Map<string, number>();
   const lostInputs = new Set<string>();
   const reported = new Set<string>();
   let eventSubs: Unsubscribe[] = [];
@@ -151,8 +153,12 @@ export function createRunner(
       const at = audioNow();
       const lost = lostNow();
       for (const { mapping, key } of plan.drives) {
-        if (lost.has(mapping.to)) continue; // hold the last value while the signal is lost
-        const target = mapValue(mapping, bio.n(mapping.from));
+        if (lost.has(mapping.to)) continue; // hold the last value (and the average) while the signal is lost
+        const n = bio.n(mapping.from);
+        const before = averages.get(key);
+        const avg = before === undefined || !Number.isFinite(before) ? n : glide(before, n, CONTRAST_AVERAGE, dt);
+        averages.set(key, avg);
+        const target = mapValue(mapping, contrastValue(n, avg, mapping.contrast));
         const previous = smoothed.get(key);
         const value = previous === undefined ? target : glide(previous, target, mapping.smoothing ?? 0, dt);
         smoothed.set(key, value);
@@ -201,6 +207,7 @@ export function createRunner(
     // Inputs that are gone (a removed layer) are the instrument's to clean up.
     for (const to of [...lostInputs]) if (!inputNames.has(to)) lostInputs.delete(to);
     for (const key of [...smoothed.keys()]) if (!inputNames.has(key)) smoothed.delete(key);
+    for (const key of [...averages.keys()]) if (!inputNames.has(key)) averages.delete(key);
   }
 
   /** Swap to a new plan; inputs that lose their mapping go back to default and un-fade. */
@@ -214,6 +221,7 @@ export function createRunner(
       if (first || previous.driven.has(input.name)) instrument.set(input.name, defaults.get(input.name)!, at);
       if (lostInputs.delete(input.name)) instrument.setLost(input.name, false, at);
       smoothed.delete(input.name);
+      averages.delete(input.name);
     }
     subscribeEvents();
     onScene?.(next);

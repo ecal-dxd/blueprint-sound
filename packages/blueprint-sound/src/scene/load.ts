@@ -104,7 +104,7 @@ function zipHint(head: Uint8Array): boolean {
 }
 
 function parseJson(text: string, name: string): unknown {
-  const clean = text.replace(/^﻿/, '');
+  const clean = text.replace(/^\uFEFF/, '');
   try {
     return JSON.parse(clean);
   } catch (err) {

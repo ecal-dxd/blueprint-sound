@@ -108,7 +108,7 @@ function checkName(value: unknown, where: string): string {
   return value;
 }
 
-const MAPPING_KEYS = ['name', 'from', 'to', 'inRange', 'outside', 'outRange', 'curve', 'invert', 'smoothing', 'enabled'] as const;
+const MAPPING_KEYS = ['name', 'from', 'to', 'inRange', 'outside', 'outRange', 'curve', 'invert', 'contrast', 'smoothing', 'enabled'] as const;
 const EVENT_KEYS = ['name', 'from', 'to', 'enabled'] as const;
 const SCENE_KEYS = ['format', 'version', 'name', 'instrument', 'volume', 'pack', 'key', 'scale', 'layers', 'mappings', 'events'] as const;
 
@@ -138,6 +138,13 @@ function parseMapping(raw: unknown, index: number): Mapping {
     m.curve = raw.curve as Curve;
   }
   if (given(raw.invert)) m.invert = checkBoolean(raw.invert, where, 'invert');
+  if (given(raw.contrast)) {
+    const c = raw.contrast;
+    if (typeof c !== 'number' || !Number.isFinite(c) || c < 0 || c > 1) {
+      throw new Error(`${where}: "contrast" must be a number from 0 (off) to 1 (changes ten times bigger). It is ${quote(c)}.`);
+    }
+    m.contrast = c;
+  }
   if (given(raw.smoothing)) {
     const s = raw.smoothing;
     if (typeof s !== 'number' || !Number.isFinite(s) || s < 0) {
