@@ -4,7 +4,8 @@
 // to change it. Right, the visualizer.
 import '../mapping.css';
 import type { BioStatus, Mapping } from 'blueprint-sound';
-import { OUTSIDE_OFF, sentValue } from '../outside.js';
+import { OUTSIDE_OFF, SentPreview } from '../outside.js';
+import { contrastOf, contrastPatch, contrastSlider } from './contrast-slider.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
 import { byId, h, nextId } from '../../ui/dom.js';
@@ -133,6 +134,8 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
           h('div', { class: 'slider-head' }, h('span', { class: 'field-label', id: partLabelId, textContent: 'Part of the signal' }), part.el.querySelector('output')),
           part.el,
         ),
+        // Contrast: small changes around where the signal has been lately become bigger.
+        contrastSlider(contrastOf(m), (v) => player.update(item.id, contrastPatch(v), false)),
         h('div', { class: 'field' }, h('div', { class: 'slider-head' }, h('label', { htmlFor: smoothId, textContent: 'Smoothing' }), smoothOut), smooth),
         h('div', { class: 'field field-inline' }, h('label', { htmlFor: flipId, textContent: 'Flip: high becomes low' }), flip),
       );
@@ -368,6 +371,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   player.on('bio', subscribe);
 
   let last = 0;
+  const sent = new SentPreview();
   const draw = (now: number) => {
     requestAnimationFrame(draw);
     if (now - last < 33) return;
@@ -378,8 +382,8 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
       if (v.item.kind !== 'signal') continue;
       const m = v.item.mapping;
       const raw = bio.n(m.from);
-      const sent = sentValue(raw, m);
-      v.level.style.transform = `scaleX(${Number.isFinite(sent) ? Math.min(1, Math.max(0, sent)) : 0})`;
+      const value = sent.value(v.item.id, raw, m);
+      v.level.style.transform = `scaleX(${Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0})`;
       v.el.classList.toggle('lost', !!bio.lost(sourceOf(m.from)));
       v.part?.setNow(raw);
     }

@@ -1,11 +1,11 @@
 // "Part of the signal" as a window: in a Layers Scene a signal mapping fades
 // out when the signal leaves its part, instead of holding the nearest end.
 import { describe, expect, it } from 'vitest';
-import type { Bio, Instrument, Mapping } from 'blueprint-sound';
+import { OUTSIDE_FADE, outsideGain, type Mapping } from 'blueprint-sound';
 import { parseLayersScene } from '../src/simple/layers-kit.js';
-import { baseOf, itemsFromScene, sceneFromItems, type Item } from '../src/simple/items.js';
+import { baseOf, itemsFromScene, sceneFromItems } from '../src/simple/items.js';
 import { addLayer, newLayersScene } from '../src/simple/layers.js';
-import { OUTSIDE_FADE, OUTSIDE_OFF, outsideGain, sentValue, withWindows } from '../src/simple/outside.js';
+import { contrastValue, OUTSIDE_OFF, SentPreview, sentValue } from '../src/simple/outside.js';
 
 const windowed = { from: 'breath', to: 'rain', inRange: [0.2, 0.6], ...OUTSIDE_OFF } as Mapping;
 const holding = { from: 'breath', to: 'rain', inRange: [0.2, 0.6] } as Mapping;
@@ -45,22 +45,17 @@ describe('part of the signal as a window', () => {
     expect((back[0]!.mapping as unknown as { outside?: string }).outside).toBe('off');
   });
 
-  it('scales what the runner sets when the signal leaves the part', () => {
-    const sets: [string, number][] = [];
-    const inner = { label: 'Fake', set: (input: string, value: number) => void sets.push([input, value]) } as unknown as Instrument;
-    let n = 0.4;
-    const bio = { n: () => n } as unknown as Bio;
-    const items: Item[] = [{ id: 'a', kind: 'signal', mapping: windowed, on: true }];
-    const wrapped = withWindows(inner, bio, () => items);
-    expect(wrapped.label).toBe('Fake');
-    wrapped.set('rain', 0.5, 0);
-    n = 0.9;
-    wrapped.set('rain', 1, 0);
-    wrapped.set('other', 0.7, 0);
-    expect(sets).toEqual([
-      ['rain', 0.5],
-      ['rain', 0],
-      ['other', 0.7],
-    ]);
+  it('previews contrast around the running average, then the window', () => {
+    expect(contrastValue(0.5, 0.4, 0)).toBe(0.5);
+    expect(contrastValue(0.5, 0.4, 0.5)).toBeCloseTo(0.4 + 0.1 * Math.sqrt(10));
+    expect(contrastValue(0.9, 0.4, 1)).toBe(1);
+    const preview = new SentPreview();
+    const m = { from: 'calm', to: 'rain', contrast: 1 } as unknown as Mapping;
+    // The first value is the average: no change yet.
+    expect(preview.value('a', 0.5, m, 0)).toBeCloseTo(0.5);
+    // A small rise right after is made ten times bigger.
+    expect(preview.value('a', 0.52, m, 100)).toBeGreaterThan(0.65);
+    // Without contrast, nothing changes.
+    expect(preview.value('b', 0.52, { from: 'calm', to: 'rain' } as Mapping, 100)).toBeCloseTo(0.52);
   });
 });

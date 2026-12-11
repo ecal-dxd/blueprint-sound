@@ -1,40 +1,40 @@
-// "Part of the signal" as a window. In a Layers Scene a signal mapping is
-// saved with "outside": "off": inside its part the layer plays and follows the
-// signal; past either end it fades out, instead of holding the loudness of
-// the nearest end (what inRange alone does).
+// What a mapping sends now, for the level behind each name and the
+// visualizer: the same steps as the engine. Contrast comes first, then the
+// part of the signal (a window for a layer: outside it, the layer is silent),
+// the curve, Flip and the out range.
 //
-// The package's runner does not know "outside" yet (contract change request
-// in PR 24), so the player applies it itself: the instrument the runner drives
-// is wrapped, and each value a windowed mapping sends is scaled by
-// outsideGain(). The field is kept in saved Scenes (parseScene keeps unknown
-// mapping fields), so Scenes already carry it when the package learns it.
-import type { Bio, Instrument, Mapping } from 'blueprint-sound';
+// The engine does this in the package's runner. Here it is only drawn, so a
+// signal that is lost stays NaN (nothing drawn) instead of the low end.
+import { outsideGain, type Mapping } from 'blueprint-sound';
 import { mapValue } from '../logic/mapping-preview.js';
-import type { Item } from './items.js';
 
-/**
- * How far past an end of its part (on the 0–1 signal) a windowed mapping takes
- * to fade out. A short fade rather than a cut, so a signal moving around an
- * end never clicks.
- */
-export const OUTSIDE_FADE = 0.04;
+/** In a Layers Scene a signal mapping's part is a window: outside it, the layer fades out. */
+export const OUTSIDE_OFF: Partial<Mapping> = { outside: 'off' };
 
-/** The Scene field a windowed mapping carries. */
-export const OUTSIDE_OFF = { outside: 'off' } as unknown as Partial<Mapping>;
+// Contrast: the package's runner applies it (core PR 28: CONTRAST_AVERAGE,
+// contrastValue, glide). Until that is on main, the preview keeps these copies.
 
-export function isWindowed(mapping: unknown): boolean {
-  return (mapping as { outside?: unknown } | null)?.outside === 'off';
+/** Seconds: the running average contrast measures changes from. */
+export const CONTRAST_AVERAGE = 10;
+
+/** 0 → ×1, 0.5 → about ×3, 1 → ×10. */
+export function contrastGain(contrast: number): number {
+  return 10 ** Math.min(1, Math.max(0, contrast));
 }
 
-/** 1 inside the mapping's part, fading to 0 just past either end. Always 1 for a mapping that is not windowed. */
-export function outsideGain(mapping: Mapping, n: number): number {
-  if (!isWindowed(mapping) || !Number.isFinite(n)) return 1;
-  const [a, b] = mapping.inRange ?? [0, 1];
-  const past = n < a ? a - n : n > b ? n - b : 0;
-  return past > 0 ? Math.max(0, 1 - past / OUTSIDE_FADE) : 1;
+/** The signal with its distance from the running average made bigger, kept within 0–1. */
+export function contrastValue(n: number, average: number, contrast: number): number {
+  if (!Number.isFinite(n) || !(contrast > 0) || !Number.isFinite(average)) return n;
+  const v = average + (n - average) * contrastGain(contrast);
+  return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** What the mapping sends for a signal value, window included: for the level behind each name and the visualizer. */
+function contrastOf(mapping: Mapping): number {
+  const v = (mapping as { contrast?: unknown }).contrast;
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+
+/** What a mapping sends for a signal value that is already through contrast. NaN stays NaN. */
 export function sentValue(n: number, mapping: Mapping): number {
   const value = mapValue(n, mapping);
   if (!Number.isFinite(value)) return value;
@@ -43,26 +43,22 @@ export function sentValue(n: number, mapping: Mapping): number {
 }
 
 /**
- * The instrument as the runner sees it: each value a windowed mapping sets is
- * scaled toward the low end of its out range when the signal leaves its part.
- * Everything else goes straight through (the wrapper inherits the rest).
+ * Previews of what each mapping sends, with contrast: keeps a running average
+ * per mapping (by key), as the runner does. Call `value` at a steady rate.
  */
-export function withWindows<T extends Instrument>(instrument: T, bio: Bio, items: () => readonly Item[]): T {
-  const wrapped = Object.create(instrument) as T;
-  wrapped.set = (input, value, time) => {
-    const mapping = drivingMapping(items(), input);
-    if (!mapping || !isWindowed(mapping)) return instrument.set(input, value, time);
-    const lo = (mapping.outRange ?? [0, 1])[0];
-    return instrument.set(input, lo + (value - lo) * outsideGain(mapping, bio.n(mapping.from)), time);
-  };
-  return wrapped;
-}
+export class SentPreview {
+  private readonly averages = new Map<string, { avg: number; at: number }>();
 
-/** The signal mapping that drives an input: like the runner, the last one playing wins. */
-function drivingMapping(items: readonly Item[], input: string): Mapping | null {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i]!;
-    if (item.kind === 'signal' && item.on && item.mapping.to === input) return item.mapping as Mapping;
+  value(key: string, n: number, mapping: Mapping, now = performance.now()): number {
+    const contrast = contrastOf(mapping);
+    if (!(contrast > 0) || !Number.isFinite(n)) return sentValue(n, mapping);
+    const state = this.averages.get(key);
+    let avg = n;
+    if (state) {
+      const dt = Math.max(0, (now - state.at) / 1000);
+      avg = state.avg + (n - state.avg) * (1 - Math.exp(-dt / CONTRAST_AVERAGE));
+    }
+    this.averages.set(key, { avg, at: now });
+    return sentValue(contrastValue(n, avg, contrast), mapping);
   }
-  return null;
 }
