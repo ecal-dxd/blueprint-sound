@@ -169,6 +169,25 @@ describe('connect()', () => {
     bio.close();
   });
 
+  it('retries when a socket only reports an error (Node) or never opens', () => {
+    let attempts = 0;
+    const errorOnly = (): SocketLike => {
+      attempts++;
+      const s = { readyState: 0, send() {}, close() {}, onopen: null, onmessage: null, onclose: null, onerror: null } as SocketLike;
+      // Like Node 22 on a refused connection: error, no close, readyState stays 0.
+      if (attempts <= 2) setTimeout(() => s.onerror?.({}), 5);
+      // The third attempt hangs: no event at all, so the connect timeout must retry.
+      return s;
+    };
+    const bio = new BioCore({ url: 'ws://refused' }, { openSocket: errorOnly, now });
+    vi.advanceTimersByTime(2000);
+    expect(attempts).toBe(3);
+    expect(bio.status.connection).toBe('disconnected');
+    vi.advanceTimersByTime(7000);
+    expect(attempts).toBe(4);
+    bio.close();
+  });
+
   it('falls back to the demo when SimData never answers', () => {
     const dead = (): SocketLike => {
       const s = { readyState: 0, send() {}, close() {}, onopen: null, onmessage: null, onclose: null, onerror: null } as SocketLike;

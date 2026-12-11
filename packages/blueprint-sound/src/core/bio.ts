@@ -46,6 +46,8 @@ export interface CoreDeps {
 const SCHEDULER_MS = 10;
 const RECONNECT_MIN = 0.5;
 const RECONNECT_MAX = 5;
+/** Give up on a socket that has not opened after this many seconds, and retry. */
+const CONNECT_TIMEOUT = 5;
 const DEFAULT_BREATH_RATE = 12;
 
 const PATHS: Record<SignalName, (f: SimDataFrame) => number> = {
@@ -94,6 +96,7 @@ export class BioCore implements Bio {
   private closed = false;
   private reconnectDelay = RECONNECT_MIN;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private openTimer: ReturnType<typeof setTimeout> | null = null;
   private fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly scheduler: ReturnType<typeof setInterval>;
 
@@ -207,12 +210,7 @@ export class BioCore implements Bio {
     clearInterval(this.scheduler);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     if (this.fallbackTimer) clearTimeout(this.fallbackTimer);
-    const s = this.socket;
-    this.socket = null;
-    if (s) {
-      s.onclose = null;
-      s.close();
-    }
+    this.dropSocket();
     this.connection = 'disconnected';
     this.updateStatus();
     this.listeners.clear();
@@ -231,20 +229,46 @@ export class BioCore implements Bio {
       return;
     }
     this.socket = socket;
-    socket.onopen = () => {
-      this.reconnectDelay = RECONNECT_MIN;
-    };
-    socket.onmessage = (e) => this.onMessage(e.data);
-    socket.onerror = () => {
-      /* onclose follows */
-    };
-    socket.onclose = () => {
+    const fail = () => {
       if (this.socket !== socket) return;
-      this.socket = null;
+      this.dropSocket();
       this.connection = 'disconnected';
       this.updateStatus();
       this.scheduleReconnect();
     };
+    this.openTimer = setTimeout(() => {
+      if (socket.readyState !== 1) fail();
+    }, CONNECT_TIMEOUT * 1000);
+    socket.onopen = () => {
+      if (this.openTimer) clearTimeout(this.openTimer);
+      this.openTimer = null;
+      this.reconnectDelay = RECONNECT_MIN;
+    };
+    socket.onmessage = (e) => this.onMessage(e.data);
+    // Browsers fire close after an error, but Node 22's WebSocket fires only error on a
+    // refused connection (readyState stays 0), so treat an error before open as a close.
+    socket.onerror = () => {
+      if (socket.readyState !== 1) fail();
+    };
+    socket.onclose = fail;
+  }
+
+  /** Detach and close the current socket without triggering a reconnect. */
+  private dropSocket(): void {
+    if (this.openTimer) clearTimeout(this.openTimer);
+    this.openTimer = null;
+    const s = this.socket;
+    this.socket = null;
+    if (!s) return;
+    s.onopen = null;
+    s.onmessage = null;
+    s.onerror = null;
+    s.onclose = null;
+    try {
+      s.close();
+    } catch {
+      /* already closed */
+    }
   }
 
   private scheduleReconnect(): void {
@@ -259,12 +283,7 @@ export class BioCore implements Bio {
 
   private switchTo(url: string): void {
     this.url = url;
-    const s = this.socket;
-    this.socket = null;
-    if (s) {
-      s.onclose = null;
-      s.close();
-    }
+    this.dropSocket();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.reconnectDelay = RECONNECT_MIN;
