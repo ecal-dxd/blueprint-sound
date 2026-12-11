@@ -768,3 +768,47 @@ button.line-name ~ .line-space {
     padding: var(--space-2) var(--space-3) var(--space-3);
   }
 }
+
+/* ------------------------------------------- a layer's modulations */
+
+/* "Also changes": one thin Amount slider per parameter, chips to add more. */
+.mods {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Lines are white: chips inside them sit on grey, or they would vanish. */
+.line-detail .chip {
+  background: var(--surface);
+}
+
+.line-detail .chip:hover {
+  background: var(--surface-2);
+}
+
+.mod-row .slider-head {
+  align-items: center;
+}
+
+.mod-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.mod-remove {
+  width: 32px;
+  height: 32px;
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.line-detail .mod-from {
+  width: auto;
+  min-height: 32px;
+  padding: 0 30px 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+}

@@ -3,8 +3,22 @@
 //
 // Until the contract change request lands, this module is not exported from
 // src/index.ts: the player imports it from here.
-export { createLayers, parseLayers, layerId, layerNote, equalPower, LAYERS_ID, MELODIES, OUTPUT_GAIN } from './layers.js';
-export type { Layer, LayerSound, LayersInstrument, LayersOptions, LayersSettings, Melody } from './layers.js';
+export {
+  createLayers,
+  parseLayers,
+  layerId,
+  layerNote,
+  equalPower,
+  paramInput,
+  parseParamInput,
+  LAYER_PARAMS,
+  LAYER_PARAM_DEFAULTS,
+  LAYER_PARAM_LABELS,
+  LAYERS_ID,
+  MELODIES,
+  OUTPUT_GAIN,
+} from './layers.js';
+export type { Layer, LayerParam, LayerSound, LayersInstrument, LayersOptions, LayersSettings, Melody } from './layers.js';
 export { SoundLibrary, SOUNDS_FOLDER, soundsOfSceneZip } from './library.js';
 export type { AddResult, LayerSuggestion, SoundChoice, SoundKind } from './library.js';
 export { isLayersScene, layersSceneToJSON, layersSceneZip, missingSounds, needsZip, parseLayersScene, runLayers } from './scene.js';
