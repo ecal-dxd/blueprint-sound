@@ -1596,3 +1596,163 @@ input[type='checkbox'] {
   border-color: var(--mint);
   color: var(--ink, #181d25);
 }
+
+/* ------------------------------------------------------------- layers */
+
+.layers-choice {
+  min-height: 120px;
+}
+
+.layers-choice .badge {
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+.examples-label {
+  margin: 6px 0 -8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.zone-head:has(.zone-actions) {
+  flex-wrap: wrap;
+}
+
+.zone-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* The sound step in Layers mode: one block per source, stacked. */
+.sound-grid.layered {
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.sound-grid.layered .choice-group {
+  grid-template-columns: 1fr;
+}
+
+.sound-grid.layered .choice-group .sound-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.picker-tools .muted {
+  flex: 1 1 260px;
+}
+
+.key-scale {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.key-scale select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 30px 4px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.sounds-note::before {
+  background: var(--primary);
+}
+
+.sounds-note[data-tone='warn']::before {
+  background: #f5a524;
+}
+
+.picker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sound-options,
+.pick-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.sound-options:empty {
+  display: none;
+}
+
+.layer-options {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.listen {
+  min-height: var(--tap);
+  justify-self: start;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--gap);
+  background: rgba(24, 29, 37, 0.35);
+  pointer-events: none;
+}
+
+.drop-card {
+  width: min(520px, 100%);
+  display: grid;
+  gap: 8px;
+  padding: 36px;
+  text-align: center;
+  border-radius: var(--r-xl);
+  border: 2px dashed var(--primary);
+  background: var(--card-solid);
+}
+
+.drop-title {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.drop-text {
+  color: var(--muted);
+}
+
+body.dropping .drop-overlay {
+  display: grid;
+}
+
+@media (max-width: 560px) {
+  .scene-title:has(.key-scale:not([hidden])) {
+    flex-wrap: wrap;
+  }
+
+  .key-scale {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .key-scale select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sound-grid.layered .choice-group .sound-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

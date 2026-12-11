@@ -46,11 +46,11 @@
         </button>
         <button id="open-scene" type="button" class="choice">
           <span class="choice-title">Upload a Scene</span>
-          <span class="choice-text">Open a <code>.scene.json</code> file you saved.</span>
+          <span class="choice-text">Open a <code>.scene.json</code> or a <code>.zip</code> you saved.</span>
         </button>
       </div>
       <button id="continue" type="button" class="text-button" hidden></button>
-      <input id="scene-file" type="file" accept=".json,application/json" hidden>
+      <input id="scene-file" type="file" accept=".json,.zip,application/json,application/zip" hidden>
       <p id="welcome-error" class="error" role="alert" hidden></p>
       <div id="welcome-status" class="welcome-status" aria-live="polite">
         <span id="welcome-status-text"></span>
@@ -67,6 +67,11 @@
         <label for="new-name">Scene name</label>
         <input id="new-name" type="text" autocomplete="off" maxlength="80" value="My Scene">
       </div>
+      <button id="layers-scene" type="button" class="choice choice-primary layers-choice">
+        <span class="choice-title">Layers <span class="badge">Your sounds</span></span>
+        <span class="choice-text">Each mapping adds its own sound: your files (WAV, MP3, a pack, a SoundFont, an SFZ) or a built-in tone.</span>
+      </button>
+      <p class="examples-label">Or start from an example instrument</p>
       <div id="instrument-choices" class="instrument-grid" role="group" aria-labelledby="instrument-h"></div>
     </section>
   </main>
@@ -78,11 +83,22 @@
         <label for="scene-name" class="visually-hidden">Scene name</label>
         <input id="scene-name" type="text" autocomplete="off" maxlength="80">
         <span id="instrument-tag" class="tag"></span>
+        <div id="key-scale" class="key-scale" hidden>
+          <label for="scene-key" class="visually-hidden">Key</label>
+          <select id="scene-key"></select>
+          <label for="scene-scale" class="visually-hidden">Scale</label>
+          <select id="scene-scale"></select>
+        </div>
       </div>
       <div class="head-actions">
         <button id="save" type="button" class="button">Save Scene</button>
         <button id="leave" type="button" class="button quiet">New or upload</button>
       </div>
+    </div>
+
+    <div id="sounds-note" class="status sounds-note" role="status" hidden>
+      <span id="sounds-note-text"></span>
+      <button id="sounds-note-action" type="button" class="button small">Add sounds</button>
     </div>
 
     <div id="status" class="status" role="status" hidden>
@@ -103,7 +119,10 @@
       <section id="library" class="card library zone" data-zone="library" aria-labelledby="library-h">
         <div class="zone-head">
           <h2 id="library-h">Library</h2>
-          <button id="new-mapping" type="button" class="button primary">New mapping</button>
+          <div class="zone-actions">
+            <button id="add-sounds" type="button" class="button" hidden>Add sounds</button>
+            <button id="new-mapping" type="button" class="button primary">New mapping</button>
+          </div>
         </div>
         <p id="library-empty" class="empty">No mappings yet. Create your first one, or start from a suggestion below.</p>
         <ol id="library-list" class="lines"></ol>
@@ -128,6 +147,16 @@
       </section>
     </div>
   </main>
+
+  <!-- No accept filter: phones grey out .sf2 and .sfz files otherwise. -->
+  <input id="sound-files" type="file" multiple hidden>
+  <input id="sound-folder" type="file" webkitdirectory hidden>
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <div class="drop-card">
+      <p class="drop-title">Drop to add your sounds</p>
+      <p class="drop-text">Sound files (WAV, MP3), a folder or .zip (a pack, an SFZ instrument), or a SoundFont (.sf2).</p>
+    </div>
+  </div>
 
   <dialog id="creator" class="creator" aria-labelledby="creator-h">
     <form method="dialog" class="creator-inner">

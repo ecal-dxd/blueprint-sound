@@ -6,6 +6,7 @@ import type { BioStatus, InstrumentId } from 'blueprint-sound';
 import { instruments } from '../../toolkit.js';
 import { byId, h } from '../../ui/dom.js';
 import type { SimplePlayer } from '../simple-player.js';
+import { LAYERS_ID } from '../layers-kit.js';
 
 /** One plain line per instrument, shorter than the package's descriptions. */
 const SHORT: Record<InstrumentId, string> = {
@@ -18,6 +19,8 @@ const SHORT: Record<InstrumentId, string> = {
 export interface Welcome {
   show(): void;
   hide(): void;
+  /** Show an error on the first window. */
+  fail(message: string): void;
 }
 
 export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome {
@@ -35,6 +38,7 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
   const back = byId<HTMLButtonElement>('back');
   const name = byId<HTMLInputElement>('new-name');
   const grid = byId('instrument-choices');
+  const layers = byId<HTMLButtonElement>('layers-scene');
 
   const fail = (message: string) => {
     error.hidden = false;
@@ -53,13 +57,20 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
     error.hidden = true;
     stepStart.hidden = true;
     stepInstrument.hidden = false;
-    grid.querySelector<HTMLButtonElement>('button')?.focus();
+    layers.focus();
   });
 
   back.addEventListener('click', () => {
     stepInstrument.hidden = true;
     stepStart.hidden = false;
     newScene.focus();
+  });
+
+  // Layers first: the instruments below are examples, students mainly bring their own sounds.
+  layers.addEventListener('click', () => {
+    startSound();
+    void player.newScene(LAYERS_ID, name.value.trim() || 'My Scene');
+    onOpen();
   });
 
   for (const id of INSTRUMENT_IDS) {
@@ -89,7 +100,7 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
     file.value = '';
     if (!chosen) return;
     player.openFile(chosen).then(onOpen, (err: unknown) => {
-      fail(`This file is not a Scene: ${err instanceof Error ? err.message : String(err)}`);
+      fail(`This file can't be opened: ${err instanceof Error ? err.message : String(err)}`);
     });
   });
 
@@ -123,10 +134,11 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
       stepStart.hidden = false;
       const draft = player.draft;
       cont.hidden = !draft;
-      if (draft) cont.textContent = `Continue “${draft.name}” (${instruments[draft.instrument].label})`;
+      if (draft) cont.textContent = `Continue “${draft.name}” (${player.labelOf(draft)})`;
     },
     hide() {
       welcome.hidden = true;
     },
+    fail,
   };
 }

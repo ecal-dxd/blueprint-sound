@@ -16,6 +16,7 @@ import type {
   InstrumentDefinition,
   InstrumentId,
   LoadedPackRef,
+  Mapping,
   PresetKey,
   Scene,
   SceneRunner,
@@ -25,6 +26,27 @@ import { STARTER_PACK_PATH } from '../player.js';
 import { defaultSceneFor } from '../logic/scene-edit.js';
 import { demoFromQuery } from '../logic/prefs.js';
 import { SoundPause } from '../logic/sound-pause.js';
+import {
+  createLayers,
+  isLayersScene,
+  layersSceneToJSON,
+  layersSceneZip,
+  missingSounds,
+  needsZip,
+  parseLayersScene,
+  runLayers,
+  SoundLibrary,
+  type AddResult,
+  type Layer,
+  type LayersInstrument,
+  type LayersScene,
+  type ScaleName,
+  type Voice,
+  layerNote,
+  OUTPUT_GAIN as LAYERS_OUTPUT_GAIN,
+  playNote,
+} from './layers-kit.js';
+import { addLayer, isLayers, LAYERS_LABEL, layersOf, newLayersScene, prune, type LayersBase } from './layers.js';
 import {
   baseOf,
   createItem,
@@ -59,6 +81,8 @@ interface SimpleEvents {
   instrument: { id: InstrumentId; loading: boolean; error: string | null };
   /** The Scene's name changed. */
   base: SceneBase;
+  /** Layers mode: sounds were added, or some are missing. */
+  sounds: { missing: string[]; problems: string[] };
 }
 
 type Listener<K extends keyof SimpleEvents> = (value: SimpleEvents[K]) => void;
@@ -74,11 +98,15 @@ export class SimplePlayer {
   /** "Pause sound": silences the page; the Scene keeps following the body. */
   readonly pause = new SoundPause();
   readonly prefs: SimplePrefs;
+  /** Layers mode: the sounds the student added, and the built-in ones. */
+  readonly library = new SoundLibrary();
 
   private runner: SceneRunner | null = null;
   private gate: GainNode | null = null;
   private level: GainNode | null = null;
   private pack: Promise<LoadedPackRef | null> | null = null;
+  private starter: Promise<unknown> | null = null;
+  private previewVoice: Voice | null = null;
   private loadToken = 0;
   private offStatus: (() => void) | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -167,14 +195,34 @@ export class SimplePlayer {
   }
 
   get definition(): InstrumentDefinition | null {
-    return this.base ? instruments[this.base.instrument] : null;
+    return this.base && !isLayers(this.base) ? instruments[this.base.instrument] : null;
+  }
+
+  /** Layers mode: each mapping drives its own sound layer. */
+  get isLayers(): boolean {
+    return isLayers(this.base);
+  }
+
+  /** The instrument's name for the header: "Layers", "Mood Pad"… */
+  get label(): string {
+    if (!this.base) return '';
+    return this.isLayers ? LAYERS_LABEL : (this.definition?.label ?? '');
+  }
+
+  /** The name to show for any Scene's instrument. */
+  labelOf(scene: Scene): string {
+    return isLayers(scene) ? LAYERS_LABEL : (instruments[scene.instrument]?.label ?? scene.instrument);
+  }
+
+  get layers(): Layer[] {
+    return layersOf(this.base);
   }
 
   /** A saved Scene from an earlier visit, if any. */
   get draft(): Scene | null {
     if (!this.prefs.draft) return null;
     try {
-      return parseScene(this.prefs.draft);
+      return parseAnyScene(this.prefs.draft);
     } catch {
       return null;
     }
@@ -182,11 +230,52 @@ export class SimplePlayer {
 
   /** Start an empty, silent Scene for an instrument. */
   async newScene(id: InstrumentId, name: string): Promise<void> {
-    await this.open(newScene(id, name));
+    await this.open(isLayers({ instrument: id }) ? newLayersScene(name) : newScene(id, name));
   }
 
+  /**
+   * Open a saved Scene: a .scene.json, or a .zip with a Scene and its sounds.
+   * A .zip that is a pack (no Scene inside) starts a Layers Scene with its sounds.
+   */
   async openFile(file: File): Promise<Scene> {
-    const scene = await loadSceneFile(file);
+    if (/\.zip$/i.test(file.name)) {
+      const result = await this.library.add([[file.name, file]]);
+      const found = result.scenes[0];
+      let scene: Scene;
+      if (found) scene = parseAnyScene(found.text);
+      else if (result.packs.length || result.added.length) scene = newLayersScene(result.packs[0]?.name ?? file.name.replace(/\.zip$/i, ''));
+      else throw new Error(`"${file.name}" holds no Scene and no sounds.`);
+      await this.open(scene);
+      return scene;
+    }
+    if (!isLayersScene(await file.text().catch(() => ''))) {
+      const scene = await loadSceneFile(file);
+      await this.open(scene);
+      return scene;
+    }
+    let scene: Scene;
+    try {
+      scene = parseAnyScene(await file.text());
+    } catch (err) {
+      throw new Error(`"${file.name}" can't be loaded. ${messageOf(err)}`);
+    }
+    await this.open(scene);
+    return scene;
+  }
+
+  /**
+   * Open dropped files from the first window: a Scene among them opens (with
+   * its sounds); otherwise the sounds start a new Layers Scene.
+   */
+  async openFiles(files: [string, Blob][], name?: string): Promise<Scene> {
+    const result = await this.library.add(files);
+    const found = result.scenes[0];
+    const first = files[0]?.[0] ?? '';
+    const folder = first.includes('/') ? first.slice(0, first.indexOf('/')) : first.replace(/\.[a-z0-9]+$/i, '');
+    const scene = found
+      ? parseAnyScene(found.text)
+      : newLayersScene(name ?? result.packs[0]?.name ?? (folder || 'My Scene'));
+    if (!found && !result.added.length) throw new Error(result.skipped[0] ? `${result.skipped[0].path}: ${result.skipped[0].reason}` : 'These files hold no sounds.');
     await this.open(scene);
     return scene;
   }
@@ -209,9 +298,18 @@ export class SimplePlayer {
     this.emit('base', this.base);
   }
 
-  download() {
+  /** Save the Scene: a .scene.json, or a .zip with the sounds it uses (Layers mode). */
+  async download(): Promise<void> {
     const scene = this.scene;
-    if (scene) downloadScene(scene);
+    if (!scene) return;
+    if (!this.isLayers) return downloadScene(scene);
+    const layers = scene as unknown as LayersScene;
+    if (!needsZip(layers, this.library)) {
+      saveBlob(new Blob([layersSceneToJSON(layers)], { type: 'application/json' }), sceneFileName(scene.name));
+      return;
+    }
+    const { blob, name } = await layersSceneZip(layers, this.library);
+    saveBlob(blob, name);
   }
 
   /** Leave the current Scene (back to the first window). The draft stays saved. */
@@ -224,6 +322,82 @@ export class SimplePlayer {
   }
 
   // ------------------------------------------------------------------- items
+
+  // ------------------------------------------------------------- layers
+
+  /** Layers mode: add a layer and the mapping that drives it (to the library). */
+  createLayer(kind: Kind, from: string, layer: Omit<Layer, 'id'>, tuning: Partial<Mapping> = {}): Item {
+    const { from: _f, to: _t, enabled: _e, ...rest } = tuning as Mapping;
+    const { layers, item } = addLayer(this.layers, kind, from, layer, rest);
+    this.setBaseLayers(layers);
+    this.items = [...this.items, item];
+    this.changed();
+    return item;
+  }
+
+  /** Layers mode: change a layer (its sound, note, melody…). */
+  updateLayer(id: string, patch: Partial<Omit<Layer, 'id' | 'play'>>) {
+    this.setBaseLayers(this.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    this.changed();
+  }
+
+  /** Layers mode: the key and scale melodies use. */
+  setKeyScale(key: string, scale: ScaleName) {
+    if (!this.base || !this.isLayers) return;
+    this.base = { ...this.base, key, scale } as SceneBase;
+    this.changed(false);
+    this.emit('base', this.base);
+  }
+
+  /** Add sounds (files, folders, .zip): they become choices for layers. */
+  async addSounds(files: Iterable<[string, Blob]>): Promise<AddResult> {
+    const result = await this.library.add(files);
+    if (this.instrument && this.isLayers) await this.syncLayers(true);
+    this.emitSounds();
+    return result;
+  }
+
+  /** Play a sound once, to listen before choosing it. It plays even when the Scene is silent. */
+  async preview(layer: Pick<Layer, 'sound' | 'note'>): Promise<void> {
+    const audio = this.audio ?? (await this.startSound());
+    const set = await this.library.resolve(audio.ctx, layer.sound);
+    this.previewVoice?.stop();
+    const out = audio.ctx.createGain();
+    out.gain.value = LAYERS_OUTPUT_GAIN;
+    out.connect(audio.input);
+    const voice = playNote(audio.ctx, set, { note: layerNote(layer as Layer, set), time: audio.ctx.currentTime + 0.02, length: 1.5, gain: 0.8 }, out);
+    if (!voice) return out.disconnect();
+    voice.onended = () => out.disconnect();
+    this.previewVoice = voice;
+  }
+
+  /** Sound files the Scene uses that are not here (after a reload, or a .scene.json without its .zip). */
+  get missing(): string[] {
+    return this.isLayers ? missingSounds({ layers: this.layers }, this.library) : [];
+  }
+
+  private setBaseLayers(layers: Layer[]) {
+    if (!this.base) return;
+    this.base = { ...this.base, layers } as SceneBase;
+  }
+
+  /** Give the instrument the Scene's layers, then run the Scene again (its inputs changed). */
+  private async syncLayers(force = false): Promise<void> {
+    const inst = this.instrument as LayersInstrument | null;
+    if (!inst || !this.isLayers) return;
+    const layers = this.layers;
+    if (!force && JSON.stringify(inst.layers) === JSON.stringify(layers)) return;
+    const done = inst.setLayers(layers);
+    this.restartRunner();
+    await done;
+    if (this.instrument === inst) this.emitSounds();
+  }
+
+  private emitSounds() {
+    const inst = this.instrument as LayersInstrument | null;
+    const problems = this.isLayers && inst?.problems ? [...inst.problems.values()] : [];
+    this.emit('sounds', { missing: this.missing, problems });
+  }
 
   /** A new mapping goes to the library first. */
   create(kind: Kind, from: string, to: string): Item {
@@ -252,12 +426,16 @@ export class SimplePlayer {
 
   remove(id: string) {
     this.items = this.items.filter((i) => i.id !== id);
+    // Layers mode: a mapping is its layer, so the layer goes too.
+    if (this.isLayers) this.setBaseLayers(prune(this.layers, this.items));
     this.changed();
   }
 
   private changed(structural = true) {
     const scene = this.scene;
-    if (scene) this.runner?.update(scene);
+    const inst = this.instrument as LayersInstrument | null;
+    if (this.isLayers && inst && JSON.stringify(inst.layers) !== JSON.stringify(this.layers)) void this.syncLayers();
+    else if (scene) this.runner?.update(scene);
     this.applyGate();
     this.saveDraft();
     this.emit('items', { items: this.items, structural });
@@ -268,19 +446,32 @@ export class SimplePlayer {
   private async loadInstrument(id: InstrumentId): Promise<void> {
     const token = ++this.loadToken;
     this.stopInstrument();
-    const def = instruments[id];
-    this.recommended = def.defaultScene;
+    const layered = isLayers({ instrument: id });
+    const def = layered ? null : instruments[id];
+    const label = def?.label ?? LAYERS_LABEL;
+    this.recommended = def?.defaultScene ?? null;
     this.emit('instrument', { id, loading: true, error: null });
     try {
       const audio = this.audio ?? (await startAudio({ bio: this.bio, volume: this.prefs.volume }));
       this.audio = audio;
       const pack = id === 'drone-pack' ? await this.starterPack() : null;
-      const instrument = await def.create(audio.ctx, pack ? { pack } : undefined);
+      let instrument: Instrument;
+      if (def) instrument = await def.create(audio.ctx, pack ? { pack } : undefined);
+      else {
+        await this.starterSounds();
+        const base = this.base as LayersBase | null;
+        instrument = await createLayers(audio.ctx, {
+          layers: this.layers,
+          key: base?.key,
+          scale: base?.scale,
+          resolve: (sound) => this.library.resolve(audio.ctx, sound),
+        });
+      }
       if (token !== this.loadToken) {
         instrument.dispose();
         return;
       }
-      if (pack) {
+      if (pack && def) {
         this.recommended = recommendedScene(def, defaultSceneFor(def, pack.manifest));
         if (this.base && !this.base.pack) this.base = { ...this.base, pack: pack.manifest.id };
       }
@@ -295,10 +486,11 @@ export class SimplePlayer {
       this.restartRunner();
       this.emit('instrument', { id, loading: false, error: null });
       this.emit('items', { items: this.items, structural: true });
+      this.emitSounds();
     } catch (err) {
       if (token !== this.loadToken) return;
       console.error(err);
-      this.emit('instrument', { id, loading: false, error: `${def.label} could not start: ${messageOf(err)}` });
+      this.emit('instrument', { id, loading: false, error: `${label} could not start: ${messageOf(err)}` });
     }
   }
 
@@ -306,7 +498,10 @@ export class SimplePlayer {
     this.runner?.stop();
     this.runner = null;
     const scene = this.scene;
-    if (this.instrument && scene) this.runner = runScene(this.bio, this.instrument, scene);
+    if (!this.instrument || !scene) return;
+    this.runner = this.isLayers
+      ? runLayers(this.bio, this.instrument as LayersInstrument, scene as unknown as LayersScene)
+      : runScene(this.bio, this.instrument, scene);
   }
 
   private applyGate() {
@@ -332,6 +527,14 @@ export class SimplePlayer {
       gate.disconnect();
       level.disconnect();
     }, 300);
+  }
+
+  /** The starter pack's sounds, as built-in choices for layers (CC0, served next to the player). */
+  private starterSounds(): Promise<unknown> {
+    this.starter ??= this.library.addPackUrl(new URL(STARTER_PACK_PATH, document.baseURI).href).catch((err: unknown) => {
+      console.warn('[simple] The starter pack is not next to this page: Layers offers the built-in tones only.', err);
+    });
+    return this.starter;
   }
 
   private starterPack(): Promise<LoadedPackRef | null> {
@@ -383,6 +586,31 @@ function safeStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+/** A Scene of any instrument, Layers included. */
+export function parseAnyScene(json: unknown): Scene {
+  return isLayersScene(json) ? (parseLayersScene(json) as unknown as Scene) : parseScene(json);
+}
+
+function sceneFileName(name: string): string {
+  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.-]+|[\s.-]+$/g, '').slice(0, 80);
+  return `${base || 'scene'}.scene.json`;
+}
+
+/** Download a file. Call it from a click or tap. */
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Safari on iOS reads the blob after click() returns: free it later.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function messageOf(err: unknown): string {

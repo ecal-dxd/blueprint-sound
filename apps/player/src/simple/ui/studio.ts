@@ -14,6 +14,8 @@ import type { SimplePlayer } from '../simple-player.js';
 import type { Creator } from './creator.js';
 import { enableDrag } from './drag.js';
 import { soundLabels } from './labels.js';
+import { layerFields } from './layer-detail.js';
+import { layerSuggestions } from '../layers.js';
 
 const SIGNAL_OPTIONS = BODY_SIGNALS.map((c) => ({ value: c.name, label: `${c.label} · ${c.hint}` }));
 const EVENT_OPTIONS = BODY_EVENTS.map((c) => ({ value: c.name, label: `${c.label} · ${c.hint}` }));
@@ -64,10 +66,15 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
 
   player.on('base', (base) => {
     if (document.activeElement !== sceneName) sceneName.value = base.name;
-    tag.textContent = player.definition?.label ?? '';
+    tag.textContent = player.label;
   });
   sceneName.addEventListener('input', () => player.rename(sceneName.value.trim() || 'My Scene'));
-  save.addEventListener('click', () => player.download());
+  save.addEventListener('click', () => {
+    player.download().catch((err: unknown) => {
+      instrumentStatus.dataset.tone = 'error';
+      instrumentStatus.textContent = `The Scene could not be saved: ${err instanceof Error ? err.message : String(err)}`;
+    });
+  });
   leave.addEventListener('click', () => {
     player.close();
     onLeave();
@@ -126,11 +133,18 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     if (item.kind === 'signal') {
       const m = item.mapping;
       const from = select(SIGNAL_OPTIONS, m.from, { id: fromId });
-      const inputs = (inst?.inputs ?? []).map((i) => ({ value: i.name, label: labels.inputs.get(i.name) ?? i.name }));
-      if (!inputs.some((i) => i.value === m.to)) inputs.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
-      const to = select(inputs, m.to, { id: toId });
       from.addEventListener('change', () => player.update(item.id, { from: from.value as ReadableName }));
-      to.addEventListener('change', () => player.update(item.id, { to: to.value }));
+      const layer = player.isLayers ? layerFields(player, item, toId) : null;
+      let toField: HTMLElement;
+      if (layer) {
+        toField = layer.sound;
+      } else {
+        const inputs = (inst?.inputs ?? []).map((i) => ({ value: i.name, label: labels.inputs.get(i.name) ?? i.name }));
+        if (!inputs.some((i) => i.value === m.to)) inputs.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
+        const to = select(inputs, m.to, { id: toId });
+        to.addEventListener('change', () => player.update(item.id, { to: to.value }));
+        toField = h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Sound' }), to);
+      }
 
       const [lo, hi] = m.inRange ?? [0, 1];
       const loId = nextId('d-lo');
@@ -173,8 +187,9 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
         h('div', { class: 'detail-pair' },
           h('div', { class: 'field' }, h('label', { htmlFor: fromId, textContent: 'Body' }), from),
           h('span', { class: 'arrow', attrs: { 'aria-hidden': 'true' }, textContent: '→' }),
-          h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Sound' }), to),
+          toField,
         ),
+        layer?.options ?? '',
         h('p', { class: 'note warn', textContent: FOCUS_WARNING, hidden: m.from !== 'focus' }),
         h('div', { class: 'field' },
           h('span', { class: 'field-label' }, 'Part of the signal to use ', rangeOut),
@@ -192,17 +207,25 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     } else {
       const m = item.mapping;
       const from = select(EVENT_OPTIONS, m.from, { id: fromId });
-      const triggers = (inst?.triggers ?? []).map((t) => ({ value: t.name, label: labels.triggers.get(t.name) ?? t.name }));
-      if (!triggers.some((t) => t.value === m.to)) triggers.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
-      const to = select(triggers, m.to, { id: toId });
       from.addEventListener('change', () => player.update(item.id, { from: from.value as EventName }));
-      to.addEventListener('change', () => player.update(item.id, { to: to.value }));
+      const layer = player.isLayers ? layerFields(player, item, toId) : null;
+      let toField: HTMLElement;
+      if (layer) {
+        toField = layer.sound;
+      } else {
+        const triggers = (inst?.triggers ?? []).map((t) => ({ value: t.name, label: labels.triggers.get(t.name) ?? t.name }));
+        if (!triggers.some((t) => t.value === m.to)) triggers.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
+        const to = select(triggers, m.to, { id: toId });
+        to.addEventListener('change', () => player.update(item.id, { to: to.value }));
+        toField = h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Plays' }), to);
+      }
       box.append(
         h('div', { class: 'detail-pair' },
           h('div', { class: 'field' }, h('label', { htmlFor: fromId, textContent: 'Body event' }), from),
           h('span', { class: 'arrow', attrs: { 'aria-hidden': 'true' }, textContent: '→' }),
-          h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Plays' }), to),
+          toField,
         ),
+        layer?.options ?? '',
       );
     }
 
@@ -265,7 +288,33 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.line[data-id="${id}"] .move`)?.focus({ preventScroll: true }));
   }
 
+  function renderLayerSuggestions() {
+    const list = layerSuggestions(player.items, player.layers, player.library).slice(0, 6);
+    suggestionsBox.hidden = !list.length || !player.instrument;
+    if (suggestionsBox.hidden) return;
+    suggestionsH.textContent = 'Suggested layers';
+    suggestionList.replaceChildren();
+    for (const s of list) {
+      const from = BODY_SIGNALS.find((c) => c.name === s.mapping.from) ?? BODY_EVENTS.find((c) => c.name === s.mapping.from);
+      const name = `${from?.label ?? s.mapping.from} → ${s.layer.name}`;
+      const why = s.layer.play === 'hold' ? `${from?.label ?? s.mapping.from} sets how loud it is.` : `Plays on each ${(from?.label ?? s.mapping.from).toLowerCase()}.`;
+      const add = h('button', { type: 'button', class: 'button small', textContent: 'Create', attrs: { 'aria-label': `Create ${name}` } });
+      add.addEventListener('click', () => {
+        const item = player.createLayer(s.kind, s.mapping.from, s.layer, s.mapping as Partial<Mapping>);
+        welcomeItem(item);
+      });
+      suggestionList.append(
+        h('li', { class: 'suggestion' },
+          h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(s.mapping.from) } }),
+          h('span', { class: 'suggestion-text' }, h('span', { class: 'suggestion-name', textContent: name }), h('span', { class: 'suggestion-why', textContent: why })),
+          add,
+        ),
+      );
+    }
+  }
+
   function renderSuggestions() {
+    if (player.isLayers) return renderLayerSuggestions();
     const rec = player.recommended;
     const list = rec ? suggestions(rec, player.items) : [];
     suggestionsBox.hidden = !list.length || !player.instrument;
@@ -321,9 +370,11 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
   player.on('instrument', (s) => {
     instrumentStatus.dataset.tone = s.error ? 'error' : '';
     instrumentStatus.textContent = s.error ?? (s.loading ? 'Loading the instrument…' : '');
-    tag.textContent = player.definition?.label ?? '';
+    tag.textContent = player.label;
     render();
   });
+
+  player.on('sounds', () => render());
 
   enableDrag({
     zones: [sceneZone, libraryZone],
