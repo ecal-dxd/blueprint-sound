@@ -34,6 +34,7 @@
 
   --accent: var(--cobalt); /* use sparingly: one thing per screen */
   --live: var(--mint); /* something is live or sounding */
+  --level: #ffe36e; /* a sound's level: the soft shade behind a mapping's name */
   --on-live: var(--obsidian);
   --danger: #b3261e;
   --warn: #f5a524;
