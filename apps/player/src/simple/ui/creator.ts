@@ -1,6 +1,6 @@
 // "New mapping": a short guided form. 1 choose a part of the body, 2 choose
 // what it changes in the sound, then create. Suggestions come from the
-// instrument's own default Scene. The new mapping goes to the library.
+// instrument's own default Scene. The new mapping joins the Scene and plays.
 // In a Layers Scene, step 2 chooses the sound the mapping adds instead.
 import type { Item, Kind } from '../items.js';
 import { BODY_EVENTS, BODY_SIGNALS, FAMILY_LABELS, FAMILIES, itemName, suggestedBody, suggestedSound } from '../items.js';
@@ -167,7 +167,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
           h('span', { class: 'preview-name', textContent: `${body} → ${layer.name}` }),
           h('span', {
             class: 'preview-text',
-            textContent: kind === 'signal' ? 'The sound holds; the signal sets its volume. It goes to your library first.' : 'The sound plays on each event. It goes to your library first.',
+            textContent: kind === 'signal' ? 'The sound holds; the signal sets its volume.' : 'The sound plays on each event.',
           }),
         );
       }
@@ -181,7 +181,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     } else {
       preview.replaceChildren(
         h('span', { class: 'preview-name', textContent: itemName({ kind, mapping: { from, to } as Item['mapping'] }, soundLabels(player)) }),
-        h('span', { class: 'preview-text', textContent: 'It goes to your library. Drag it into the Scene to hear it.' }),
+        h('span', { class: 'preview-text', textContent: 'It plays as soon as you create it. You can mute or remove it in your Scene.' }),
       );
     }
     create.disabled = !from || !to;

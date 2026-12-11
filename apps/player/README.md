@@ -28,10 +28,11 @@ Phones on the dev server: the core uses `ws://<page host>/simdata` on http pages
 
 ## Simple view
 
-`index.html` is the player's first page: a guided way to build a Scene, for students who find the Advanced view too much at first. Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions from the instrument's default Scene), keep them in a library, and drag the ones you want to hear into the Scene area. An empty Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
+`index.html` is the player's first page: a guided way to build a Scene, for students who find the Advanced view too much at first. Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions from the instrument's default Scene); each one plays at once and can be muted or removed on its line. Two columns: the Scene on the left, a visualizer on the right (each mapping over the last 10 seconds, and the instrument's spectrum). An empty or all-muted Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
 
-- `src/simple/items.ts` the model: mappings as library or Scene items, stored as a normal Scene (library ones are saved with `enabled: false`, so the file also opens in the Advanced view).
+- `src/simple/items.ts` the model: mappings as items that play or are muted, stored as a normal Scene (muted ones are saved with `enabled: false`, so the file also opens in the Advanced view).
 - `src/simple/simple-player.ts` the state: Bio, audio, instrument, the silence gate, remembered draft (`localStorage`, its own key).
 - `src/simple/shader.ts` the background; `src/simple/mood.ts` mood weights and status words.
-- `src/simple/ui/` the first window, the studio (library, Scene, body), the "New mapping" form and drag and drop (pointer events, so it works with a finger on phones; every line also has Add and Remove buttons).
+- `src/simple/ui/` the first window, the studio (Scene, body, Mute, Remove with Undo), the "New mapping" form, the visualizer (`visualizer.ts`, a 2D canvas) and the one slider with two ends for "Part of the signal to use" (`part-slider.ts`, two native range inputs on one track).
+- The Library version with drag and drop is commit `b75b378` on `main`, if it is ever wanted back.
 - Inter comes from `@fontsource-variable/inter` (SIL OFL 1.1), bundled at build time: latin and latin-ext only.

@@ -1,7 +1,7 @@
 // The Simple view of the player, its first page (index.html): a guided way to
-// build a Scene. Start empty, create mappings one by one (with suggestions),
-// keep them in a library, and drag the ones you want to hear into the Scene.
-// The Advanced view (advanced.html) has every control.
+// build a Scene. Start empty, create mappings one by one (with suggestions);
+// each one plays at once and can be muted or removed. A visualizer shows the
+// body and the sound. The Advanced view (advanced.html) has every control.
 import './simple.css';
 import type { AudioKit } from 'blueprint-sound';
 import { byId } from '../ui/dom.js';

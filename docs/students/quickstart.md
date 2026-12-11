@@ -53,11 +53,11 @@ The player opens on its **Simple** view. A Scene is your set of mappings: each m
 1. Click **New Scene**. This also starts the sound: browsers only play sound after a click or a tap. Made a Scene before? Click **Upload a Scene** instead, or **Continue**.
 2. Choose **Mood Pad**. Your Scene starts empty, so you hear nothing yet.
 3. The dot at the top says **Live**. If it says **No SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Click **Use the demo body** to use a fake body for now.
-4. Click **New mapping**. Choose **Breath** (a part of the body), then **Swell** (what it changes in the sound), and click **Create mapping**. Your mapping **Breath → Swell** goes to the **Library**.
-5. Drag **Breath → Swell** into the **Scene**, or press **Add**. Now the pad swells as the lungs fill. Only what is in the Scene plays.
-6. Under **Suggested for Mood Pad**, click **Create** next to **Calm → Mood**, then drag it into the Scene. Now calm turns the harmony from minor and tense to major and open.
-7. In **Body**, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
-8. Change a mapping: click its name to open it. Change **Body** to another signal, or try **Flip** and another **Shape**. To silence a mapping without losing it, drag it back to the Library or press **Remove**.
+4. Click **New mapping**. Choose **Breath** (a part of the body), then **Swell** (what it changes in the sound), and click **Create mapping**. **Breath → Swell** joins your **Scene** and plays at once: the pad swells as the lungs fill. The **Visualizer** on the right draws the breath and what the sound gets.
+5. Under **Suggested for Mood Pad**, click **Add** next to **Calm → Mood**. Now calm turns the harmony from minor and tense to major and open.
+6. In **Body**, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
+7. Change a mapping: click its name to open it. Change **Body** to another signal. Drag the two ends of **Part of the signal to use** to use only part of it, set its **Smoothing**, or try **Flip** and another **Shape**.
+8. Press the speaker on a mapping's line to mute it (it stays in your Scene, silent), or the cross to remove it.
 9. Save your Scene: click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload**, then **Upload a Scene**.
 
 The **Body** buttons change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
