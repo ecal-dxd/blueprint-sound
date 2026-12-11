@@ -2,9 +2,9 @@
 // around where the signal has been lately. 0 is off. Used in an open line and
 // in New mapping.
 //
-// The field is `contrast` on a signal mapping (0–1). The engine that applies
-// it comes from the core thread's pull request; until it lands, the player
-// saves the value (parseScene keeps it) and the sound does not change yet.
+// The field is `contrast` on a signal mapping (0–1). The package's runner
+// applies it once PR 28 is on main; until then the player saves the value
+// (parseScene keeps it) and the level and visualizer already show it.
 import type { Mapping } from 'blueprint-sound';
 import { h, nextId } from '../../ui/dom.js';
 import { filledRange } from './range-fill.js';

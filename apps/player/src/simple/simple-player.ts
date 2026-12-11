@@ -58,7 +58,6 @@ import {
   pruneModulations,
   type LayersBase,
 } from './layers.js';
-import { withWindows } from './outside.js';
 import {
   baseOf,
   createItem,
@@ -592,11 +591,9 @@ export class SimplePlayer {
     this.runner = null;
     const scene = this.playingScene;
     if (!this.instrument || !scene) return;
-    // A layer's "Part of the signal" is a window: outside it, the layer fades out (outside.ts).
-    const windowed = withWindows(this.instrument, this.bio, () => this.playingItems);
     this.runner = this.isLayers
-      ? runLayers(this.bio, windowed as LayersInstrument, scene as unknown as LayersScene)
-      : runScene(this.bio, windowed, scene);
+      ? runLayers(this.bio, this.instrument as LayersInstrument, scene as unknown as LayersScene)
+      : runScene(this.bio, this.instrument, scene);
   }
 
   private applyGate() {
