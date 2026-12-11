@@ -6,23 +6,23 @@ Find your problem below and try the fixes in order. Still stuck? Ask a classmate
 
 1. Start from the player's first window: click **New Scene**, **Upload a Scene** or **Continue**. Browsers only play sound after a click or a tap. On a phone that stopped the sound, tap anywhere on the page.
 2. Is anything playing in your **Scene**? An empty Scene is silent, and so is a muted mapping: create a mapping, or press the speaker on a muted line.
-3. Turn the volume up: on the laptop or phone, and **Volume** in the player's menu (top right).
+3. Turn the volume up: on the laptop or phone, and **Volume** in the player (click the circle at the top right).
 4. iPhone: turn off Silent mode (the switch on the side, or the Action button or Control Centre on newer iPhones).
 5. Android: turn up the **media** volume, not the ringtone. Check that Do Not Disturb is off.
-6. Look for a message under your Scene's name. If it says a signal is lost, the sounds it drives fade out on purpose: see [Signal lost](glossary.md#signal-lost).
+6. Look for a message at the top of the page. If it says a signal is lost, the sounds it drives fade out on purpose: see [Signal lost](glossary.md#signal-lost).
 7. Check where the sound goes: Bluetooth headphones may still be connected.
 8. Reload the page and click **Continue**.
 
 ## Can't reach SimData
 
-The player says "Can't reach SimData" and its status says **No SimData**. Or the bridge page can't find SimData.
+The player says "Can't reach SimData" and its circle at the top right is grey. Or the bridge page can't find SimData.
 
 1. Is SimData open? Open it and wait a few seconds: the page reconnects by itself.
 2. Check that SimData runs: on the laptop, open http://127.0.0.1:8081/status in a browser. A line that starts with `{"status"` means SimData is running. If the page doesn't load, quit every copy of SimData and open it once. Only one app can use port 8081.
 3. Using Safari? See [the next section](#safari-on-a-laptop-cant-reach-simdata).
 4. Did you click **Block** when Chrome asked a question? See [I clicked Block in Chrome](#i-clicked-block-in-chrome).
 5. On a phone? See [The phone opens the page but has no data](#the-phone-opens-the-page-but-has-no-data).
-6. Still nothing? Click **Use the demo body** to keep working, and ask your teacher. **Use SimData instead**, in the menu at the top right, brings you back once SimData runs.
+6. Still nothing? Click **Use the demo body** to keep working, and ask your teacher. **Use SimData instead**, behind the circle at the top right, brings you back once SimData runs.
 
 ## Safari on a laptop can't reach SimData
 

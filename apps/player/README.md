@@ -13,7 +13,7 @@ npm run dev:player     # http://localhost:5173, also on the Wi-Fi (vite --host)
 
 Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions); each one plays at once and can be muted or removed on its line. Two columns: the Scene on the left, a visualizer on the right (each mapping over the last 10 seconds, and the instrument's spectrum). An empty or all-muted Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
 
-A menu floats at the top right, on a squircle. Closed, it shows one word for the connection (Live, Demo body, No SimData). Open, it holds the Body Presets, the volume, the key and scale of a Layers Scene, **Save Scene** and **New or upload**.
+A bar floats at the top right, on a squircle: the four body Presets, always in view, and a circle, black while SimData (or the demo body) is live and grey while it is not. The circle opens the connection in words, the volume, and the key and scale of a Layers Scene. At the bottom, in the studio: the Scene's name and **New or upload** on the left, **Save Scene** on the right.
 
 ## Layout
 
@@ -21,8 +21,8 @@ A menu floats at the top right, on a squircle. Closed, it shows one word for the
 - `src/simple/items.ts` the model: mappings as items that play or are muted, stored as a normal Scene (muted ones are saved with `enabled: false`, so the file also plays in a student's own page with `loadScene()` and `play()`).
 - `src/simple/simple-player.ts` the state: Bio, audio, instrument, the silence gate, remembered draft (`localStorage`, its own key).
 - `src/simple/shader.ts` the background; `src/simple/mood.ts` mood weights and status words.
-- `src/simple/ui/` the first window, the menu (`menu.ts`), the studio (Scene name, status line, Scene list with Mute and Remove with Undo), the "New mapping" form, the visualizer (`visualizer.ts`, a 2D canvas) and the one slider with two ends for "Part of the signal to use" (`part-slider.ts`, two native range inputs on one track).
-- `src/simple/simple.css` the page; `src/simple/menu.css` the menu, the Scene name and the status lines.
+- `src/simple/ui/` the first window, the floating bars (`menu.ts`), the studio (Scene name, status line, Scene list with Mute and Remove with Undo), the "New mapping" form, the visualizer (`visualizer.ts`, a 2D canvas) and the one slider with two ends for "Part of the signal to use" (`part-slider.ts`, two native range inputs on one track).
+- `src/simple/simple.css` the page; `src/simple/menu.css` the floating bars and the status lines.
 - `src/ui/dom.ts` a tiny element helper; `src/ui/signals.ts` which signal a derived value follows, and the Preset SimData is in.
 - `src/logic/` pure, tested helpers: curves and the starting Scene, mapping preview, signal names and units, `?demo`.
 - `src/toolkit.ts` the only import of `blueprint-sound` for runtime code. While a ticket's piece is still a stub on `main`, it falls back to a stand-in in `src/dev/`. When T02–T05 are all on `main`, delete `src/dev/` and the fallbacks.
