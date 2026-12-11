@@ -13,5 +13,6 @@ export * from './fake/index.js';
 export * from './core/index.js';
 export * from './audio/index.js';
 export * from './instruments/index.js';
+export * from './packs/index.js';
 export * from './scene/index.js';
 export * from './midi/index.js';
