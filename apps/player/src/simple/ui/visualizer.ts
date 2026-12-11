@@ -52,18 +52,13 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
   const traces = new Map<string, Trace>();
   const fired = new Map<EventName, number[]>();
   let names = new Map<string, string>();
-  let colors = readColors();
+  const colors = readColors();
   let width = 0;
   let height = 0;
   let dpr = 1;
   let lastSample = 0;
   let lastDraw = 0;
   let spectrum: Uint8Array<ArrayBuffer> | null = null;
-
-  const dark = matchMedia('(prefers-color-scheme: dark)');
-  dark.addEventListener('change', () => {
-    colors = readColors();
-  });
 
   function refresh() {
     const labels = soundLabels(player);
@@ -137,7 +132,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     ctx.roundRect(x, y, w, hgt, r);
   }
 
-  function label(text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'left', weight = 600) {
+  function label(text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'left', weight = 400) {
     if (!ctx) return;
     ctx.font = `${weight} 12.5px Inter, system-ui, sans-serif`;
     ctx.textAlign = align;
@@ -221,7 +216,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     ctx.globalAlpha = 1;
 
     const now = t.sent[(t.head + SAMPLES - 1) % SAMPLES]!;
-    if (Number.isFinite(now)) label(`${Math.round(Math.min(1, Math.max(0, now)) * 100)}%`, width - PAD, y + 14, grey ? colors.muted : colors.text, 'right', 500);
+    if (Number.isFinite(now)) label(`${Math.round(Math.min(1, Math.max(0, now)) * 100)}%`, width - PAD, y + 14, grey ? colors.muted : colors.text, 'right');
   }
 
   function eventLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number) {
@@ -297,7 +292,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
       }
     }
     const quiet = !running ? 'Tap anywhere to start the sound' : loudest < 8 ? 'Silent' : '';
-    if (quiet) label(quiet, width - PAD, y + 14, colors.muted, 'right', 500);
+    if (quiet) label(quiet, width - PAD, y + 14, colors.muted, 'right');
   }
 
   function draw(now: number) {
@@ -344,39 +339,37 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
   return { refresh };
 }
 
-/** The style chart's colours, for this light or dark page. */
+/** The style chart's colours, read from tokens.css. */
 function readColors(): Colors {
+  // Light only: the colours come from tokens.css. The visualizer sits on a grey
+  // tile, so its lanes are white. Accent colours tell the families apart.
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const text = v('--text', '#181d25');
-  const muted = v('--muted', '#606e80');
-  const primary = v('--primary', '#3765f6');
-  const mint = v('--mint', '#70fc8e');
-  const cobalt = v('--cobalt', '#3765f6');
+  const muted = v('--text-soft', '#606e80');
+  const accent = v('--accent', '#3765f6');
   const slate = v('--slate', '#606e80');
-  const mist = v('--mist', '#c3ced7');
   return {
     text,
     muted,
-    lane: dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(242, 243, 246, 0.9)',
-    band: dark ? 'rgba(195, 206, 215, 0.1)' : 'rgba(195, 206, 215, 0.35)',
-    grey: dark ? 'rgba(195, 206, 215, 0.45)' : 'rgba(96, 110, 128, 0.55)',
-    sound: primary,
+    lane: v('--surface-raised', '#ffffff'),
+    band: 'rgba(195, 206, 215, 0.35)',
+    grey: 'rgba(96, 110, 128, 0.55)',
+    sound: text,
     stroke: {
-      // Mint is too light for a thin line on a light page: a deeper mint there.
-      breath: dark ? mint : '#56b96e',
-      heart: primary,
+      // Mint is too light for a thin line on a light page: a deeper mint.
+      breath: '#56b96e',
+      heart: accent,
       brain: text,
-      skin: dark ? mist : slate,
-      state: dark ? mint : cobalt,
+      skin: slate,
+      state: accent,
     },
     fill: {
       breath: 'rgba(112, 252, 142, 0.35)',
-      heart: dark ? 'rgba(79, 120, 255, 0.22)' : 'rgba(55, 101, 246, 0.14)',
-      brain: dark ? 'rgba(242, 243, 246, 0.12)' : 'rgba(24, 29, 37, 0.08)',
+      heart: 'rgba(55, 101, 246, 0.14)',
+      brain: 'rgba(24, 29, 37, 0.08)',
       skin: 'rgba(195, 206, 215, 0.4)',
-      state: dark ? 'rgba(55, 101, 246, 0.25)' : 'rgba(112, 252, 142, 0.35)',
+      state: 'rgba(112, 252, 142, 0.35)',
     },
   };
 }

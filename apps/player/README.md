@@ -11,7 +11,7 @@ npm run dev:player     # http://localhost:5173, also on the Wi-Fi (vite --host)
 
 ## What it does
 
-Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions); each one plays at once and can be muted or removed on its line. Two columns: the Scene on the left, a visualizer on the right (each mapping over the last 10 seconds, and the instrument's spectrum). An empty or all-muted Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
+Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions); each one plays at once and can be muted or removed on its line. Two columns: the Scene on the left, a visualizer on the right (each mapping over the last 10 seconds, and the instrument's spectrum). An empty or all-muted Scene is silent. The page is plain white: the WebGL mood shader (`shader.ts`) is kept but switched off in CSS, and draws nothing while its canvas is hidden.
 
 A menu floats at the top right, on a squircle. Closed, it shows one word for the connection (Live, Demo body, No SimData). Open, it holds the Body Presets, the volume, the key and scale of a Layers Scene, **Save Scene** and **New or upload**.
 
@@ -23,6 +23,7 @@ A menu floats at the top right, on a squircle. Closed, it shows one word for the
 - `src/simple/shader.ts` the background; `src/simple/mood.ts` mood weights and status words.
 - `src/simple/ui/` the first window, the menu (`menu.ts`), the studio (Scene name, status line, Scene list with Mute and Remove with Undo), the "New mapping" form, the visualizer (`visualizer.ts`, a 2D canvas) and the one slider with two ends for "Part of the signal to use" (`part-slider.ts`, two native range inputs on one track).
 - `src/simple/simple.css` the page; `src/simple/menu.css` the menu, the Scene name and the status lines.
+- `src/simple/tokens.css` and `src/simple/components.css` the light design system: tokens (colours, radii, spacing, type) and base components (`.tile`, `.button`, `.segmented`, `.chip`, `.toggle`, the thin slider, fields). `simple.css` imports both. `src/simple/ui/range-fill.ts` draws the dark part of a `.filled` slider. With the dev server running, `/design.html` shows every token and component on one page (not part of the build).
 - `src/ui/dom.ts` a tiny element helper; `src/ui/signals.ts` which signal a derived value follows, and the Preset SimData is in.
 - `src/logic/` pure, tested helpers: curves and the starting Scene, mapping preview, signal names and units, `?demo`.
 - `src/toolkit.ts` the only import of `blueprint-sound` for runtime code. While a ticket's piece is still a stub on `main`, it falls back to a stand-in in `src/dev/`. When T02–T05 are all on `main`, delete `src/dev/` and the fallbacks.
