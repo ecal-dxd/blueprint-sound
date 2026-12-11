@@ -679,6 +679,19 @@ button.line-name ~ .line-space {
   padding: var(--space-4) var(--space-5) var(--space-5) var(--space-6);
 }
 
+/* Pause / Play the mapping being made: a quiet grey pill beside Create. */
+.creator-foot .hear {
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  font-weight: var(--fw-light);
+}
+
+.creator-foot .hear svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
 .preview {
   min-width: 0;
   margin: 0;

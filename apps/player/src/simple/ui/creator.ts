@@ -5,6 +5,10 @@
 // event happened, so students see how it arrives before they use it. Before
 // anything is chosen, it shows every part of the body at once.
 //
+// Once a part of the body and a sound are chosen (Layers), the mapping plays
+// live with the Scene, as it will after Create: Pause and Play stop and start
+// it. Closing the window stops it.
+//
 // In a Layers Scene (every new Scene) the sound is one of the built-in tones
 // or a sound the student added. In a Scene made with an example instrument,
 // it is the part of the instrument the mapping moves; parts another signal
@@ -33,6 +37,21 @@ const KIND_HINT: Record<Kind, string> = {
   event: 'A moment, like a heartbeat.',
 };
 
+/** Filled shapes for the preview button. */
+const PLAY = 'M8 5.5v13l10.5-6.5z';
+const PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+
+function icon(d: string): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = document.createElementNS(NS, 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', d);
+  el.append(path);
+  return el;
+}
+
 /** "beats per minute" → "Beats per minute". */
 function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -58,6 +77,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   const moreBody = byId<HTMLButtonElement>('more-body');
   const preview = byId('creator-preview');
   const create = byId<HTMLButtonElement>('create');
+  const hear = byId<HTMLButtonElement>('creator-hear');
 
   let kind: Kind = 'signal';
   let from: string | null = null;
@@ -65,6 +85,8 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   /** Layers mode: the sound chosen. */
   let pick: SoundPick | null = null;
   let showMore = false;
+  /** Hear the mapping live while it is made (Pause turns it off). */
+  let hearing = true;
   /** The chip under the pointer: the live view shows it until the pointer leaves. */
   let hovered: string | null = null;
 
@@ -96,6 +118,23 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     renderBody();
     renderSound();
     renderFoot();
+    tryLive();
+  }
+
+  /** Layers: the mapping being made plays live with the Scene, once it has a part of the body and a sound. */
+  function tryLive() {
+    const ready = player.isLayers && !!from && !!pick;
+    hear.hidden = !ready;
+    renderHear();
+    if (!ready || !hearing || !from || !pick) return player.setTrial(null);
+    if (!player.audio) void player.startSound();
+    player.setTrial({ kind, from, layer: layerOfPick(pick, kind) });
+  }
+
+  function renderHear() {
+    hear.setAttribute('aria-pressed', String(hearing));
+    hear.replaceChildren(icon(hearing ? PAUSE : PLAY), document.createTextNode(hearing ? 'Pause' : 'Play'));
+    hear.setAttribute('aria-label', hearing ? 'Pause the preview' : 'Play the preview');
   }
 
   function renderBody() {
@@ -178,20 +217,15 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
         pick = next;
         renderSound();
         renderFoot();
+        // With a part of the body, the sound plays live; without one (or paused), it plays once to hear it.
+        if (from && hearing) tryLive();
+        else {
+          tryLive();
+          void player.preview(layerOfPick(next, kind)).catch(() => (soundHint.textContent = 'This sound could not play.'));
+        }
       });
       soundHint.replaceChildren();
-      if (pick) {
-        const listen = h('button', { type: 'button', class: 'text-button', textContent: 'Listen' });
-        listen.addEventListener('click', () => {
-          if (!pick) return;
-          listen.disabled = true;
-          player
-            .preview(layerOfPick(pick, kind))
-            .catch(() => (listen.textContent = 'Could not play'))
-            .finally(() => setTimeout(() => (listen.disabled = false), 300));
-        });
-        soundHint.append(h('span', { textContent: capital(hintOf(pick.choice)) }), listen);
-      }
+      if (pick) soundHint.append(h('span', { textContent: capital(hintOf(pick.choice)) }));
       renderSoundOptions();
       return;
     }
@@ -239,6 +273,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
         onChange: (note) => {
           if (pick) pick = { ...pick, note };
           renderFoot();
+          tryLive();
         },
       }),
     );
@@ -250,6 +285,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
           if (!pick) return;
           pick = { ...pick, melody: m };
           for (const other of group.children) other.setAttribute('aria-checked', String(other === b));
+          tryLive();
         });
         group.append(b);
       }
@@ -281,6 +317,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     renderBody();
     renderSound();
     renderFoot();
+    tryLive();
   }
 
   for (const b of kindButtons) b.addEventListener('click', () => setKind(b.dataset.kind as Kind));
@@ -294,6 +331,14 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     }),
   );
 
+  hear.addEventListener('click', () => {
+    hearing = !hearing;
+    tryLive();
+  });
+
+  // Closing the window (×, Escape, or after Create) stops the mapping being tried.
+  dialog.addEventListener('close', () => player.setTrial(null));
+
   moreBody.addEventListener('click', () => {
     showMore = !showMore;
     renderBody();
@@ -302,6 +347,8 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   create.addEventListener('click', () => {
     if (player.isLayers) {
       if (!from || !pick) return;
+      // The mapping being tried becomes the real one: same layer, no break in the sound.
+      player.setTrial(null, false);
       const item = player.createLayer(kind, from, layerOfPick(pick, kind));
       dialog.close();
       onCreated(item);
@@ -334,6 +381,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   return {
     open() {
       pick = null;
+      hearing = true;
       setKind('signal');
       dialog.showModal();
       requestAnimationFrame(loop);
