@@ -1,0 +1,269 @@
+<!doctype html>
+<!--
+  Manual test for T02 (audio start and phones). Open it on an iPhone and an
+  Android phone over plain http from the laptop, the way students will.
+
+  1. npm run build -w blueprint-sound
+  2. Serve this folder:
+       npx blueprint-sound serve packages/blueprint-sound/test/manual
+     (ticket T08), then open http://<laptop IP>:8080/audio.html on the phone.
+     Before T08 lands, any static server works if it serves the package
+     folder, for example:
+       python3 -m http.server 8080 --directory packages/blueprint-sound
+     then open http://<laptop IP>:8080/test/manual/audio.html
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Audio on phones: manual test</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 17px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 40rem;
+        padding: 1rem 1rem 3rem;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0.5rem 0 1rem;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 1.5rem 0 0.5rem;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        min-height: 48px;
+        min-width: 48px;
+        padding: 0 1.25rem;
+        border-radius: 10px;
+        border: 2px solid currentColor;
+        background: transparent;
+        color: inherit;
+      }
+      button[aria-pressed='true'] {
+        background: CanvasText;
+        color: Canvas;
+      }
+      label {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        flex: 1 1 14rem;
+      }
+      input[type='range'] {
+        flex: 1;
+        min-height: 44px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.25rem 1rem;
+        margin: 0;
+      }
+      dt {
+        opacity: 0.75;
+      }
+      dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      .bad {
+        color: #d33;
+      }
+      .good {
+        color: #1a8f3c;
+      }
+      ol li {
+        margin-bottom: 0.5rem;
+      }
+      #log {
+        font: 13px/1.4 ui-monospace, Menlo, monospace;
+        white-space: pre-wrap;
+        max-height: 14rem;
+        overflow: auto;
+        border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+        border-radius: 8px;
+        padding: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Audio on phones: manual test</h1>
+    <p id="loading">Loading blueprint-sound…</p>
+
+    <div class="row">
+      <button id="tone" type="button" aria-pressed="false">Play tone</button>
+      <button id="ping" type="button">Ping</button>
+    </div>
+    <div class="row" style="margin-top: 0.75rem">
+      <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+    </div>
+
+    <h2>Status</h2>
+    <dl id="status"></dl>
+
+    <h2>What to try</h2>
+    <ol>
+      <li><strong>iPhone silent switch:</strong> play the tone, then flip the switch to silent. You should still hear it.</li>
+      <li>
+        <strong>Screen sleep:</strong> play the tone and leave the phone untouched for longer than its auto-lock time
+        (iPhone: Settings, Display &amp; Brightness, Auto-Lock). The screen should stay on and the tone keep going.
+      </li>
+      <li>
+        <strong>Lock and unlock:</strong> lock with the side button, wait 10 seconds, unlock. The tone should come back by
+        itself, or after one tap on "Tap to resume sound".
+      </li>
+      <li><strong>Switch apps:</strong> go to the home screen or another app, then come back. Same as above.</li>
+      <li><strong>Interruption:</strong> ask Siri or Google Assistant something, or play a voice memo, then come back. Same as above.</li>
+      <li><strong>Headphones:</strong> plug in or connect headphones while the tone plays, then remove them.</li>
+      <li>If something fails, take a screenshot of this page (status and log) and note the phone and its system version.</li>
+    </ol>
+
+    <h2>Log</h2>
+    <div id="log" aria-live="off"></div>
+
+    <script>
+      const SOURCES = ['/blueprint-sound/blueprint-sound.iife.js', '../../dist/blueprint-sound.iife.js'];
+      const $ = (id) => document.getElementById(id);
+      const t0 = performance.now();
+
+      function log(text) {
+        const seconds = ((performance.now() - t0) / 1000).toFixed(1).padStart(6);
+        $('log').textContent = `${seconds}s  ${text}\n` + $('log').textContent;
+      }
+
+      function load(sources) {
+        const src = sources[0];
+        if (!src) {
+          $('loading').innerHTML = 'Could not load blueprint-sound. Run <code>npm run build -w blueprint-sound</code> first.';
+          $('loading').className = 'bad';
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = () => (window.BlueprintSound ? start(src) : load(sources.slice(1)));
+        script.onerror = () => load(sources.slice(1));
+        document.head.append(script);
+      }
+
+      async function start(src) {
+        $('loading').textContent = `Loaded ${src}`;
+        document.addEventListener('visibilitychange', () => log(`visibilitychange: ${document.visibilityState}`));
+        for (const type of ['freeze', 'resume']) document.addEventListener(type, () => log(type));
+        for (const type of ['pagehide', 'pageshow', 'focus', 'blur']) window.addEventListener(type, () => log(type));
+
+        const kit = await BlueprintSound.tapToStart();
+        log(`started: ${kit.ctx.state}, ${kit.ctx.sampleRate} Hz`);
+        kit.ctx.addEventListener('statechange', () => log(`AudioContext state: ${kit.ctx.state}`));
+        kit.onStateChange((running) => log(`onStateChange: ${running ? 'running' : 'not running'}`));
+
+        const tone = makeTone(kit);
+        $('tone').onclick = () => {
+          const on = $('tone').getAttribute('aria-pressed') !== 'true';
+          $('tone').setAttribute('aria-pressed', String(on));
+          $('tone').textContent = on ? 'Stop tone' : 'Play tone';
+          tone.set(on);
+          log(on ? 'tone on' : 'tone off');
+        };
+        $('ping').onclick = () => ping(kit);
+        $('volume').oninput = (event) => kit.setVolume(Number(event.target.value));
+        tone.set(true);
+        $('tone').setAttribute('aria-pressed', 'true');
+        $('tone').textContent = 'Stop tone';
+
+        setInterval(() => showStatus(kit), 500);
+        showStatus(kit);
+      }
+
+      /** A soft A3 + E4 that swells once a second, so a gap in the sound is easy to hear. */
+      function makeTone(kit) {
+        const ctx = kit.ctx;
+        const level = ctx.createGain();
+        level.gain.value = 0;
+        const pulse = ctx.createGain();
+        pulse.gain.value = 0.7;
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 1;
+        const depth = ctx.createGain();
+        depth.gain.value = 0.3;
+        lfo.connect(depth).connect(pulse.gain);
+        for (const [frequency, gain] of [
+          [220, 0.6],
+          [329.63, 0.3],
+        ]) {
+          const osc = ctx.createOscillator();
+          osc.frequency.value = frequency;
+          const g = ctx.createGain();
+          g.gain.value = gain;
+          osc.connect(g).connect(pulse);
+          osc.start();
+        }
+        lfo.start();
+        pulse.connect(level).connect(kit.input);
+        return {
+          set(on) {
+            level.gain.setTargetAtTime(on ? 0.35 : 0, ctx.currentTime, 0.08);
+          },
+        };
+      }
+
+      function ping(kit) {
+        const ctx = kit.ctx;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        osc.frequency.value = 880;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0, now);
+        env.gain.linearRampToValueAtTime(0.4, now + 0.005);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        osc.connect(env).connect(kit.input);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+
+      function showStatus(kit) {
+        const video = document.querySelector('video[data-blueprint-sound="keep-awake"]');
+        const session = navigator.audioSession ? navigator.audioSession.type : 'not available';
+        let keepAwake;
+        if (video) keepAwake = `video, ${video.paused ? 'paused' : 'playing'}`;
+        else if ('wakeLock' in navigator) keepAwake = 'Wake Lock API';
+        else keepAwake = 'none';
+        const rows = [
+          ['Sound', kit.running ? 'running' : `not running (${kit.ctx.state})`, kit.running],
+          ['Audio clock', `${kit.ctx.currentTime.toFixed(1)} s`],
+          ['Sample rate', `${kit.ctx.sampleRate} Hz`],
+          ['Latency', `${Math.round((kit.ctx.baseLatency || 0) * 1000)} ms base, ${Math.round((kit.ctx.outputLatency || 0) * 1000)} ms output`],
+          ['Page', `${location.protocol}//${location.host}, ${window.isSecureContext ? 'secure' : 'not secure'}`],
+          ['Visible', document.visibilityState],
+          ['Audio session', session],
+          ['Keep awake', keepAwake],
+          ['Browser', navigator.userAgent],
+        ];
+        $('status').innerHTML = '';
+        for (const [name, value, ok] of rows) {
+          const dt = document.createElement('dt');
+          dt.textContent = name;
+          const dd = document.createElement('dd');
+          dd.textContent = value;
+          if (ok === true) dd.className = 'good';
+          if (ok === false) dd.className = 'bad';
+          $('status').append(dt, dd);
+        }
+      }
+
+      load(SOURCES);
+    </script>
+  </body>
+</html>
