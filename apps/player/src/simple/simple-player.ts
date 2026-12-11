@@ -44,6 +44,7 @@ import {
   playNote,
 } from './layers-kit.js';
 import { addLayer, isLayers, LAYERS_LABEL, layersOf, newLayersScene, prune, type LayersBase } from './layers.js';
+import { withWindows } from './outside.js';
 import {
   baseOf,
   createItem,
@@ -517,9 +518,11 @@ export class SimplePlayer {
     this.runner = null;
     const scene = this.scene;
     if (!this.instrument || !scene) return;
+    // A layer's "Part of the signal" is a window: outside it, the layer fades out (outside.ts).
+    const windowed = withWindows(this.instrument, this.bio, () => this.items);
     this.runner = this.isLayers
-      ? runLayers(this.bio, this.instrument as LayersInstrument, scene as unknown as LayersScene)
-      : runScene(this.bio, this.instrument, scene);
+      ? runLayers(this.bio, windowed as LayersInstrument, scene as unknown as LayersScene)
+      : runScene(this.bio, windowed, scene);
   }
 
   private applyGate() {

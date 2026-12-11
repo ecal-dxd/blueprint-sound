@@ -4,7 +4,7 @@
 // to change it. Right, the visualizer.
 import '../mapping.css';
 import type { BioStatus, Mapping } from 'blueprint-sound';
-import { mapValue } from '../../logic/mapping-preview.js';
+import { OUTSIDE_OFF, sentValue } from '../outside.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
 import { byId, h, nextId } from '../../ui/dom.js';
@@ -107,8 +107,9 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
       const m = item.mapping;
       // One slider, two ends: the part of the signal this mapping uses.
       const partLabelId = nextId('d-part');
+      // In a Layers Scene the part is a window: outside it, the layer is silent (outside.ts).
       const part = partSlider(m.inRange ?? [0, 1], 'Part of the signal', (inRange) =>
-        player.update(item.id, { inRange } as Partial<Mapping>, false),
+        player.update(item.id, { inRange, ...(player.isLayers ? OUTSIDE_OFF : {}) } as Partial<Mapping>, false),
       );
       part.el.setAttribute('aria-labelledby', partLabelId);
       view.part = part;
@@ -376,7 +377,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
       if (v.item.kind !== 'signal') continue;
       const m = v.item.mapping;
       const raw = bio.n(m.from);
-      const sent = mapValue(raw, m);
+      const sent = sentValue(raw, m);
       v.level.style.transform = `scaleX(${Number.isFinite(sent) ? Math.min(1, Math.max(0, sent)) : 0})`;
       v.el.classList.toggle('lost', !!bio.lost(sourceOf(m.from)));
       v.part?.setNow(raw);
