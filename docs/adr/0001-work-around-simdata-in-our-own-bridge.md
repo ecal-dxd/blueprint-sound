@@ -1,0 +1,3 @@
+# Work around SimData 1.3.0 in our own bridge, without changing SimData
+
+SimData 1.3.0 sends OSC only to `127.0.0.1`, leaves several signals out of OSC, and streams no heartbeat or breath events. We could fix this upstream in `ecal-mid/datastreamer`, but we decided (11 December 2026) to keep SimData unchanged for now. The toolkit therefore reads SimData's WebSocket stream exactly as 1.3.0 sends it and fills every gap itself: beat and breath clocks and the missing values in the core, and MIDI (later OSC and serial) in the bridge. Upstream changes may come later, but the toolkit must keep working with an unmodified SimData 1.3.0.

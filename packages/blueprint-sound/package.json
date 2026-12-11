@@ -1,0 +1,40 @@
+{
+  "name": "blueprint-sound",
+  "version": "0.0.0",
+  "description": "Turn SimData's simulated body (breath, heartbeat, EEG, EDA) into sound, in the browser and on phones.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/blueprint-sound.iife.js",
+  "jsdelivr": "./dist/blueprint-sound.iife.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./bio-schema.json": "./dist/bio-schema.json"
+  },
+  "bin": {
+    "blueprint-sound": "./bin/blueprint-sound.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ecal-dxd/blueprint-sound.git",
+    "directory": "packages/blueprint-sound"
+  },
+  "keywords": ["sonification", "biofeedback", "web-audio", "simdata", "education"]
+}

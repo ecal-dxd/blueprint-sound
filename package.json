@@ -1,0 +1,33 @@
+{
+  "name": "blueprint-sound-workspace",
+  "private": true,
+  "description": "Turn SimData's simulated body into sound: the web package, the player, the bridge page and phone support.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "npm run build -w blueprint-sound && npm run build -w @blueprint-sound/player && npm run build -w @blueprint-sound/bridge",
+    "fake-simdata": "tsx tools/fake-simdata.ts",
+    "dev:player": "npm run dev -w @blueprint-sound/player",
+    "dev:bridge": "npm run dev -w @blueprint-sound/bridge"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.2"
+  }
+}

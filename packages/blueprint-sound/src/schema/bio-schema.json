@@ -1,0 +1,62 @@
+{
+  "$comment": "Single source of names, units and ranges for the toolkit. Ranges normalise each signal to 0-1. See CONTEXT.md and docs/simdata-protocol.md.",
+  "version": 1,
+  "signals": {
+    "breath":     { "path": "biometrics.respiration.value", "unit": "0-1, lungs empty to full", "range": [0, 1],     "lostOnDetach": false },
+    "bpm":        { "path": "biometrics.hrv.bpm",           "unit": "BPM",                      "range": [45, 130],  "lostOnDetach": false },
+    "rmssd":      { "path": "biometrics.hrv.rmssd",         "unit": "ms",                       "range": [15, 120],  "lostOnDetach": false },
+    "coherence":  { "path": "biometrics.hrv.coherence",     "unit": "index 0-1",                "range": [0, 1],     "lostOnDetach": false },
+    "delta":      { "path": "biometrics.eeg.delta",         "unit": "relative power 0-1",       "range": [0, 1],     "lostOnDetach": true },
+    "theta":      { "path": "biometrics.eeg.theta",         "unit": "relative power 0-1",       "range": [0, 1],     "lostOnDetach": true },
+    "alpha":      { "path": "biometrics.eeg.alpha",         "unit": "relative power 0-1",       "range": [0, 1],     "lostOnDetach": true },
+    "smr":        { "path": "biometrics.eeg.smr",           "unit": "relative power 0-1",       "range": [0, 1],     "lostOnDetach": true },
+    "beta":       { "path": "biometrics.eeg.beta",          "unit": "relative power 0-1",       "range": [0, 1],     "lostOnDetach": true },
+    "gamma":      { "path": "biometrics.eeg.gamma",         "unit": "relative power 0-1",       "range": [0, 1],     "lostOnDetach": true },
+    "eda.tonic":  { "path": "biometrics.eda.tonic",         "unit": "µS",                       "range": [1, 15],    "lostOnDetach": true },
+    "eda.phasic": { "path": "biometrics.eda.phasic",        "unit": "µS",                       "range": [0, 2.5],   "lostOnDetach": true },
+    "calm":       { "path": "states.calm_index",            "unit": "index 0-1",                "range": [0, 1],     "lostOnDetach": true },
+    "focus":      { "path": "states.focus_index",           "unit": "index 0-1",                "range": [0, 1],     "lostOnDetach": true,
+                    "warning": "Focus measures activation, not good concentration: it is highest under Stress and lowest in Drowsiness." }
+  },
+  "derived": {
+    "heart.phase":  { "unit": "0-1 within one beat",  "range": [0, 1] },
+    "breath.phase": { "unit": "0-1 within one breath, 0 = start of inhale, about 0.5 = start of exhale", "range": [0, 1] },
+    "breath.rate":  { "unit": "breaths per minute",   "range": [3, 24] }
+  },
+  "events": {
+    "heartbeat":    "One beat, rebuilt from bpm with a phase accumulator (SimData sends no beats).",
+    "breath.in":    "The inhale starts (bottom of the breath).",
+    "breath.out":   "The exhale starts (top of the breath).",
+    "eda.burst":    "A skin-conductance response starts: phasic EDA rises above 0.05 µS.",
+    "state.change": "SimData's state name changed.",
+    "stage.change": "SimData's stage name changed (mode or playlist step).",
+    "artifact.on":  "A sensor artifact starts (blink, clench or detach). Not an emotion.",
+    "artifact.off": "The artifact ends."
+  },
+  "states": [
+    { "id": 0,  "key": "baseline",   "match": "Baseline" },
+    { "id": 1,  "key": "meditation", "match": "Meditation" },
+    { "id": 2,  "key": "stress",     "match": "Stress" },
+    { "id": 3,  "key": "drowsiness", "match": "Drowsiness" },
+    { "id": 4,  "key": "coherence",  "match": "Coherence" },
+    { "id": 5,  "key": "focus",      "match": "Active Focus" },
+    { "id": 15, "key": "other",      "match": null }
+  ],
+  "presets": {
+    "baseline":   "Baseline / Neutral",
+    "meditation": "Deep Meditation / Flow",
+    "stress":     "Cognitive Stress / Overload",
+    "drowsiness": "Drowsiness / Hypnagogia"
+  },
+  "midi": {
+    "$comment": "Bridge MIDI map, channel 1 by default, undefined CCs only. Values are the normalised signals scaled to 0-127.",
+    "channel": 1,
+    "cc": {
+      "delta": 20, "theta": 21, "alpha": 22, "smr": 23, "beta": 24, "gamma": 25,
+      "bpm": 26, "coherence": 27, "breath": 28, "eda.tonic": 29, "eda.phasic": 30, "calm": 31,
+      "focus": 102, "rmssd": 103
+    },
+    "notes": { "heartbeat": 36, "breath.in": 38, "breath.out": 40, "eda.burst": 42, "artifact.on": 44 },
+    "programChange": { "$comment": "state.change sends a program change: state id 0-3; other states send nothing", "states": [0, 1, 2, 3] }
+  }
+}
