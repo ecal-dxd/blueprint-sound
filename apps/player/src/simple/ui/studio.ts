@@ -17,7 +17,7 @@ import { layerOptions, listenButton } from './layer-detail.js';
 import { partSlider, type PartSlider } from './part-slider.js';
 import { filledRange } from './range-fill.js';
 import { mountVisualizer } from './visualizer.js';
-import { layerSuggestions } from '../layers.js';
+import { isModulation, layerSuggestions } from '../layers.js';
 
 /** How many suggestions show at once. */
 const MAX_SUGGESTIONS = 4;
@@ -314,7 +314,8 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   function render() {
     const items = player.items;
     for (const id of [...open]) if (!items.some((i) => i.id === id)) open.delete(id);
-    views = items.map(line);
+    // A layer's modulations show inside its line, not as lines of their own.
+    views = items.filter((i) => !(player.isLayers && isModulation(i))).map(line);
     sceneList.replaceChildren(...views.map((v) => v.el));
     sceneEmpty.hidden = items.length > 0;
     renderSuggestions();

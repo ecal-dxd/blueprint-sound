@@ -17,6 +17,7 @@ import type {
   LoadedPackRef,
   Mapping,
   PresetKey,
+  ReadableName,
   Scene,
   SceneRunner,
 } from 'blueprint-sound';
@@ -35,6 +36,7 @@ import {
   SoundLibrary,
   type AddResult,
   type Layer,
+  type LayerParam,
   type LayersInstrument,
   type LayersScene,
   type ScaleName,
@@ -43,7 +45,18 @@ import {
   OUTPUT_GAIN as LAYERS_OUTPUT_GAIN,
   playNote,
 } from './layers-kit.js';
-import { addLayer, isLayers, LAYERS_LABEL, layersOf, newLayersScene, prune, type LayersBase } from './layers.js';
+import {
+  addLayer,
+  isLayers,
+  LAYERS_LABEL,
+  layersOf,
+  modulationsOf,
+  newLayersScene,
+  newModulation,
+  prune,
+  pruneModulations,
+  type LayersBase,
+} from './layers.js';
 import {
   baseOf,
   createItem,
@@ -423,10 +436,28 @@ export class SimplePlayer {
     if (!this.base) return null;
     const before: Snapshot = { base: this.base, items: this.items };
     this.items = this.items.filter((i) => i.id !== id);
-    // Layers mode: a mapping is its layer, so the layer goes too.
-    if (this.isLayers) this.setBaseLayers(prune(this.layers, this.items));
+    // Layers mode: a mapping is its layer, so the layer goes too, with its modulations.
+    if (this.isLayers) {
+      this.setBaseLayers(prune(this.layers, this.items));
+      this.items = pruneModulations(this.items, this.layers);
+    }
     this.changed();
     return before;
+  }
+
+  /**
+   * Layers mode: a signal also changes a layer's pitch, brightness, pan or
+   * space. A signal line's modulations follow its own signal; an event
+   * line's start with `from` (Calm by default).
+   */
+  addModulation(layer: string, param: LayerParam, from?: ReadableName): Item | null {
+    const parent = this.items.find((i) => i.mapping.to === layer);
+    if (!parent || modulationsOf(this.items, layer).some((i) => i.mapping.to.endsWith(`.${param}`))) return null;
+    const signal = parent.kind === 'signal' ? (parent.mapping as Mapping) : undefined;
+    const item = newModulation(layer, param, from ?? signal?.from ?? 'calm', signal);
+    this.items = [...this.items, item];
+    this.changed();
+    return item;
   }
 
   /** Undo a removal: put the Scene back as it was (with its layer, in Layers mode). */

@@ -119,7 +119,13 @@ export function playNote(ctx: BaseAudioContext, set: SampleSet, o: NoteOptions, 
   };
   for (const p of parts) {
     p.source.onended = () => {
-      if (p.detune) o.detune!.disconnect(p.detune);
+      if (p.detune) {
+        try {
+          o.detune!.disconnect(p.detune);
+        } catch {
+          // The layer's pitch was unplugged first (the layer stopped).
+        }
+      }
       p.source.disconnect();
       p.env.disconnect();
       p.panner?.disconnect();
