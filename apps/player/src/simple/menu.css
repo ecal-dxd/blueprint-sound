@@ -168,7 +168,7 @@
   cursor: not-allowed;
 }
 
-.menu-volume {
+.menu input.menu-volume {
   width: 100%;
   margin: 0;
 }
@@ -184,6 +184,7 @@
 
 .menu-key-scale select {
   flex: 1;
+  width: auto;
   min-width: 0;
 }
 
@@ -231,7 +232,7 @@
   padding: var(--space-1, 0.25rem) 11rem 0 var(--space-4, 1rem);
 }
 
-.scene-name {
+.studio-head input.scene-name {
   flex: 0 1 auto;
   width: auto;
   min-width: 0;
@@ -251,8 +252,8 @@
   line-height: 1.2;
 }
 
-.scene-name:hover,
-.scene-name:focus {
+.studio-head input.scene-name:hover,
+.studio-head input.scene-name:focus {
   background: transparent;
 }
 

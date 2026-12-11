@@ -68,7 +68,8 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
 
   player.on('base', (base) => {
     if (document.activeElement !== sceneName) sceneName.value = base.name;
-    tag.textContent = player.label;
+    // Layers is what every new Scene uses: name only the example instruments.
+    tag.textContent = player.isLayers ? '' : player.label;
   });
   sceneName.addEventListener('input', () => player.rename(sceneName.value.trim() || 'My Scene'));
   newMapping.addEventListener('click', () => creator.open());
@@ -375,7 +376,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   player.on('instrument', (s) => {
     instrumentStatus.dataset.tone = s.error ? 'error' : '';
     instrumentStatus.textContent = s.error ?? (s.loading ? 'Loading the instrument…' : '');
-    tag.textContent = player.label;
+    tag.textContent = player.isLayers ? '' : player.label;
     render();
   });
 

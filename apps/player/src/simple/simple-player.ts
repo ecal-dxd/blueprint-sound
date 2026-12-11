@@ -1,12 +1,11 @@
 // The Simple view's state: one Bio (SimData or the demo body), the page audio,
 // one instrument, and the mappings the student made (items). It runs them
-// with the same engine as the Advanced view (runScene) and tells the UI
-// about changes.
+// with the package's own engine (runScene) and tells the UI about changes.
 //
 // An empty Scene is silent: a gate after the instrument stays closed until a
 // mapping plays (one that is not muted). (Without mappings, an instrument
-// plays its inputs' defaults: the Advanced view lets you hear that on purpose.)
-// startAudio is not in ./toolkit.ts (the Advanced view uses tapToStart); T02 is on main, so take it from the package.
+// plays its inputs' defaults, which a student's own page may want.)
+// startAudio is not in ../toolkit.ts; T02 is on main, so take it from the package.
 import { startAudio } from 'blueprint-sound';
 import type {
   AudioKit,
