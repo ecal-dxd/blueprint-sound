@@ -15,6 +15,7 @@ import type { Creator } from './creator.js';
 import { soundLabels } from './labels.js';
 import { layerOptions, listenButton } from './layer-detail.js';
 import { partSlider, type PartSlider } from './part-slider.js';
+import { filledRange } from './range-fill.js';
 import { mountVisualizer } from './visualizer.js';
 import { layerSuggestions } from '../layers.js';
 
@@ -113,7 +114,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
       view.part = part;
 
       const smoothId = nextId('d-smooth');
-      const smooth = h('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(m.smoothing ?? 0), id: smoothId });
+      const smooth = filledRange(h('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(m.smoothing ?? 0), id: smoothId }));
       const smoothOut = h('output', { class: 'value', attrs: { for: smoothId }, textContent: seconds(m.smoothing ?? 0) });
       smooth.addEventListener('input', () => {
         smoothOut.textContent = seconds(Number(smooth.value));

@@ -269,31 +269,6 @@ body.simple {
   color: var(--error);
 }
 
-/* One line per mapping */
-
-/* Muted: still in the Scene, silent. */
-
-/* The meter sits under the name, so names stay readable in a narrow column and on phones. */
-
-/* On a wide screen, the meter moves next to the name. */
-
-@keyframes flash {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-/* How the mapping follows the body: its part of the signal, its smoothing, its shape. */
-
-/* "Part of the signal to use": one slider, two ends */
-
-/* Where the body is now. */
-
-/* Suggestions */
-
 /* Toast: "Removed … Undo", at the bottom of the screen */
 
 .toast {
@@ -328,8 +303,6 @@ body.simple {
   cursor: pointer;
 }
 
-/* ------------------------------------------------------------- creator */
-
 /* -------------------------------------------------------------- phones */
 
 @media (max-width: 860px) {
@@ -351,22 +324,6 @@ body.simple {
   .card {
     border-radius: var(--r-lg);
   }
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -386,8 +343,6 @@ body.simple {
   gap: 8px;
   margin-left: auto;
 }
-
-/* The sound step in Layers mode: one block per source, stacked. */
 
 .small {
   font-size: 0.85rem;

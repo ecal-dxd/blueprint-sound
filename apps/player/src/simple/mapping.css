@@ -1,7 +1,7 @@
 /*
  * The mappings in the left column: each line of the Scene, its open detail,
- * the suggestions under it and the New mapping form. Light grey tiles on
- * white, no strokes, thin sliders. Built only on the tokens (tokens.css) and
+ * the suggestions under it and the New mapping form. White lines on the grey
+ * Scene card, no strokes, thin sliders. Built only on the tokens (tokens.css) and
  * the base components (components.css: .chip, .segmented, .toggle, .button,
  * .text-button, .icon-button, the thin range input).
  */
@@ -25,7 +25,7 @@
   overflow: hidden;
   border-radius: var(--radius-md);
   corner-shape: squircle;
-  background: var(--surface);
+  background: var(--surface-raised);
 }
 
 .line-row {
@@ -43,7 +43,7 @@
   inset: 0;
   transform: scaleX(0);
   transform-origin: left center;
-  background: linear-gradient(90deg, var(--surface-2) 60%, transparent);
+  background: linear-gradient(90deg, var(--surface) 60%, transparent);
   pointer-events: none;
 }
 
@@ -186,6 +186,11 @@ button.line-name {
 .layer-options {
   display: grid;
   gap: var(--space-4);
+}
+
+/* "Each time": as wide as its four words, not the whole line. */
+.layer-options .segmented {
+  justify-self: start;
 }
 
 .layer-options select {
