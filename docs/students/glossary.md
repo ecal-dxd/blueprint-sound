@@ -7,7 +7,7 @@ The words used in the player, the bridge page and these pages. Each one comes wi
 ### SimData
 
 The app on your laptop that simulates a body and streams it 30 times per second. It is the only data source of the toolkit: there are no real sensors this semester.
-Example: when SimData is closed, the player's status says **No SimData**.
+Example: when SimData is closed, the player says **Can't reach SimData** and its circle at the top right turns grey.
 
 ### Preset
 
@@ -81,7 +81,7 @@ Example: in Mood Pad, the mapping **Calm → Mood**: the calmer the body, the mo
 ### Scene
 
 A saved set of mappings for one instrument. You save it as a file that ends in `.scene.json`, hand it in and share it, and load it back later.
-Example: open the player's menu (top right) and click **Save Scene**, then **New or upload** and **Upload a Scene** with the same file.
+Example: click **Save Scene** at the bottom right of the player, then **New or upload** at the bottom left and **Upload a Scene** with the same file.
 
 ### Pack
 
@@ -103,7 +103,7 @@ Example: https://ecal-dxd.github.io/blueprint-sound/bridge/
 ### Demo
 
 A fake SimData built into the toolkit. Use it when SimData is not running. The body is made up, but it moves like SimData's.
-Example: click **Use the demo body** in the player when SimData is missing. **Use SimData instead**, in the player's menu, brings SimData back.
+Example: click **Use the demo body** in the player when SimData is missing. **Use SimData instead**, behind the circle at the top right, brings SimData back.
 
 ### Toolkit, package, kit and recipe
 

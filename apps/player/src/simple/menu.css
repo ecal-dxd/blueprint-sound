@@ -1,5 +1,6 @@
-/* The page shell: the menu floating at the top right on a squircle, the Scene's
-   name above the two columns, and the status lines. Light grey on white, light
+/* The page shell: the bar floating at the top right (the Presets and the menu),
+   the bar floating at the bottom (the Scene's name, New or upload, Save Scene),
+   and the status lines. Light grey on white, light
    type, no strokes. Colours, radii and type come from the design tokens
    (tokens.css); the fallbacks only hold until those land. */
 
@@ -10,6 +11,7 @@
   top: calc(env(safe-area-inset-top) + var(--gap, 0.5rem));
   right: calc(env(safe-area-inset-right) + var(--gap, 0.5rem));
   z-index: 40;
+  width: fit-content;
   max-width: calc(100vw - 2 * var(--gap, 0.5rem));
   max-height: calc(100dvh - env(safe-area-inset-top) - 2 * var(--gap, 0.5rem));
   overflow: auto;
@@ -23,76 +25,88 @@
   color: var(--text, #181d25);
 }
 
-.menu[data-open='true'] {
-  width: min(20rem, calc(100vw - 2 * var(--gap, 0.5rem)));
-}
-
-.menu-button {
+/* The bar: four Presets and the circle. Its width sets the menu's width. */
+.menu-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4, 1rem);
-  width: 100%;
-  min-height: var(--tap, 44px);
-  padding: 0 var(--space-4, 1rem) 0 var(--space-5, 1.5rem);
+  gap: var(--space-1, 0.25rem);
+  padding: var(--space-1, 0.25rem);
+}
+
+/* Body: the four Presets, text only, the current one on light grey. */
+.menu-presets {
+  display: flex;
+  gap: 2px;
+}
+
+.menu-preset {
+  min-height: 40px;
+  padding: 0 var(--space-4, 1rem);
   border: 0;
+  border-radius: var(--radius-pill, 999px);
   background: transparent;
-  color: inherit;
+  color: var(--text-soft, #606e80);
   font: inherit;
   font-size: var(--fs-sm, 0.875rem);
   font-weight: var(--fw-light, 300);
-  cursor: pointer;
-  border-radius: inherit;
-}
-
-/* One word for the connection, no dot: soft when waiting, red when lost. */
-.menu-status {
   white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--fast, 150ms) var(--ease, ease), color var(--fast, 150ms) var(--ease, ease);
 }
 
-.menu-status[data-pill='connecting'] {
-  color: var(--text-soft, #606e80);
+.menu-preset:hover {
+  color: var(--text, #181d25);
 }
 
-.menu-status[data-pill='offline'] {
-  color: var(--danger, #b3261e);
+.menu-preset[aria-pressed='true'] {
+  background: var(--surface, #f2f3f6);
+  color: var(--text, #181d25);
+  font-weight: var(--fw-regular, 400);
 }
 
-/* Two thin lines; they turn into a cross while the menu is open. */
-.menu-icon {
+.menu-preset:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The circle: black while SimData (or the demo body) is live, grey otherwise. It opens the rest. */
+.menu-button {
   position: relative;
-  width: 16px;
-  height: 8px;
   flex: none;
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
+  margin-left: var(--space-1, 0.25rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
 }
 
-.menu-icon span {
+.menu-button::before {
+  content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  transition: transform var(--fast, 150ms) var(--ease, ease);
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--inverse, #181d25);
+  transition: background var(--slow, 300ms) var(--ease, ease), transform var(--fast, 150ms) var(--ease, ease);
 }
 
-.menu-icon span:first-child {
-  top: 0;
+.menu-button:hover::before,
+.menu[data-open='true'] .menu-button::before {
+  transform: scale(0.86);
 }
 
-.menu-icon span:last-child {
-  bottom: 0;
-}
-
-.menu[data-open='true'] .menu-icon span:first-child {
-  transform: translateY(3.25px) rotate(45deg);
-}
-
-.menu[data-open='true'] .menu-icon span:last-child {
-  transform: translateY(-3.25px) rotate(-45deg);
+.menu[data-connection='connecting'] .menu-button::before,
+.menu[data-connection='offline'] .menu-button::before {
+  background: var(--text-faint, #c3ced7);
 }
 
 .menu-panel {
+  /* Never wider than the bar above it. */
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
   display: grid;
   gap: var(--space-5, 1.5rem);
   padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-4, 1rem);
@@ -128,49 +142,21 @@
   color: var(--text-soft, #606e80);
 }
 
-.menu-error {
-  color: var(--danger, #b3261e);
-}
-
-/* Body: the four Presets, text only. */
-.menu-presets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1, 0.25rem);
-}
-
-.menu-preset {
-  min-height: var(--tap, 44px);
-  padding: 0 var(--space-3, 0.75rem);
-  border: 0;
-  border-radius: var(--radius-md, 16px);
-  corner-shape: squircle;
-  background: var(--surface, #f2f3f6);
-  color: var(--text, #181d25);
-  font: inherit;
+.menu-connection {
+  margin: 0;
+  padding: 0 var(--space-2, 0.5rem);
   font-size: var(--fs-sm, 0.875rem);
-  font-weight: var(--fw-light, 300);
-  cursor: pointer;
-  transition: background var(--fast, 150ms) var(--ease, ease), color var(--fast, 150ms) var(--ease, ease);
-}
-
-.menu-preset:hover {
-  background: var(--surface-2, #e8ebef);
-}
-
-.menu-preset[aria-pressed='true'] {
-  background: var(--inverse, #181d25);
-  color: var(--on-inverse, #ffffff);
-}
-
-.menu-preset:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+  font-weight: var(--fw-regular, 400);
 }
 
 .menu input.menu-volume {
   width: 100%;
   margin: 0;
+}
+
+/* The key and scale group shows only for a Layers Scene. */
+.menu-scene:has(.menu-key-scale[hidden]) {
+  display: none;
 }
 
 .menu-key-scale {
@@ -188,54 +174,78 @@
   min-width: 0;
 }
 
-/* Save Scene, New or upload: plain lines of text. */
-.menu-item,
+/* Use SimData instead: a quiet line of text. */
 .menu-link {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: var(--tap, 44px);
+  min-height: 36px;
   padding: 0 var(--space-2, 0.5rem);
   border: 0;
   border-radius: var(--radius-md, 16px);
   corner-shape: squircle;
   background: transparent;
-  color: var(--text, #181d25);
+  color: var(--text-soft, #606e80);
   font: inherit;
-  font-size: var(--fs-sm, 0.875rem);
+  font-size: var(--fs-xs, 0.75rem);
   font-weight: var(--fw-light, 300);
   text-align: left;
   cursor: pointer;
 }
 
-.menu-item:hover,
 .menu-link:hover {
   background: var(--surface, #f2f3f6);
 }
 
-.menu-link {
-  min-height: 36px;
-  color: var(--text-soft, #606e80);
-  font-size: var(--fs-xs, 0.75rem);
-}
+/* ------------------------------------------------------ the bottom bar */
 
-/* ------------------------------------------------------------- the head */
-
-/* The Scene's name, on the left of the menu. */
-.studio-head {
+/* The Scene's name and New or upload float at the bottom left, Save Scene at
+   the bottom right. Both sit on their own squircle, like the bar at the top. */
+.scene-bar {
+  position: fixed;
+  left: calc(env(safe-area-inset-left) + var(--gap, 0.5rem));
+  right: calc(env(safe-area-inset-right) + var(--gap, 0.5rem));
+  bottom: calc(env(safe-area-inset-bottom) + var(--gap, 0.5rem));
+  z-index: 30;
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3, 0.75rem);
-  min-height: var(--tap, 44px);
-  /* Room for the menu, so the name never runs under it. */
-  padding: var(--space-1, 0.25rem) 11rem 0 var(--space-4, 1rem);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap, 0.5rem);
+  pointer-events: none;
 }
 
-.studio-head input.scene-name {
+.scene-bar-left,
+.scene-bar-right {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+  min-width: 0;
+  min-height: calc(var(--tap, 44px) + 2 * var(--space-1, 0.25rem));
+  padding: var(--space-1, 0.25rem);
+  background: var(--surface-float, rgba(255, 255, 255, 0.82));
+  -webkit-backdrop-filter: blur(var(--blur-float, 20px));
+  backdrop-filter: blur(var(--blur-float, 20px));
+  border-radius: var(--radius-squircle, 28px);
+  corner-shape: squircle;
+  box-shadow: var(--shadow-float, 0 8px 40px rgba(24, 29, 37, 0.08));
+}
+
+.scene-bar-left {
+  padding-left: var(--space-5, 1.5rem);
+}
+
+.scene-bar-right {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 50%;
+}
+
+.scene-bar input.scene-name {
   flex: 0 1 auto;
   width: auto;
-  min-width: 0;
+  min-width: 4ch;
   max-width: 100%;
   field-sizing: content;
   min-height: 0;
@@ -246,21 +256,80 @@
   background: transparent;
   color: var(--text, #181d25);
   font: inherit;
-  font-size: var(--fs-2xl, clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem));
-  font-weight: var(--fw-light, 300);
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: var(--fs-md, 1rem);
+  font-weight: var(--fw-regular, 400);
+  text-overflow: ellipsis;
 }
 
-.studio-head input.scene-name:hover,
-.studio-head input.scene-name:focus {
+.scene-bar input.scene-name:hover,
+.scene-bar input.scene-name:focus {
   background: transparent;
 }
 
 .scene-instrument {
+  flex: none;
   font-size: var(--fs-sm, 0.875rem);
   font-weight: var(--fw-light, 300);
   color: var(--text-soft, #606e80);
+}
+
+.scene-instrument:empty {
+  display: none;
+}
+
+.scene-bar-link,
+.scene-save {
+  flex: none;
+  min-height: var(--tap, 44px);
+  padding: 0 var(--space-4, 1rem);
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  font: inherit;
+  font-size: var(--fs-sm, 0.875rem);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--fast, 150ms) var(--ease, ease);
+}
+
+.scene-bar-link {
+  background: transparent;
+  color: var(--text-soft, #606e80);
+  font-weight: var(--fw-light, 300);
+}
+
+.scene-bar-link:hover {
+  background: var(--surface, #f2f3f6);
+  color: var(--text, #181d25);
+}
+
+.scene-save {
+  padding: 0 var(--space-5, 1.5rem);
+  background: var(--surface, #f2f3f6);
+  color: var(--text, #181d25);
+  font-weight: var(--fw-regular, 400);
+}
+
+.scene-save:hover {
+  background: var(--surface-2, #e8ebef);
+}
+
+.scene-bar-error {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem) 0;
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--danger, #b3261e);
+  text-align: right;
+}
+
+.scene-bar-error[hidden] {
+  display: none;
+}
+
+/* "Removed … Undo" shows above the bottom bar. */
+.toast {
+  bottom: calc(env(safe-area-inset-bottom) + var(--tap, 44px) + 2 * var(--space-1, 0.25rem) + 2 * var(--gap, 0.5rem));
 }
 
 /* ------------------------------------------------------------- status lines */
@@ -298,22 +367,54 @@
 
 /* --------------------------------------------------------------- phones */
 
+/* Phones: the top bar spans the width, the four Presets share it. */
 @media (max-width: 560px) {
-  .studio-head {
-    padding-right: 9.5rem;
-    padding-left: var(--space-2, 0.5rem);
+  .menu {
+    left: calc(env(safe-area-inset-left) + var(--gap, 0.5rem));
+    width: auto;
   }
 
-  .menu[data-open='true'] {
-    width: calc(100vw - 2 * var(--gap, 0.5rem));
+  .menu-presets {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .menu-preset {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 var(--space-1, 0.25rem);
+    font-size: var(--fs-xs, 0.75rem);
+  }
+
+  .scene-bar-left {
+    flex: 1 1 auto;
+    gap: var(--space-1, 0.25rem);
+    padding-left: var(--space-3, 0.75rem);
+  }
+
+  .scene-bar input.scene-name {
+    font-size: var(--fs-sm, 0.875rem);
+  }
+
+  .scene-bar-link {
+    padding: 0 var(--space-2, 0.5rem);
+  }
+
+  .scene-save {
+    padding: 0 var(--space-3, 0.75rem);
+  }
+
+  .scene-instrument {
+    display: none;
   }
 }
 
-/* The header is gone: keep the first window and the studio clear of the menu. */
-.welcome {
-  padding-top: calc(var(--tap, 44px) + 2 * var(--gap, 0.5rem));
+/* Keep the page clear of the floating bars: the top one always, the bottom one in the studio. */
+.welcome,
+.studio {
+  padding-top: calc(var(--tap, 44px) + 2 * var(--space-1, 0.25rem) + 2 * var(--gap, 0.5rem));
 }
 
 .studio {
-  padding-top: var(--gap, 0.5rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--tap, 44px) + 2 * var(--space-1, 0.25rem) + 4 * var(--gap, 0.5rem));
 }
