@@ -1,16 +1,15 @@
-// The studio: the body (Presets) and the status line on top, then two
+// The studio: the Scene's name and the status line on top, then two
 // columns. Left, the Scene: create a mapping, and the list of mappings, each
 // one line with its name that can be muted or removed right there, or opened
 // to change it. Right, the visualizer.
-import { PRESETS } from 'blueprint-sound';
 import type { BioStatus, Curve, EventName, Mapping, ReadableName } from 'blueprint-sound';
 import { CURVES } from '../../logic/scene-edit.js';
 import { mapValue } from '../../logic/mapping-preview.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
-import { currentPreset, sourceOf } from '../../ui/signals.js';
+import { sourceOf } from '../../ui/signals.js';
 import { byId, h, nextId, select } from '../../ui/dom.js';
 import { BODY_EVENTS, BODY_SIGNALS, familyOf, itemName, suggestions, type Item } from '../items.js';
-import { MOOD_LABELS, simpleStatus } from '../mood.js';
+import { simpleStatus } from '../mood.js';
 import type { SimplePlayer, Snapshot } from '../simple-player.js';
 import type { Creator } from './creator.js';
 import { soundLabels } from './labels.js';
@@ -40,17 +39,12 @@ export interface Studio {
 /** How long "Removed … Undo" stays, in ms. */
 const UNDO_TIME = 8000;
 
-export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () => void): Studio {
+export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   const sceneName = byId<HTMLInputElement>('scene-name');
   const tag = byId('instrument-tag');
-  const save = byId<HTMLButtonElement>('save');
-  const leave = byId<HTMLButtonElement>('leave');
   const status = byId('status');
   const statusText = byId('status-text');
   const statusAction = byId<HTMLButtonElement>('status-action');
-  const presetBox = byId('presets');
-  const bodyState = byId('body-state');
-  const bodyNote = byId('body-note');
   const sceneList = byId<HTMLOListElement>('scene-list');
   const sceneEmpty = byId('scene-empty');
   const sceneCount = byId('scene-count');
@@ -77,16 +71,6 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     tag.textContent = player.label;
   });
   sceneName.addEventListener('input', () => player.rename(sceneName.value.trim() || 'My Scene'));
-  save.addEventListener('click', () => {
-    player.download().catch((err: unknown) => {
-      instrumentStatus.dataset.tone = 'error';
-      instrumentStatus.textContent = `The Scene could not be saved: ${err instanceof Error ? err.message : String(err)}`;
-    });
-  });
-  leave.addEventListener('click', () => {
-    player.close();
-    onLeave();
-  });
   newMapping.addEventListener('click', () => creator.open());
 
   // ---------------------------------------------------------------- status
@@ -98,11 +82,6 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     statusAction.hidden = !view.action;
     statusAction.textContent = view.actionLabel;
     statusAction.dataset.action = view.action ?? '';
-    const demo = s.source === 'demo';
-    bodyNote.textContent = demo
-      ? 'These change the demo body inside this page.'
-      : 'These change SimData itself, for every page and phone connected to it.';
-    for (const b of presetBox.querySelectorAll('button')) b.disabled = s.connection !== 'live';
   };
   statusAction.addEventListener('click', () => {
     const action = statusAction.dataset.action;
@@ -112,22 +91,6 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
   });
   player.on('status', renderStatus);
   renderStatus(player.bio.status);
-
-  // ---------------------------------------------------------------- body
-
-  const presetButtons = PRESETS.map((preset) => {
-    const b = h('button', { type: 'button', class: 'preset', attrs: { 'aria-pressed': 'false', 'data-preset': preset } }, h('span', { class: 'preset-dot', attrs: { 'aria-hidden': 'true' } }), MOOD_LABELS[preset]);
-    b.addEventListener('click', () => player.setPreset(preset));
-    presetBox.append(b);
-    return { preset, b };
-  });
-
-  setInterval(() => {
-    const active = currentPreset(player.bio);
-    for (const { preset, b } of presetButtons) b.setAttribute('aria-pressed', String(preset === active));
-    const frame = player.bio.frame;
-    bodyState.textContent = frame ? `Now: ${frame.state}` : '';
-  }, 300);
 
   // ---------------------------------------------------------------- lines
 

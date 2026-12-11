@@ -22,7 +22,6 @@ import type {
   SceneRunner,
 } from 'blueprint-sound';
 import { connect, downloadScene, instruments, loadPack, loadSceneFile, parseScene, runScene } from '../toolkit.js';
-import { STARTER_PACK_PATH } from '../player.js';
 import { defaultSceneFor } from '../logic/scene-edit.js';
 import { demoFromQuery } from '../logic/prefs.js';
 import {
@@ -58,6 +57,9 @@ import {
   type Kind,
   type SceneBase,
 } from './items.js';
+
+/** Where the starter pack sits next to the player page (build/starter-pack.ts copies it there). */
+export const STARTER_PACK_PATH = 'packs/drone-starter/';
 
 export const SIMPLE_PREFS_KEY = 'blueprint-sound/simple/v1';
 

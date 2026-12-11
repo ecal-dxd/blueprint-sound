@@ -1,0 +1,318 @@
+/* The page shell: the menu floating at the top right on a squircle, the Scene's
+   name above the two columns, and the status lines. Light grey on white, light
+   type, no strokes. Colours, radii and type come from the design tokens
+   (tokens.css); the fallbacks only hold until those land. */
+
+/* ---------------------------------------------------------------- menu */
+
+.menu {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--gap, 0.5rem));
+  right: calc(env(safe-area-inset-right) + var(--gap, 0.5rem));
+  z-index: 40;
+  max-width: calc(100vw - 2 * var(--gap, 0.5rem));
+  max-height: calc(100dvh - env(safe-area-inset-top) - 2 * var(--gap, 0.5rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-float, rgba(255, 255, 255, 0.82));
+  -webkit-backdrop-filter: blur(var(--blur-float, 20px));
+  backdrop-filter: blur(var(--blur-float, 20px));
+  border-radius: var(--radius-squircle, 28px);
+  corner-shape: squircle;
+  box-shadow: var(--shadow-float, 0 8px 40px rgba(24, 29, 37, 0.08));
+  color: var(--text, #181d25);
+}
+
+.menu[data-open='true'] {
+  width: min(20rem, calc(100vw - 2 * var(--gap, 0.5rem)));
+}
+
+.menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4, 1rem);
+  width: 100%;
+  min-height: var(--tap, 44px);
+  padding: 0 var(--space-4, 1rem) 0 var(--space-5, 1.5rem);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+/* One word for the connection, no dot: soft when waiting, red when lost. */
+.menu-status {
+  white-space: nowrap;
+}
+
+.menu-status[data-pill='connecting'] {
+  color: var(--text-soft, #606e80);
+}
+
+.menu-status[data-pill='offline'] {
+  color: var(--danger, #b3261e);
+}
+
+/* Two thin lines; they turn into a cross while the menu is open. */
+.menu-icon {
+  position: relative;
+  width: 16px;
+  height: 8px;
+  flex: none;
+}
+
+.menu-icon span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: transform var(--fast, 150ms) var(--ease, ease);
+}
+
+.menu-icon span:first-child {
+  top: 0;
+}
+
+.menu-icon span:last-child {
+  bottom: 0;
+}
+
+.menu[data-open='true'] .menu-icon span:first-child {
+  transform: translateY(3.25px) rotate(45deg);
+}
+
+.menu[data-open='true'] .menu-icon span:last-child {
+  transform: translateY(-3.25px) rotate(-45deg);
+}
+
+.menu-panel {
+  display: grid;
+  gap: var(--space-5, 1.5rem);
+  padding: var(--space-2, 0.5rem) var(--space-4, 1rem) var(--space-4, 1rem);
+}
+
+.menu-panel[hidden] {
+  display: none;
+}
+
+.menu-group {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.menu-group[hidden] {
+  display: none;
+}
+
+.menu-label {
+  margin: 0;
+  padding: 0 var(--space-2, 0.5rem);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-regular, 400);
+  letter-spacing: 0;
+  color: var(--text-soft, #606e80);
+}
+
+.menu-note {
+  margin: 0;
+  padding: 0 var(--space-2, 0.5rem);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+}
+
+.menu-error {
+  color: var(--danger, #b3261e);
+}
+
+/* Body: the four Presets, text only. */
+.menu-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1, 0.25rem);
+}
+
+.menu-preset {
+  min-height: var(--tap, 44px);
+  padding: 0 var(--space-3, 0.75rem);
+  border: 0;
+  border-radius: var(--radius-md, 16px);
+  corner-shape: squircle;
+  background: var(--surface, #f2f3f6);
+  color: var(--text, #181d25);
+  font: inherit;
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  cursor: pointer;
+  transition: background var(--fast, 150ms) var(--ease, ease), color var(--fast, 150ms) var(--ease, ease);
+}
+
+.menu-preset:hover {
+  background: var(--surface-2, #e8ebef);
+}
+
+.menu-preset[aria-pressed='true'] {
+  background: var(--inverse, #181d25);
+  color: var(--on-inverse, #ffffff);
+}
+
+.menu-preset:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.menu-volume {
+  width: 100%;
+  margin: 0;
+}
+
+.menu-key-scale {
+  display: flex;
+  gap: var(--space-1, 0.25rem);
+}
+
+.menu-key-scale[hidden] {
+  display: none;
+}
+
+.menu-key-scale select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Save Scene, New or upload: plain lines of text. */
+.menu-item,
+.menu-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap, 44px);
+  padding: 0 var(--space-2, 0.5rem);
+  border: 0;
+  border-radius: var(--radius-md, 16px);
+  corner-shape: squircle;
+  background: transparent;
+  color: var(--text, #181d25);
+  font: inherit;
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-link:hover {
+  background: var(--surface, #f2f3f6);
+}
+
+.menu-link {
+  min-height: 36px;
+  color: var(--text-soft, #606e80);
+  font-size: var(--fs-xs, 0.75rem);
+}
+
+/* ------------------------------------------------------------- the head */
+
+/* The Scene's name, on the left of the menu. */
+.studio-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3, 0.75rem);
+  min-height: var(--tap, 44px);
+  /* Room for the menu, so the name never runs under it. */
+  padding: var(--space-1, 0.25rem) 11rem 0 var(--space-4, 1rem);
+}
+
+.scene-name {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  field-sizing: content;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text, #181d25);
+  font: inherit;
+  font-size: var(--fs-2xl, clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem));
+  font-weight: var(--fw-light, 300);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.scene-name:hover,
+.scene-name:focus {
+  background: transparent;
+}
+
+.scene-instrument {
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+}
+
+/* ------------------------------------------------------------- status lines */
+
+/* Signal lost, missing sounds, and a phone that paused the sound: one quiet line each. */
+.status,
+.resume {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+  margin: 0;
+  padding: var(--space-3, 0.75rem) var(--space-3, 0.75rem) var(--space-3, 0.75rem) var(--space-5, 1.5rem);
+  border: 0;
+  border-radius: var(--radius-lg, 20px);
+  corner-shape: squircle;
+  background: var(--surface, #f2f3f6);
+  color: var(--text, #181d25);
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+}
+
+.status[hidden],
+.resume[hidden] {
+  display: none;
+}
+
+.status > span {
+  flex: 1 1 240px;
+}
+
+.resume {
+  margin: calc(var(--tap, 44px) + 2 * var(--gap, 0.5rem)) var(--gap, 0.5rem) var(--gap, 0.5rem);
+}
+
+/* --------------------------------------------------------------- phones */
+
+@media (max-width: 560px) {
+  .studio-head {
+    padding-right: 9.5rem;
+    padding-left: var(--space-2, 0.5rem);
+  }
+
+  .menu[data-open='true'] {
+    width: calc(100vw - 2 * var(--gap, 0.5rem));
+  }
+}
+
+/* The header is gone: keep the first window and the studio clear of the menu. */
+.welcome {
+  padding-top: calc(var(--tap, 44px) + 2 * var(--gap, 0.5rem));
+}
+
+.studio {
+  padding-top: var(--gap, 0.5rem);
+}

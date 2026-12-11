@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <meta name="description" content="Build a Scene step by step: choose which part of SimData's simulated body moves which part of the sound.">
   <title>Blueprint Sound player</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%233765F6'/%3E%3C/svg%3E">
@@ -11,22 +11,38 @@
 <body class="simple">
   <canvas id="bg" class="bg" aria-hidden="true"></canvas>
 
-  <header class="bar">
-    <a class="brand" href="./">Blueprint Sound</a>
-    <nav class="views" aria-label="View">
-      <a href="./" aria-current="page">Simple</a>
-      <a href="./advanced.html">Advanced</a>
-    </nav>
-    <div class="bar-end">
-      <span id="pill" class="pill" data-pill="connecting">Connecting</span>
-      <button id="use-simdata" type="button" class="text-button" hidden>Use SimData</button>
-      <div class="volume">
-        <label for="volume" class="visually-hidden">Volume</label>
-        <svg class="volume-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>
-        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
+  <!-- The menu floats at the top right: connection, Body, volume, and the Scene file. -->
+  <div id="menu" class="menu" data-open="false">
+    <button id="menu-button" type="button" class="menu-button" aria-expanded="false" aria-controls="menu-panel">
+      <span class="visually-hidden">Menu, </span>
+      <span id="pill" class="menu-status" data-pill="connecting">Connecting</span>
+      <span class="menu-icon" aria-hidden="true"><span></span><span></span></span>
+    </button>
+    <div id="menu-panel" class="menu-panel" hidden>
+      <section class="menu-group" aria-labelledby="body-h">
+        <h2 id="body-h" class="menu-label">Body</h2>
+        <div id="presets" class="menu-presets" role="group" aria-labelledby="body-h"></div>
+        <p id="body-note" class="menu-note"></p>
+        <button id="use-simdata" type="button" class="menu-link" hidden>Use SimData instead</button>
+      </section>
+      <div class="menu-group">
+        <label for="volume" class="menu-label">Volume</label>
+        <input id="volume" class="menu-volume" type="range" min="0" max="1" step="0.01" value="0.8">
       </div>
+      <section id="menu-scene" class="menu-group" aria-labelledby="menu-scene-h" hidden>
+        <h2 id="menu-scene-h" class="menu-label">Scene</h2>
+        <div id="key-scale" class="menu-key-scale" hidden>
+          <label for="scene-key" class="visually-hidden">Key</label>
+          <select id="scene-key"></select>
+          <label for="scene-scale" class="visually-hidden">Scale</label>
+          <select id="scene-scale"></select>
+        </div>
+        <button id="save" type="button" class="menu-item">Save Scene</button>
+        <button id="leave" type="button" class="menu-item">New or upload</button>
+        <p id="menu-error" class="menu-note menu-error" role="alert" hidden></p>
+      </section>
     </div>
-  </header>
+  </div>
 
   <p id="resume" class="resume" role="status" hidden>The phone paused the sound. Tap anywhere to bring it back.</p>
 
@@ -75,21 +91,9 @@
   <!-- The studio: the Scene (left) and the visualizer (right) -->
   <main id="studio" class="studio" hidden>
     <div class="studio-head">
-      <div class="scene-title">
-        <label for="scene-name" class="visually-hidden">Scene name</label>
-        <input id="scene-name" type="text" autocomplete="off" maxlength="80">
-        <span id="instrument-tag" class="tag"></span>
-        <div id="key-scale" class="key-scale" hidden>
-          <label for="scene-key" class="visually-hidden">Key</label>
-          <select id="scene-key"></select>
-          <label for="scene-scale" class="visually-hidden">Scale</label>
-          <select id="scene-scale"></select>
-        </div>
-      </div>
-      <div class="head-actions">
-        <button id="save" type="button" class="button">Save Scene</button>
-        <button id="leave" type="button" class="button quiet">New or upload</button>
-      </div>
+      <label for="scene-name" class="visually-hidden">Scene name</label>
+      <input id="scene-name" class="scene-name" type="text" autocomplete="off" maxlength="80">
+      <span id="instrument-tag" class="scene-instrument"></span>
     </div>
 
     <div id="sounds-note" class="status sounds-note" role="status" hidden>
@@ -101,15 +105,6 @@
       <span id="status-text"></span>
       <button id="status-action" type="button" class="button small"></button>
     </div>
-
-    <section id="body" class="card body-card" aria-labelledby="body-h">
-      <div class="body-head">
-        <h2 id="body-h">Body</h2>
-        <p id="body-state" class="body-state"></p>
-      </div>
-      <div id="presets" class="presets" role="group" aria-labelledby="body-h"></div>
-      <p id="body-note" class="note"></p>
-    </section>
 
     <div class="studio-grid">
       <section id="scene" class="card scene" aria-labelledby="scene-h">
