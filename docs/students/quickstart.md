@@ -129,8 +129,8 @@ Keyboards differ. If one part is missing (for example the reverb doesn't change)
 ### Music software instead of a keyboard (optional)
 
 - **Mac:** GarageBand and other music apps listen through the IAC Driver. Open Audio MIDI Setup, choose Window → Show MIDI Studio, double-click **IAC Driver** and tick **Device is online**. In the bridge page, choose **IAC Driver Bus 1** as Output.
-- **Windows:** Windows has a built-in General MIDI synth. If **Microsoft GS Wavetable Synth** appears under Output, choose it with **Keyboard (GM)**: no install needed. For other music software, install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (free), add a port, and choose that port in the bridge page and in your software.
-- In music software, use the **Software (map)** profile. To link one signal to one knob, start your software's MIDI learn, then press **Learn** next to that signal in the bridge page: only that signal is sent until you press it again.
+- **Windows:** Windows has a built-in General MIDI synth. If **Microsoft GS Wavetable Synth** appears under Output, choose it with **Keyboard (GM)**: no install needed. For other music software, install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (free), add a port, and choose that port in the bridge page and in your software. On an up-to-date Windows 11, a loopback port of Windows MIDI Services works too.
+- In music software, use the **Software (map)** profile. To link one signal to one knob, start your software's MIDI learn, then press **Learn** next to that signal in the bridge page: only that signal is sent, about once a second, until you press it again.
 
 ## Next
 
