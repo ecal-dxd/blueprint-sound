@@ -1,0 +1,78 @@
+{
+  "format": "blueprint-sound/pack",
+  "version": 1,
+  "id": "drone-starter",
+  "name": "Starter drones in D",
+  "key": "D",
+  "tuning": 440,
+  "sampleRate": 32000,
+  "license": "CC0-1.0",
+  "layers": [
+    {
+      "id": "sub",
+      "label": "Sub (deep root)",
+      "file": "layers/starter_D_1_sub.wav",
+      "loopStart": 0.25,
+      "loopEnd": 20.25,
+      "gainDb": 0
+    },
+    {
+      "id": "body",
+      "label": "Body (warm pad)",
+      "file": "layers/starter_D_2_body.wav",
+      "loopStart": 0.25,
+      "loopEnd": 18.25,
+      "gainDb": 0
+    },
+    {
+      "id": "air",
+      "label": "Air (shimmer)",
+      "file": "layers/starter_D_3_air.wav",
+      "loopStart": 0.25,
+      "loopEnd": 16.25,
+      "gainDb": 0
+    },
+    {
+      "id": "tension",
+      "label": "Tension (grit)",
+      "file": "layers/starter_D_4_tension.wav",
+      "loopStart": 0.25,
+      "loopEnd": 17.25,
+      "gainDb": 0
+    }
+  ],
+  "oneshots": {
+    "eda.burst": [
+      "oneshots/burst_01_gust.wav",
+      "oneshots/burst_02_metal.wav",
+      "oneshots/burst_03_gong.wav"
+    ]
+  },
+  "defaultMappings": [
+    {
+      "from": "theta",
+      "to": "sub",
+      "inRange": [0, 0.9],
+      "smoothing": 1
+    },
+    {
+      "from": "calm",
+      "to": "body",
+      "inRange": [0.2, 1],
+      "smoothing": 1
+    },
+    {
+      "from": "coherence",
+      "to": "air",
+      "inRange": [0.5, 1],
+      "curve": "exp",
+      "smoothing": 1
+    },
+    {
+      "from": "beta",
+      "to": "tension",
+      "inRange": [0.3, 1],
+      "smoothing": 1
+    }
+  ]
+}
