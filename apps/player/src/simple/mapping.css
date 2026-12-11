@@ -1,0 +1,814 @@
+/*
+ * The mappings in the left column: each line of the Scene, its open detail,
+ * the suggestions under it and the New mapping form. White lines on the grey
+ * Scene card, no strokes, thin sliders. Built only on the tokens (tokens.css) and
+ * the base components (components.css: .chip, .segmented, .toggle, .button,
+ * .text-button, .icon-button, the thin range input).
+ */
+
+/* ------------------------------------------------------------ the lines */
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lines:empty {
+  display: none;
+}
+
+.line {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  background: var(--surface-raised);
+}
+
+.line-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 56px;
+  padding: 0 var(--space-1) 0 var(--space-4);
+}
+
+/* How much the sound gets now: a soft yellow shade behind the name, fading
+   to the right. An event flashes it. --level comes from tokens.css; the
+   fallback keeps it yellow until that token lands. */
+.line-level {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    var(--level, #ffe36e) 0%,
+    color-mix(in srgb, var(--level, #ffe36e) 60%, transparent) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.line-level.on {
+  animation: line-flash 0.7s var(--ease) both;
+}
+
+@keyframes line-flash {
+  from {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.line.lost .line-level,
+.line.muted .line-level {
+  opacity: 0;
+}
+
+.line-name {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.line-name {
+  cursor: pointer;
+}
+
+/* The rest of the row: opens the line, like the name. */
+.line-space {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+}
+
+button.line-name ~ .line-space {
+  cursor: pointer;
+}
+
+/* Rename: a small pencil after the name. With a mouse it shows on hover;
+   on touch screens it always shows, faint. */
+.line-rename {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--text-faint);
+}
+
+.line-rename svg {
+  width: 15px;
+  height: 15px;
+}
+
+.line-rename:hover,
+.line-rename:focus-visible {
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .line-rename {
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+
+  .line-row:hover .line-rename,
+  .line-rename:focus-visible {
+    opacity: 1;
+  }
+}
+
+.line-rename-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0 var(--space-2) 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+}
+
+.line-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+}
+
+.line.muted .line-title {
+  color: var(--text-faint);
+}
+
+.line-actions {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.line-action {
+  color: var(--text-faint);
+  background: transparent;
+}
+
+.line-action:hover,
+.line-action:focus-visible,
+.mute[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.line-action svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line.fresh {
+  animation: line-fresh 1.2s var(--ease);
+}
+
+@keyframes line-fresh {
+  from {
+    background: var(--surface-2);
+  }
+}
+
+/* ------------------------------------------------------- an open line */
+
+.line-detail {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.line-detail .field,
+.layer-options .field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.line-detail .field-label,
+.line-detail label,
+.slider-head label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.line-detail .value,
+.slider-head .value {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.line-detail input[type='range'] {
+  width: 100%;
+}
+
+.field-inline {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.layer-options {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* "Each time": as wide as its four words, not the whole line. */
+.layer-options .segmented {
+  justify-self: start;
+}
+
+.layer-options select {
+  border: 0;
+  background-color: var(--surface-2);
+}
+
+.line-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  line-height: var(--lh);
+  color: var(--text-soft);
+}
+
+.line-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-2));
+}
+
+/* "Part of the signal": one thin track, two ends, the body now as a dot. */
+
+.part {
+  display: block;
+}
+
+.part-slider {
+  position: relative;
+  height: var(--tap);
+  touch-action: none;
+}
+
+.part-track {
+  position: absolute;
+  left: calc(var(--slider-thumb) / 2);
+  right: calc(var(--slider-thumb) / 2);
+  top: 50%;
+  height: var(--slider-track);
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.part-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+}
+
+.part-now {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  pointer-events: none;
+}
+
+.part-now.inside {
+  background: var(--live);
+}
+
+.part-slider input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.part-slider input.top {
+  z-index: 1;
+}
+
+.part-slider input[type='range']::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.part-slider input[type='range']::-moz-range-track {
+  background: transparent;
+}
+
+.part-slider input[type='range']::-moz-range-progress {
+  background: transparent;
+}
+
+.part-slider input[type='range']::-webkit-slider-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.part-slider input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+/* ---------------------------------------------------------- suggestions */
+
+.suggestions {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
+.suggestions h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.suggestion-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+
+.suggestion-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+/* ------------------------------------------------------- New mapping */
+
+/* A large window in two parts: the choices, and a live view of the body. */
+.creator {
+  width: min(1080px, calc(100% - 2 * var(--space-5)));
+  height: min(760px, calc(100dvh - 2 * var(--space-5)));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-squircle);
+  corner-shape: squircle;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 80px rgba(24, 29, 37, 0.12);
+}
+
+.creator::backdrop {
+  background: rgba(24, 29, 37, 0.18);
+}
+
+.creator-inner {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.creator-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-5) var(--space-3) var(--space-6);
+}
+
+.creator-head h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-light);
+}
+
+.creator-head .icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.creator-body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: 0 var(--space-5) 0 var(--space-6);
+}
+
+.creator-choices {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-bottom: var(--space-5);
+}
+
+.creator-step {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.step-h {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.sound-choices {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.chip-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.chip-group-label {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-light);
+  color: var(--text-faint);
+}
+
+.sound-options {
+  justify-self: stretch;
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.sound-options .field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sound-options .field-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.sound-options .segmented {
+  justify-self: start;
+}
+
+.creator-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  line-height: var(--lh);
+  color: var(--text-soft);
+}
+
+.creator-hint:empty {
+  display: none;
+}
+
+.creator-hint.warn {
+  color: var(--text);
+}
+
+.creator-hint .text-button {
+  min-height: 0;
+  font-size: inherit;
+}
+
+/* "More", "Add your sounds": quiet words at the end of a row of chips. */
+.chips .more {
+  align-self: center;
+  margin-left: var(--space-2);
+  min-height: 36px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+/* The live view: a grey tile on the right, as tall as the window allows. */
+.creator-live {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding: var(--pad);
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  corner-shape: squircle;
+  background: var(--surface);
+}
+
+.creator-live > * {
+  flex: none;
+}
+
+.live-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.live-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-light);
+  letter-spacing: var(--tracking-tight);
+}
+
+.live-now {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The trace fills the tile. Height 0 + grow, so the canvas's own size never pushes the tile. */
+.creator-live > .live-trace {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 0;
+  min-height: 180px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+/* Nothing chosen yet: every part of the body, one white row each. */
+.live-all {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.live-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease);
+}
+
+.live-row:hover {
+  background: color-mix(in srgb, var(--surface-raised) 60%, var(--surface));
+}
+
+.live-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.live-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-row-trace {
+  width: 100%;
+  height: 28px;
+}
+
+.live-row-now {
+  justify-self: end;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live-foot {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-light);
+  color: var(--text-faint);
+}
+
+.live-foot:empty {
+  display: none;
+}
+
+.creator-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5) var(--space-6);
+}
+
+/* Pause / Play the mapping being made: a quiet grey pill beside Create. */
+.creator-foot .hear {
+  margin-left: auto;
+  padding: 0 var(--space-4);
+  font-weight: var(--fw-light);
+}
+
+.creator-foot .hear svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.preview {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-light);
+}
+
+/* Narrower windows: the live view goes on top, smaller. */
+@media (max-width: 760px) {
+  .creator-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .creator-live {
+    order: -1;
+    gap: var(--space-2);
+    margin-bottom: 0;
+    padding: var(--space-3) var(--space-4);
+    overflow: visible;
+  }
+
+  .live-title {
+    font-size: var(--fs-lg);
+  }
+
+  .creator-live > .live-trace {
+    flex: none;
+    height: 90px;
+    min-height: 0;
+  }
+
+  /* No room for every part of the body: choosing one shows it. */
+  .live-all,
+  .live-foot {
+    display: none;
+  }
+}
+
+/* Phones: the window takes the whole screen. */
+@media (max-width: 560px) {
+  .creator {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .creator-head {
+    padding: var(--space-4) var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  .creator-body {
+    padding: 0 var(--space-4);
+  }
+
+  .creator-foot {
+    padding: var(--space-3) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  }
+
+  .preview {
+    font-size: var(--fs-md);
+  }
+
+  .line-row {
+    padding-left: var(--space-3);
+  }
+
+  .line-detail {
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+}
+
+/* ------------------------------------------- a layer's modulations */
+
+/* "Also changes": one thin Amount slider per parameter, chips to add more. */
+.mods {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Lines are white: chips inside them sit on grey, or they would vanish. */
+.line-detail .chip {
+  background: var(--surface);
+}
+
+.line-detail .chip:hover {
+  background: var(--surface-2);
+}
+
+.mod-row .slider-head {
+  align-items: center;
+}
+
+.mod-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.mod-remove {
+  width: 32px;
+  height: 32px;
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.line-detail .mod-from {
+  width: auto;
+  min-height: 32px;
+  padding: 0 30px 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+}

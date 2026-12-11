@@ -1,9 +1,9 @@
-// The Simple view's model. The student creates mappings one by one. Each one
-// lives in the library and plays only while it sits in the Scene area.
+// The Simple view's model. The student creates mappings one by one; each new
+// one plays straight away. A mapping can be muted (kept, but silent) or removed.
 //
-// It is stored as a normal Scene: a mapping that is only in the library is
-// saved with `enabled: false`, so the same file opens in the Advanced view,
-// where it shows as a mapping that is off.
+// It is stored as a normal Scene: a muted mapping is saved with
+// `enabled: false`, so the same file plays with loadScene() and play() in a
+// student's own page, where that mapping stays off.
 import type {
   EventMapping,
   EventName,
@@ -81,9 +81,10 @@ export function familyOf(name: string): Family {
   return BODY.get(name)?.family ?? 'state';
 }
 
+/** A mapping in the Simple view. `on` false = muted: kept in the Scene, silent. */
 export type Item =
-  | { id: string; kind: 'signal'; mapping: Mapping; inScene: boolean }
-  | { id: string; kind: 'event'; mapping: EventMapping; inScene: boolean };
+  | { id: string; kind: 'signal'; mapping: Mapping; on: boolean }
+  | { id: string; kind: 'event'; mapping: EventMapping; on: boolean };
 
 export type Kind = Item['kind'];
 
@@ -106,38 +107,38 @@ export function baseOf(scene: Scene): SceneBase {
   return base;
 }
 
-/** A Scene's mappings as items: on (or not set) means in the Scene area, off means library only. */
+/** A Scene's mappings as items: `enabled: false` means muted. */
 export function itemsFromScene(scene: Scene): Item[] {
   const signals: Item[] = scene.mappings.map((m) => {
     const { enabled, ...mapping } = m;
-    return { id: itemId(), kind: 'signal', mapping, inScene: enabled !== false };
+    return { id: itemId(), kind: 'signal', mapping, on: enabled !== false };
   });
   const events: Item[] = scene.events.map((e) => {
     const { enabled, ...mapping } = e;
-    return { id: itemId(), kind: 'event', mapping, inScene: enabled !== false };
+    return { id: itemId(), kind: 'event', mapping, on: enabled !== false };
   });
   return [...signals, ...events];
 }
 
-/** The Scene the engine runs and the file saves: every item, the library ones switched off. */
+/** The Scene the engine runs and the file saves: every item, the muted ones switched off. */
 export function sceneFromItems(base: SceneBase, items: readonly Item[]): Scene {
   const mappings: Mapping[] = [];
   const events: EventMapping[] = [];
   for (const item of items) {
-    if (item.kind === 'signal') mappings.push(item.inScene ? { ...item.mapping } : { ...item.mapping, enabled: false });
-    else events.push(item.inScene ? { ...item.mapping } : { ...item.mapping, enabled: false });
+    if (item.kind === 'signal') mappings.push(item.on ? { ...item.mapping } : { ...item.mapping, enabled: false });
+    else events.push(item.on ? { ...item.mapping } : { ...item.mapping, enabled: false });
   }
   return { ...base, mappings, events };
 }
 
-/** True when at least one mapping plays: an empty Scene is silent. */
+/** True when at least one mapping plays: an empty (or all muted) Scene is silent. */
 export function hasSound(items: readonly Item[]): boolean {
-  return items.some((i) => i.inScene);
+  return items.some((i) => i.on);
 }
 
-/** The body families the Scene area tracks now, for the background. */
+/** The body families the Scene tracks now (muted mappings left out), for the background. */
 export function trackedFamilies(items: readonly Item[]): Set<Family> {
-  return new Set(items.filter((i) => i.inScene).map((i) => familyOf(i.mapping.from)));
+  return new Set(items.filter((i) => i.on).map((i) => familyOf(i.mapping.from)));
 }
 
 export interface SoundLabels {
@@ -146,8 +147,23 @@ export interface SoundLabels {
   triggers: ReadonlyMap<string, string>;
 }
 
-/** "Calm → Mood", "Breath out → Next chord". Mappings have no name of their own in a Scene. */
+/**
+ * The name a student gave a mapping, if any. Saved as the mapping's `name`
+ * (PR #20 adds it to the contract; until then the Scene reader keeps it as an
+ * extra field, so it already survives Save and Upload).
+ */
+export function ownName(mapping: Item['mapping']): string | undefined {
+  const name = (mapping as { name?: unknown }).name;
+  return typeof name === 'string' && name.trim() ? name.trim() : undefined;
+}
+
+/** The mapping's name: the one a student gave it, or "Calm → Mood". */
 export function itemName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
+  return ownName(item.mapping) ?? madeName(item, labels);
+}
+
+/** "Calm → Mood", "Breath out → Next chord": made from the body part and the sound. */
+export function madeName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
   const from = bodyChoice(item.mapping.from)?.label ?? item.mapping.from;
   const map = item.kind === 'signal' ? labels.inputs : labels.triggers;
   const to = map.get(item.mapping.to) ?? item.mapping.to;
@@ -205,16 +221,16 @@ export function suggestedSound(
 }
 
 /**
- * A new mapping. A recommendation keeps the instrument's own range and
- * smoothing, so it sounds as its designer meant.
+ * A new mapping, playing. A recommendation keeps the instrument's own range
+ * and smoothing, so it sounds as its designer meant.
  */
 export function createItem(kind: Kind, from: string, to: string, defaultScene?: Scene): Item {
   if (kind === 'signal') {
     const tuned = defaultScene?.mappings.find((m) => m.from === from && m.to === to);
     const { enabled: _e, ...rest } = tuned ?? { from: from as ReadableName, to };
-    return { id: itemId(), kind, mapping: { ...rest, from: from as ReadableName, to }, inScene: false };
+    return { id: itemId(), kind, mapping: { ...rest, from: from as ReadableName, to }, on: true };
   }
-  return { id: itemId(), kind, mapping: { from: from as EventName, to }, inScene: false };
+  return { id: itemId(), kind, mapping: { from: from as EventName, to }, on: true };
 }
 
 /** The default Scene that recommendations come from. The Drone Pack's comes from its pack. */

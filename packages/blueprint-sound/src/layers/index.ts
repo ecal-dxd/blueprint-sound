@@ -4,8 +4,23 @@
 //   const library = new SoundLibrary();
 //   await library.add(files);
 //   const layers = await play('layers', bio, audio, scene, { sounds: library });
-export { createLayers, parseLayers, layerId, layerNote, equalPower, sameLayers, LAYERS_ID, MELODIES, OUTPUT_GAIN as LAYERS_OUTPUT_GAIN } from './layers.js';
-export type { Layer, LayerSound, LayersInstrument, LayersOptions, LayersSettings, Melody } from './layers.js';
+export {
+  createLayers,
+  parseLayers,
+  layerId,
+  layerNote,
+  equalPower,
+  sameLayers,
+  paramInput,
+  parseParamInput,
+  LAYER_PARAMS,
+  LAYER_PARAM_DEFAULTS,
+  LAYER_PARAM_LABELS,
+  LAYERS_ID,
+  MELODIES,
+  OUTPUT_GAIN as LAYERS_OUTPUT_GAIN,
+} from './layers.js';
+export type { Layer, LayerParam, LayerSound, LayersInstrument, LayersOptions, LayersSettings, Melody } from './layers.js';
 export { SoundLibrary, SOUNDS_FOLDER, soundsOfSceneZip } from './library.js';
 export type { AddResult, LayerSuggestion, SoundChoice, SoundKind } from './library.js';
 export { isLayersScene, layersSceneToJSON, layersSceneZip, missingSounds, needsZip, parseLayersScene, runLayers } from './scene.js';

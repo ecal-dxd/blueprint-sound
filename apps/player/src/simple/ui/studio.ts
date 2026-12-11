@@ -1,84 +1,80 @@
-// The studio: the library of mappings, the Scene area (what plays), the body
-// (Presets) and the status line. Every mapping is one line with its name;
-// open it to change it.
-import { PRESETS } from 'blueprint-sound';
-import type { BioStatus, Curve, EventName, Mapping, ReadableName } from 'blueprint-sound';
-import { CURVES } from '../../logic/scene-edit.js';
-import { mapValue } from '../../logic/mapping-preview.js';
+// The studio: the Scene's name and the status line on top, then two
+// columns. Left, the Scene: create a mapping, and the list of mappings, each
+// one line with its name that can be muted or removed right there, or opened
+// to change it. Right, the visualizer.
+import '../mapping.css';
+import type { BioStatus, Mapping } from 'blueprint-sound';
+import { OUTSIDE_OFF, sentValue } from '../outside.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
-import { currentPreset, sourceOf } from '../../ui/signals.js';
-import { byId, h, nextId, select } from '../../ui/dom.js';
-import { BODY_EVENTS, BODY_SIGNALS, familyOf, itemName, suggestions, type Item } from '../items.js';
-import { MOOD_LABELS, simpleStatus } from '../mood.js';
-import type { SimplePlayer } from '../simple-player.js';
+import { sourceOf } from '../../ui/signals.js';
+import { byId, h, nextId } from '../../ui/dom.js';
+import { BODY_EVENTS, bodyChoice, itemName, madeName, ownName, suggestions, type Item } from '../items.js';
+import { simpleStatus } from '../mood.js';
+import type { SimplePlayer, Snapshot } from '../simple-player.js';
 import type { Creator } from './creator.js';
-import { enableDrag } from './drag.js';
 import { soundLabels } from './labels.js';
-import { layerFields } from './layer-detail.js';
-import { layerSuggestions } from '../layers.js';
+import { layerOptions, listenButton } from './layer-detail.js';
+import { partSlider, type PartSlider } from './part-slider.js';
+import { filledRange } from './range-fill.js';
+import { mountVisualizer } from './visualizer.js';
+import { isModulation, layerSuggestions } from '../layers.js';
 
-const SIGNAL_OPTIONS = BODY_SIGNALS.map((c) => ({ value: c.name, label: `${c.label} · ${c.hint}` }));
-const EVENT_OPTIONS = BODY_EVENTS.map((c) => ({ value: c.name, label: `${c.label} · ${c.hint}` }));
+/** How many suggestions show at once. */
+const MAX_SUGGESTIONS = 4;
+
+/** "1.0 s"; "Off" at 0. */
+function seconds(n: number): string {
+  return n > 0 ? `${n.toFixed(1)} s` : 'Off';
+}
 
 interface LineView {
   item: Item;
   el: HTMLLIElement;
-  fill: HTMLElement;
+  /** A soft fill behind the line's name: how much the sound gets now, or a flash on each event. */
+  level: HTMLElement;
+  /** The open line's "Part of the signal". */
+  part: PartSlider | null;
 }
 
 export interface Studio {
-  /** Point at a new mapping in the library, and say what to do with it. */
+  /** Point at a mapping just created. */
   welcomeItem(item: Item): void;
 }
 
-export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () => void): Studio {
+/** How long "Removed … Undo" stays, in ms. */
+const UNDO_TIME = 8000;
+
+export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   const sceneName = byId<HTMLInputElement>('scene-name');
   const tag = byId('instrument-tag');
-  const save = byId<HTMLButtonElement>('save');
-  const leave = byId<HTMLButtonElement>('leave');
   const status = byId('status');
   const statusText = byId('status-text');
   const statusAction = byId<HTMLButtonElement>('status-action');
-  const presetBox = byId('presets');
-  const bodyState = byId('body-state');
-  const bodyNote = byId('body-note');
-  const libraryList = byId<HTMLOListElement>('library-list');
-  const libraryEmpty = byId('library-empty');
   const sceneList = byId<HTMLOListElement>('scene-list');
   const sceneEmpty = byId('scene-empty');
-  const sceneCount = byId('scene-count');
-  const sceneZone = byId('scene');
-  const libraryZone = byId('library');
   const suggestionsBox = byId('suggestions');
   const suggestionsH = byId('suggestions-h');
   const suggestionList = byId('suggestion-list');
   const instrumentStatus = byId('instrument-status');
-  const coach = byId('coach');
+  const toast = byId('toast');
+  const toastText = byId('toast-text');
+  const toastUndo = byId<HTMLButtonElement>('toast-undo');
   const newMapping = byId<HTMLButtonElement>('new-mapping');
 
   /** Lines that are open, by item id, so a redraw keeps them open. */
   const open = new Set<string>();
   let views: LineView[] = [];
-  let coachFor: string | null = null;
-  let everPlaced = false;
+
+  mountVisualizer(player, byId<HTMLCanvasElement>('visualizer'), byId('visual-empty'));
 
   // ---------------------------------------------------------------- header
 
   player.on('base', (base) => {
     if (document.activeElement !== sceneName) sceneName.value = base.name;
-    tag.textContent = player.label;
+    // Layers is what every new Scene uses: name only the example instruments.
+    tag.textContent = player.isLayers ? '' : player.label;
   });
   sceneName.addEventListener('input', () => player.rename(sceneName.value.trim() || 'My Scene'));
-  save.addEventListener('click', () => {
-    player.download().catch((err: unknown) => {
-      instrumentStatus.dataset.tone = 'error';
-      instrumentStatus.textContent = `The Scene could not be saved: ${err instanceof Error ? err.message : String(err)}`;
-    });
-  });
-  leave.addEventListener('click', () => {
-    player.close();
-    onLeave();
-  });
   newMapping.addEventListener('click', () => creator.open());
 
   // ---------------------------------------------------------------- status
@@ -90,11 +86,6 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     statusAction.hidden = !view.action;
     statusAction.textContent = view.actionLabel;
     statusAction.dataset.action = view.action ?? '';
-    const demo = s.source === 'demo';
-    bodyNote.textContent = demo
-      ? 'These change the demo body inside this page.'
-      : 'These change SimData itself, for every page and phone connected to it.';
-    for (const b of presetBox.querySelectorAll('button')) b.disabled = s.connection !== 'live';
   };
   statusAction.addEventListener('click', () => {
     const action = statusAction.dataset.action;
@@ -105,136 +96,51 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
   player.on('status', renderStatus);
   renderStatus(player.bio.status);
 
-  // ---------------------------------------------------------------- body
-
-  const presetButtons = PRESETS.map((preset) => {
-    const b = h('button', { type: 'button', class: 'preset', attrs: { 'aria-pressed': 'false', 'data-preset': preset } }, h('span', { class: 'preset-dot', attrs: { 'aria-hidden': 'true' } }), MOOD_LABELS[preset]);
-    b.addEventListener('click', () => player.setPreset(preset));
-    presetBox.append(b);
-    return { preset, b };
-  });
-
-  setInterval(() => {
-    const active = currentPreset(player.bio);
-    for (const { preset, b } of presetButtons) b.setAttribute('aria-pressed', String(preset === active));
-    const frame = player.bio.frame;
-    bodyState.textContent = frame ? `Now: ${frame.state}` : '';
-  }, 300);
-
   // ---------------------------------------------------------------- lines
 
-  function detail(item: Item): HTMLElement {
+  /** What an open line shows: the sliders of a signal, the sound of a layer. Null when there is nothing to change. */
+  function detail(item: Item, view: Pick<LineView, 'part'>): HTMLElement | null {
     const box = h('div', { class: 'line-detail' });
-    const labels = soundLabels(player);
-    const inst = player.instrument;
-    const fromId = nextId('d-from');
-    const toId = nextId('d-to');
+    const layer = player.isLayers ? layerOptions(player, item) : null;
 
     if (item.kind === 'signal') {
       const m = item.mapping;
-      const from = select(SIGNAL_OPTIONS, m.from, { id: fromId });
-      from.addEventListener('change', () => player.update(item.id, { from: from.value as ReadableName }));
-      const layer = player.isLayers ? layerFields(player, item, toId) : null;
-      let toField: HTMLElement;
-      if (layer) {
-        toField = layer.sound;
-      } else {
-        const inputs = (inst?.inputs ?? []).map((i) => ({ value: i.name, label: labels.inputs.get(i.name) ?? i.name }));
-        if (!inputs.some((i) => i.value === m.to)) inputs.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
-        const to = select(inputs, m.to, { id: toId });
-        to.addEventListener('change', () => player.update(item.id, { to: to.value }));
-        toField = h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Sound' }), to);
-      }
-
-      const [lo, hi] = m.inRange ?? [0, 1];
-      const loId = nextId('d-lo');
-      const hiId = nextId('d-hi');
-      const loIn = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(lo), id: loId });
-      const hiIn = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(hi), id: hiId });
-      const rangeOut = h('output', { class: 'value', textContent: `${lo.toFixed(2)} – ${hi.toFixed(2)}` });
-      const setRange = (end: 0 | 1) => {
-        let a = Number(loIn.value);
-        let b = Number(hiIn.value);
-        if (a > b) {
-          if (end === 0) b = a;
-          else a = b;
-          loIn.value = String(a);
-          hiIn.value = String(b);
-        }
-        rangeOut.textContent = `${a.toFixed(2)} – ${b.toFixed(2)}`;
-        player.update(item.id, { inRange: [a, b] } as Partial<Mapping>, false);
-      };
-      loIn.addEventListener('input', () => setRange(0));
-      hiIn.addEventListener('input', () => setRange(1));
-
-      const curveId = nextId('d-curve');
-      const curve = select(CURVES.map((c) => ({ value: c.value, label: c.label })), m.curve ?? 'linear', { id: curveId });
-      curve.addEventListener('change', () => player.update(item.id, { curve: curve.value as Curve } as Partial<Mapping>, false));
-
-      const flipId = nextId('d-flip');
-      const flip = h('input', { type: 'checkbox', id: flipId, checked: !!m.invert });
-      flip.addEventListener('change', () => player.update(item.id, { invert: flip.checked } as Partial<Mapping>, false));
+      // One slider, two ends: the part of the signal this mapping uses.
+      const partLabelId = nextId('d-part');
+      // In a Layers Scene the part is a window: outside it, the layer is silent (outside.ts).
+      const part = partSlider(m.inRange ?? [0, 1], 'Part of the signal', (inRange) =>
+        player.update(item.id, { inRange, ...(player.isLayers ? OUTSIDE_OFF : {}) } as Partial<Mapping>, false),
+      );
+      part.el.setAttribute('aria-labelledby', partLabelId);
+      view.part = part;
 
       const smoothId = nextId('d-smooth');
-      const smooth = h('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(m.smoothing ?? 0), id: smoothId });
-      const smoothOut = h('output', { class: 'value', textContent: `${(m.smoothing ?? 0).toFixed(1)} s` });
+      const smooth = filledRange(h('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(m.smoothing ?? 0), id: smoothId }));
+      const smoothOut = h('output', { class: 'value', attrs: { for: smoothId }, textContent: seconds(m.smoothing ?? 0) });
       smooth.addEventListener('input', () => {
-        smoothOut.textContent = `${Number(smooth.value).toFixed(1)} s`;
+        smoothOut.textContent = seconds(Number(smooth.value));
         player.update(item.id, { smoothing: Number(smooth.value) } as Partial<Mapping>, false);
       });
 
+      const flipId = nextId('d-flip');
+      const flip = h('input', { type: 'checkbox', class: 'toggle', id: flipId, checked: !!m.invert, attrs: { role: 'switch' } });
+      flip.addEventListener('change', () => player.update(item.id, { invert: flip.checked } as Partial<Mapping>, false));
+
       box.append(
-        h('div', { class: 'detail-pair' },
-          h('div', { class: 'field' }, h('label', { htmlFor: fromId, textContent: 'Body' }), from),
-          h('span', { class: 'arrow', attrs: { 'aria-hidden': 'true' }, textContent: '→' }),
-          toField,
-        ),
-        layer?.options ?? '',
-        h('p', { class: 'note warn', textContent: FOCUS_WARNING, hidden: m.from !== 'focus' }),
+        m.from === 'focus' ? h('p', { class: 'line-note warn', textContent: FOCUS_WARNING }) : '',
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Part of the signal to use ', rangeOut),
-          h('div', { class: 'range-pair' },
-            h('label', { htmlFor: loId, class: 'small-label', textContent: 'From' }), loIn,
-            h('label', { htmlFor: hiId, class: 'small-label', textContent: 'To' }), hiIn,
-          ),
+          // The part's value ("20% to 90%") sits beside its label, like the other sliders.
+          h('div', { class: 'slider-head' }, h('span', { class: 'field-label', id: partLabelId, textContent: 'Part of the signal' }), part.el.querySelector('output')),
+          part.el,
         ),
-        h('div', { class: 'detail-row' },
-          h('div', { class: 'field' }, h('label', { htmlFor: curveId, textContent: 'Shape' }), curve),
-          h('div', { class: 'field check' }, flip, h('label', { htmlFor: flipId, textContent: 'Flip (high becomes low)' })),
-        ),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, h('label', { htmlFor: smoothId, textContent: 'Smoothing ' }), smoothOut), smooth),
-      );
-    } else {
-      const m = item.mapping;
-      const from = select(EVENT_OPTIONS, m.from, { id: fromId });
-      from.addEventListener('change', () => player.update(item.id, { from: from.value as EventName }));
-      const layer = player.isLayers ? layerFields(player, item, toId) : null;
-      let toField: HTMLElement;
-      if (layer) {
-        toField = layer.sound;
-      } else {
-        const triggers = (inst?.triggers ?? []).map((t) => ({ value: t.name, label: labels.triggers.get(t.name) ?? t.name }));
-        if (!triggers.some((t) => t.value === m.to)) triggers.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
-        const to = select(triggers, m.to, { id: toId });
-        to.addEventListener('change', () => player.update(item.id, { to: to.value }));
-        toField = h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Plays' }), to);
-      }
-      box.append(
-        h('div', { class: 'detail-pair' },
-          h('div', { class: 'field' }, h('label', { htmlFor: fromId, textContent: 'Body event' }), from),
-          h('span', { class: 'arrow', attrs: { 'aria-hidden': 'true' }, textContent: '→' }),
-          toField,
-        ),
-        layer?.options ?? '',
+        h('div', { class: 'field' }, h('div', { class: 'slider-head' }, h('label', { htmlFor: smoothId, textContent: 'Smoothing' }), smoothOut), smooth),
+        h('div', { class: 'field field-inline' }, h('label', { htmlFor: flipId, textContent: 'Flip: high becomes low' }), flip),
       );
     }
-
-    const del = h('button', { type: 'button', class: 'button quiet danger', textContent: 'Delete mapping' });
-    del.addEventListener('click', () => {
-      open.delete(item.id);
-      player.remove(item.id);
-    });
-    box.append(h('div', { class: 'detail-foot' }, del));
+    if (layer) box.append(layer);
+    if (!box.childElementCount) return null;
+    const listen = player.isLayers ? listenButton(player, item) : null;
+    if (listen) box.append(h('div', { class: 'line-foot' }, listen));
     return box;
   }
 
@@ -242,123 +148,177 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     const name = itemName(item, soundLabels(player));
     const isOpen = open.has(item.id);
     const detailId = nextId('detail');
-    const fill = h('span', { class: 'fill' });
-    const toggle = h(
+    const level = h('span', { class: 'line-level', attrs: { 'aria-hidden': 'true' } });
+    const view: LineView = { item, el: h('li'), level, part: null };
+    const body = isOpen ? detail(item, view) : null;
+    // A line opens only when it has something to change (an example instrument's event has nothing).
+    const canOpen = item.kind === 'signal' || player.isLayers;
+    const title = h('span', { class: 'line-title', textContent: name });
+    const toggle = canOpen
+      ? h('button', { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } }, title)
+      : h('span', { class: 'line-name' }, title);
+    const mute = h(
       'button',
-      { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } },
-      h('span', { class: 'line-title', textContent: name }),
-      h('span', { class: 'line-kind', textContent: item.kind === 'signal' ? 'signal' : 'event' }),
+      {
+        type: 'button',
+        class: 'icon-button line-action mute',
+        title: item.on ? 'Mute' : 'Unmute',
+        attrs: { 'aria-pressed': String(!item.on), 'aria-label': `Mute ${name}` },
+      },
+      speakerIcon(item.on),
     );
-    const move = h('button', {
-      type: 'button',
-      class: `move ${item.inScene ? 'move-out' : 'move-in'}`,
-      textContent: item.inScene ? 'Remove' : 'Add',
-      attrs: { 'aria-label': item.inScene ? `Take ${name} out of the Scene` : `Add ${name} to the Scene` },
-    });
-    const grip = h(
-      'span',
-      { class: 'grip', title: 'Drag', attrs: { 'aria-hidden': 'true' } },
-      h('span'), h('span'), h('span'), h('span'), h('span'), h('span'),
+    const remove = h(
+      'button',
+      { type: 'button', class: 'icon-button line-action remove', title: 'Remove', attrs: { 'aria-label': `Remove ${name}` } },
+      svg('M7 7l10 10M17 7L7 17'),
     );
-    const meter = h('span', { class: `meter ${item.kind === 'event' ? 'meter-event' : ''}`, attrs: { 'aria-hidden': 'true' } }, fill);
-    const row = h('div', { class: 'line-row' }, grip, h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(item.mapping.from) } }), toggle, meter, move);
-    const body = isOpen ? detail(item) : null;
+    // A small pencil after the name renames the mapping (shown on hover, always on touch screens).
+    const rename = h(
+      'button',
+      { type: 'button', class: 'icon-button line-rename', title: 'Rename', attrs: { 'aria-label': `Rename ${name}` } },
+      svg('M5 19h3.5L18 9.5 14.5 6 5 15.5V19z', 'M13 7.5l3.5 3.5'),
+    );
+    // The empty part of the row opens the line too, like its name.
+    const space = h('span', { class: 'line-space', attrs: { 'aria-hidden': 'true' } });
+    const row = h('div', { class: 'line-row' }, level, toggle, rename, space, h('span', { class: 'line-actions' }, mute, remove));
     if (body) body.id = detailId;
-    const el = h('li', { class: `line${item.inScene ? ' playing' : ''}${isOpen ? ' open' : ''}`, attrs: { 'data-id': item.id } }, row, body);
+    view.el = h('li', { class: `line${item.on ? '' : ' muted'}${isOpen ? ' open' : ''}`, attrs: { 'data-id': item.id } }, row, body);
 
-    toggle.addEventListener('click', () => {
-      if (open.has(item.id)) open.delete(item.id);
-      else open.add(item.id);
-      render();
-      // The line was drawn again: keep keyboard focus on its name.
-      document.querySelector<HTMLElement>(`.line[data-id="${item.id}"] .line-name`)?.focus();
-    });
-    move.addEventListener('click', () => place(item.id, !item.inScene));
-    return { item, el, fill };
-  }
-
-  function place(id: string, inScene: boolean, before?: string) {
-    player.place(id, inScene, before);
-    if (inScene) {
-      // Placing any mapping is the lesson the coach teaches: it can go.
-      everPlaced = true;
-      hideCoach();
-    }
-    // Keep keyboard focus on the moved line.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.line[data-id="${id}"] .move`)?.focus({ preventScroll: true }));
-  }
-
-  function renderLayerSuggestions() {
-    const list = layerSuggestions(player.items, player.layers, player.library).slice(0, 6);
-    suggestionsBox.hidden = !list.length || !player.instrument;
-    if (suggestionsBox.hidden) return;
-    suggestionsH.textContent = 'Suggested layers';
-    suggestionList.replaceChildren();
-    for (const s of list) {
-      const from = BODY_SIGNALS.find((c) => c.name === s.mapping.from) ?? BODY_EVENTS.find((c) => c.name === s.mapping.from);
-      const name = `${from?.label ?? s.mapping.from} → ${s.layer.name}`;
-      const why = s.layer.play === 'hold' ? `${from?.label ?? s.mapping.from} sets how loud it is.` : `Plays on each ${(from?.label ?? s.mapping.from).toLowerCase()}.`;
-      const add = h('button', { type: 'button', class: 'button small', textContent: 'Create', attrs: { 'aria-label': `Create ${name}` } });
-      add.addEventListener('click', () => {
-        const item = player.createLayer(s.kind, s.mapping.from, s.layer, s.mapping as Partial<Mapping>);
-        welcomeItem(item);
+    if (toggle instanceof HTMLButtonElement) {
+      toggle.addEventListener('click', () => {
+        if (open.has(item.id)) open.delete(item.id);
+        else open.add(item.id);
+        render();
+        // The line was drawn again: keep keyboard focus on its name.
+        focusLine(item.id, '.line-name');
       });
-      suggestionList.append(
-        h('li', { class: 'suggestion' },
-          h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(s.mapping.from) } }),
-          h('span', { class: 'suggestion-text' }, h('span', { class: 'suggestion-name', textContent: name }), h('span', { class: 'suggestion-why', textContent: why })),
-          add,
-        ),
-      );
     }
+    if (toggle instanceof HTMLButtonElement) space.addEventListener('click', () => toggle.click());
+    rename.addEventListener('click', () => startRename(item, toggle, [rename, space]));
+    mute.addEventListener('click', () => {
+      player.setOn(item.id, !item.on);
+      focusLine(item.id, '.mute');
+    });
+    remove.addEventListener('click', () => removeItem(item, name));
+    return view;
+  }
+
+  /**
+   * Rename a mapping in place: its name becomes a text field. Enter or leaving
+   * the field keeps the new name, Escape keeps the old one. An empty name (or
+   * the made one) goes back to "Calm → Warm pad".
+   */
+  function startRename(item: Item, nameEl: HTMLElement, hide: HTMLElement[]) {
+    const made = madeName(item, soundLabels(player));
+    const own = ownName(item.mapping);
+    const input = h('input', {
+      type: 'text',
+      class: 'line-rename-input',
+      value: own ?? made,
+      placeholder: made,
+      maxLength: 60,
+      attrs: { 'aria-label': 'Name of this mapping', autocomplete: 'off', enterkeyhint: 'done' },
+    });
+    nameEl.replaceWith(input);
+    for (const el of hide) el.hidden = true;
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (keep: boolean) => {
+      if (done) return;
+      done = true;
+      const text = input.value.trim();
+      const next = keep && text && text !== made ? text : keep ? undefined : own;
+      if (next !== own) player.update(item.id, { name: next } as unknown as Partial<Mapping>);
+      else render();
+      focusLine(item.id, '.line-rename');
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
+  }
+
+  function focusLine(id: string, part: string) {
+    document.querySelector<HTMLElement>(`.line[data-id="${id}"] ${part}`)?.focus({ preventScroll: true });
+  }
+
+  function removeItem(item: Item, name: string) {
+    const at = player.items.findIndex((i) => i.id === item.id);
+    open.delete(item.id);
+    const before = player.remove(item.id);
+    // Keep keyboard focus in the list: the next line, or New mapping.
+    const next = player.items[Math.min(at, player.items.length - 1)];
+    if (next) focusLine(next.id, '.mute');
+    else newMapping.focus({ preventScroll: true });
+    if (before) showUndo(`Removed “${name}”.`, before);
+  }
+
+  // ---------------------------------------------------------------- undo
+
+  let undoTimer: ReturnType<typeof setTimeout> | null = null;
+  let undoSnapshot: Snapshot | null = null;
+
+  function showUndo(text: string, snapshot: Snapshot) {
+    undoSnapshot = snapshot;
+    toastText.textContent = text;
+    toast.hidden = false;
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, UNDO_TIME);
+  }
+
+  function hideUndo() {
+    undoSnapshot = null;
+    toast.hidden = true;
+  }
+
+  toastUndo.addEventListener('click', () => {
+    if (undoSnapshot) player.restore(undoSnapshot);
+    hideUndo();
+  });
+
+  // ---------------------------------------------------------------- suggestions
+
+  /** Suggestions: a name and Add. At most four, so the list stays short. */
+  function suggestionRow(name: string, onAdd: () => void): HTMLLIElement {
+    const add = h('button', { type: 'button', class: 'text-button', textContent: 'Add', attrs: { 'aria-label': `Add ${name}` } });
+    add.addEventListener('click', onAdd);
+    return h('li', { class: 'suggestion' }, h('span', { class: 'suggestion-name', textContent: name }), add);
   }
 
   function renderSuggestions() {
-    if (player.isLayers) return renderLayerSuggestions();
-    const rec = player.recommended;
-    const list = rec ? suggestions(rec, player.items) : [];
-    suggestionsBox.hidden = !list.length || !player.instrument;
-    if (suggestionsBox.hidden) return;
-    suggestionsH.textContent = `Suggested for ${player.definition?.label ?? 'this instrument'}`;
     suggestionList.replaceChildren();
-    const labels = soundLabels(player);
-    const inst = player.instrument;
-    for (const s of list) {
-      const name = itemName(s, labels);
-      const target = s.kind === 'signal' ? inst?.inputs.find((i) => i.name === s.mapping.to) : inst?.triggers.find((t) => t.name === s.mapping.to);
-      const add = h('button', { type: 'button', class: 'button small', textContent: 'Create', attrs: { 'aria-label': `Create ${name}` } });
-      add.addEventListener('click', () => {
-        const item = player.create(s.kind, s.mapping.from, s.mapping.to);
-        welcomeItem(item);
-      });
-      suggestionList.append(
-        h('li', { class: 'suggestion' },
-          h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(s.mapping.from) } }),
-          h('span', { class: 'suggestion-text' }, h('span', { class: 'suggestion-name', textContent: name }), target?.description ? h('span', { class: 'suggestion-why', textContent: target.description }) : null),
-          add,
-        ),
-      );
+    if (player.isLayers) {
+      for (const s of layerSuggestions(player.items, player.layers, player.library).slice(0, MAX_SUGGESTIONS)) {
+        const name = `${bodyChoice(s.mapping.from)?.label ?? s.mapping.from} → ${s.layer.name}`;
+        suggestionList.append(suggestionRow(name, () => welcomeItem(player.createLayer(s.kind, s.mapping.from, s.layer, s.mapping as Partial<Mapping>))));
+      }
+    } else {
+      const rec = player.recommended;
+      const labels = soundLabels(player);
+      for (const s of (rec ? suggestions(rec, player.items) : []).slice(0, MAX_SUGGESTIONS)) {
+        suggestionList.append(suggestionRow(itemName(s, labels), () => welcomeItem(player.create(s.kind, s.mapping.from, s.mapping.to))));
+      }
     }
+    suggestionsH.textContent = 'Suggestions';
+    suggestionsBox.hidden = !suggestionList.childElementCount || !player.instrument;
   }
+
+  // ---------------------------------------------------------------- render
 
   function render() {
     const items = player.items;
     for (const id of [...open]) if (!items.some((i) => i.id === id)) open.delete(id);
-    views = items.map(line);
-    const inLibrary = views.filter((v) => !v.item.inScene);
-    const inScene = views.filter((v) => v.item.inScene);
-    libraryList.replaceChildren(...inLibrary.map((v) => v.el));
-    sceneList.replaceChildren(...inScene.map((v) => v.el));
-    libraryEmpty.hidden = items.length > 0;
-    libraryEmpty.textContent = 'No mappings yet. Create your first one, or start from a suggestion below.';
-    if (items.length && !inLibrary.length) {
-      libraryEmpty.hidden = false;
-      libraryEmpty.textContent = 'Everything is in the Scene. Create another mapping to add more.';
-    }
-    sceneEmpty.hidden = inScene.length > 0;
-    sceneCount.textContent = inScene.length ? `${inScene.length} playing` : 'silent';
-    sceneZone.classList.toggle('has-items', inScene.length > 0);
-    if (coachFor && !items.some((i) => i.id === coachFor && !i.inScene)) hideCoach();
+    // A layer's modulations show inside its line, not as lines of their own.
+    views = items.filter((i) => !(player.isLayers && isModulation(i))).map(line);
+    sceneList.replaceChildren(...views.map((v) => v.el));
+    sceneEmpty.hidden = items.length > 0;
     renderSuggestions();
   }
 
@@ -370,33 +330,17 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
   player.on('instrument', (s) => {
     instrumentStatus.dataset.tone = s.error ? 'error' : '';
     instrumentStatus.textContent = s.error ?? (s.loading ? 'Loading the instrument…' : '');
-    tag.textContent = player.label;
+    tag.textContent = player.isLayers ? '' : player.label;
     render();
   });
 
   player.on('sounds', () => render());
 
-  enableDrag({
-    zones: [sceneZone, libraryZone],
-    onDrop: (id, zone, before) => place(id, zone === 'scene', before),
-  });
-
-  // ---------------------------------------------------------------- coach
-
   function welcomeItem(item: Item) {
     const el = document.querySelector<HTMLElement>(`.line[data-id="${item.id}"]`);
     el?.classList.add('fresh');
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    el?.querySelector<HTMLElement>('.move')?.focus({ preventScroll: true });
-    if (everPlaced && player.items.some((i) => i.inScene)) return;
-    coachFor = item.id;
-    coach.hidden = false;
-    coach.textContent = `Drag “${itemName(item, soundLabels(player))}” into the Scene to hear it, or press Add.`;
-  }
-
-  function hideCoach() {
-    coachFor = null;
-    coach.hidden = true;
+    el?.querySelector<HTMLElement>('button.line-name, .mute')?.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- meters
@@ -412,9 +356,9 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
         setTimeout(() => {
           for (const v of views) {
             if (v.item.kind !== 'event' || v.item.mapping.from !== name) continue;
-            v.fill.classList.remove('on');
-            void v.fill.offsetWidth;
-            v.fill.classList.add('on');
+            v.level.classList.remove('on');
+            void v.level.offsetWidth;
+            v.level.classList.add('on');
           }
         }, delay);
       }),
@@ -433,13 +377,36 @@ export function mountStudio(player: SimplePlayer, creator: Creator, onLeave: () 
     for (const v of views) {
       if (v.item.kind !== 'signal') continue;
       const m = v.item.mapping;
-      const sent = mapValue(bio.n(m.from), m);
-      v.fill.style.transform = `scaleX(${Number.isFinite(sent) ? Math.min(1, Math.max(0, sent)) : 0})`;
+      const raw = bio.n(m.from);
+      const sent = sentValue(raw, m);
+      v.level.style.transform = `scaleX(${Number.isFinite(sent) ? Math.min(1, Math.max(0, sent)) : 0})`;
       v.el.classList.toggle('lost', !!bio.lost(sourceOf(m.from)));
+      v.part?.setNow(raw);
     }
   };
   requestAnimationFrame(draw);
 
   render();
   return { welcomeItem };
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svg(...paths: string[]): SVGSVGElement {
+  const el = document.createElementNS(SVG_NS, 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    el.append(p);
+  }
+  return el;
+}
+
+/** A speaker; crossed out when muted. */
+function speakerIcon(on: boolean): SVGSVGElement {
+  const icon = svg('M4 9h4l5-4v14l-5-4H4z', on ? 'M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5');
+  icon.classList.add('speaker');
+  return icon;
 }

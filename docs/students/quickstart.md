@@ -48,38 +48,40 @@ No Terminal? Try to open SimData once and click **Done**. Then open System Setti
 
 ## 3. Build your first Scene
 
-The player opens on its **Simple** view. A Scene is your set of mappings: each mapping connects one part of the body to one part of the sound.
+A Scene is your set of mappings: each mapping connects one part of the body to one part of the sound. At the top right: the four body states and a circle that opens the menu. At the bottom: your Scene's name and **Save Scene**.
 
 1. Click **New Scene**. This also starts the sound: browsers only play sound after a click or a tap. Made a Scene before? Click **Upload a Scene** instead, or **Continue**.
-2. Choose **Mood Pad**. Your Scene starts empty, so you hear nothing yet.
-3. The dot at the top says **Live**. If it says **No SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Click **Use the demo body** to use a fake body for now.
-4. Click **New mapping**. Choose **Breath** (a part of the body), then **Swell** (what it changes in the sound), and click **Create mapping**. Your mapping **Breath → Swell** goes to the **Library**.
-5. Drag **Breath → Swell** into the **Scene**, or press **Add**. Now the pad swells as the lungs fill. Only what is in the Scene plays.
-6. Under **Suggested for Mood Pad**, click **Create** next to **Calm → Mood**, then drag it into the Scene. Now calm turns the harmony from minor and tense to major and open.
-7. In **Body**, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
-8. Change a mapping: click its name to open it. Change **Body** to another signal, or try **Flip** and another **Shape**. To silence a mapping without losing it, drag it back to the Library or press **Remove**.
-9. Save your Scene: click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload**, then **Upload a Scene**.
+2. Your Scene starts empty, so you hear nothing yet.
+3. The circle at the top right is black: SimData is live. If it stays grey and the player says **Can't reach SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Click **Use the demo body** to use a fake body for now.
+4. Click **New mapping**. On the right, the window shows how each part of the body arrives right now. Keep **Signal**, choose **Breath** (a part of the body), then **Warm pad** (a sound). You hear it straight away: the pad gets louder as the lungs fill (**Pause** stops it while you choose). Click **Create**: **Breath → Warm pad** joins your **Scene** and keeps playing. The **Visualizer** on the right draws the breath and what the sound gets. To use your own WAV or MP3 files, click **Add your sounds** in the same window.
+5. Under **Suggestions**, click **Add** next to **Heartbeat → Soft thump**. Now a soft thump plays on each heartbeat.
+6. At the top right, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
+7. Change a mapping: click its name to open it. Drag the two ends of **Part of the signal** to use only part of it (the sound plays only while the signal is inside that part), set its **Smoothing**, or turn on **Flip**. Move **Note** to make the sound higher or lower; for an event, choose which note it plays **Each time**. Under **Also changes**, press **+ Pitch**, **+ Brightness**, **+ Pan** or **+ Space** so the same signal also bends the sound's pitch, opens or muffles it, moves it left to right, or sends it into a room; its **Amount** slider sets how far. (On an event, choose which signal moves it.) To use another part of the body or another sound, remove the mapping and create a new one.
+8. Press the speaker on a mapping's line to mute it (it stays in your Scene, silent), or the cross to remove it. To rename it, point at its name and press the pencil (on a phone the pencil is always there).
+9. Save your Scene: click **Save Scene** at the bottom right. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload** at the bottom left, then **Upload a Scene**.
 
 The **Body** buttons change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
 
-<!-- screenshot: the player on a laptop, Mood Pad with Breath → Swell and Calm → Mood in the Scene -->
+<!-- screenshot: the player on a laptop, with Breath → Warm pad and Heartbeat → Soft thump in the Scene -->
 
-### The Advanced view
+### Hear a signal get lost
 
-Click **Advanced** at the top to see every control on one page: all signals as live bars, ranges and curves for each mapping, the SimData address, the **Demo** switch and buttons to test Signal lost. Try it: in **SimData controls**, press **Pause SimData**. The sound fades out over about 2 seconds and the heartbeat stops. Press **Play SimData** and it comes back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
+Pause SimData in its own window. The player says **SimData is paused**: the sound fades out over about 2 seconds and the heartbeat stops. Press **Play** in the player and it comes back. Then make a sensor detach in SimData: the brain waves and the skin go quiet, breath and heart keep going. Press **Reattach sensor** in the player to fix it. See [Signal lost](glossary.md#signal-lost).
 
-A Scene file opens in both views. Each view keeps its own Scene in the browser.
+### The built-in sounds
 
-### The four instruments
-
-| Instrument | What you hear | Suggested mappings |
+| Sound | What you hear | Good for |
 |---|---|---|
-| **Heart & Breath** | A soft lub-dub on each heartbeat and a breath drone. | breath → breath, calm → warmth, coherence → pulse; heartbeat → beat |
-| **Band Choir** | Six voices, one for each EEG band, from deep (delta) to high (gamma). The stronger the band, the louder its voice. | each band → its own voice, calm → air; state.change → shimmer |
-| **Mood Pad** | A warm chord pad. Calm moves it from minor and tense to major and open. A new chord on each breath out. | calm → mood, focus → brightness, breath → swell; breath.out → chord |
-| **Drone Pack** | Four looping layers in D (sub, body, air, tension) and a gust on each EDA burst. | theta → sub, calm → body, coherence → air, beta → tension; eda.burst → eda.burst |
+| **Soft tone** | A round, organ-like note that holds. | a signal |
+| **Warm pad** | A wide, slowly moving chord tone that holds. | a signal |
+| **Airy breath** | Soft noise with a pitch, like wind. | a signal |
+| **Pluck** | A short plucked string. | an event |
+| **Bell** | A ringing bell. | an event |
+| **Soft thump** | A low, soft drum hit. | an event |
 
-**About focus:** focus measures activation, not good concentration. It is highest under Stress and lowest in Drowsiness. So in Mood Pad, Stress sounds the brightest.
+A signal holds its sound and sets how loud it is. An event plays its sound once each time it happens.
+
+**About focus:** focus measures activation, not good concentration. It is highest under Stress and lowest in Drowsiness. So a sound driven by focus is loudest under Stress.
 
 ## 4. On your phone
 

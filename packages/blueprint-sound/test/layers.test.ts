@@ -228,9 +228,9 @@ describe('Layers instrument', () => {
     return { fake, ctx, inst, library };
   }
 
-  it('has one input per hold layer and one trigger per once layer', async () => {
+  it('has one volume input per hold layer and one trigger per once layer', async () => {
     const { inst } = await make(0.1);
-    expect(inst.inputs.map((i) => [i.name, i.label, i.default])).toEqual([['drone', 'Drone', 0]]);
+    expect(inst.inputs.filter((i) => !i.name.includes('.')).map((i) => [i.name, i.label, i.default])).toEqual([['drone', 'Drone', 0]]);
     expect(inst.triggers.map((t) => [t.name, t.label])).toEqual([['bell', 'Bell']]);
   });
 
@@ -270,10 +270,10 @@ describe('Layers instrument', () => {
   it('changes layers live and reports sounds it cannot find', async () => {
     const { inst } = await make(0.5);
     await inst.setLayers([...layers, { id: 'rain', name: 'Rain', sound: { file: 'rain.wav' }, play: 'hold' }]);
-    expect(inst.inputs.map((i) => i.name)).toEqual(['drone', 'rain']);
+    expect(inst.inputs.filter((i) => !i.name.includes('.')).map((i) => i.name)).toEqual(['drone', 'rain']);
     expect(inst.problems.get('rain')).toMatch('"rain.wav" is not here');
     await inst.setLayers([layers[1]!]);
-    expect(inst.inputs).toEqual([]);
+    expect(inst.inputs.map((i) => i.name)).toEqual(['bell.pitch', 'bell.brightness', 'bell.pan', 'bell.space']);
     expect(inst.problems.size).toBe(0);
   });
 });
@@ -369,7 +369,7 @@ describe('Layers Scenes', () => {
     // A Scene with one more layer: the instrument gets it, and its mapping runs.
     const pad: Layer = { id: 'pad', name: 'Pad', sound: { tone: 'pad' }, play: 'hold' };
     playing.runner.update({ ...opened.scene, layers: [...opened.scene.layers, pad], mappings: [...opened.scene.mappings, { from: 'focus', to: 'pad' }] } as never);
-    expect(playing.instrument.inputs.map((i) => i.name)).toEqual(['rain', 'pad']);
+    expect(playing.instrument.inputs.filter((i) => !i.name.includes('.')).map((i) => i.name)).toEqual(['rain', 'pad']);
     bio.tick({ calm: 0.5, focus: 0.3 });
     expect(set).toHaveBeenCalledWith('pad', 0.3, expect.any(Number));
     playing.stop();

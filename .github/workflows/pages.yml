@@ -3,9 +3,9 @@ name: Pages
 # Builds the site (landing page, player, bridge page, student docs) and
 # deploys it to https://ecal-dxd.github.io/blueprint-sound/.
 #
-# GitHub Pages on a free plan needs a public repository. Until Martial makes
-# the repository public and sets Settings → Pages → Source to "GitHub Actions"
-# (docs/release.md), the build job runs and the deploy job is skipped.
+# GitHub Pages on a free plan needs a public repository: while the repository
+# is private, the build job runs and the deploy job is skipped. Pages is on
+# (Settings → Pages → Source: GitHub Actions) since 11 December 2026.
 # On pull requests only the build job runs: a dry run of the deployment, whose
 # "github-pages" artifact holds the site as it would go live.
 

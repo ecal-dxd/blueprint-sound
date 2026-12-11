@@ -1,12 +1,11 @@
 // The Simple view's state: one Bio (SimData or the demo body), the page audio,
 // one instrument, and the mappings the student made (items). It runs them
-// with the same engine as the Advanced view (runScene) and tells the UI
-// about changes.
+// with the package's own engine (runScene) and tells the UI about changes.
 //
 // An empty Scene is silent: a gate after the instrument stays closed until a
-// mapping sits in the Scene area. (Without mappings, an instrument plays its
-// inputs' defaults: the Advanced view lets you hear that on purpose.)
-// startAudio is not in ./toolkit.ts (the Advanced view uses tapToStart); T02 is on main, so take it from the package.
+// mapping plays (one that is not muted). (Without mappings, an instrument
+// plays its inputs' defaults, which a student's own page may want.)
+// startAudio is not in ../toolkit.ts; T02 is on main, so take it from the package.
 import { startAudio } from 'blueprint-sound';
 import type {
   AudioKit,
@@ -18,11 +17,11 @@ import type {
   LoadedPackRef,
   Mapping,
   PresetKey,
+  ReadableName,
   Scene,
   SceneRunner,
 } from 'blueprint-sound';
 import { connect, downloadScene, instruments, loadPack, loadSceneFile, parseScene, runScene } from '../toolkit.js';
-import { STARTER_PACK_PATH } from '../player.js';
 import { defaultSceneFor } from '../logic/scene-edit.js';
 import { demoFromQuery } from '../logic/prefs.js';
 import {
@@ -37,6 +36,7 @@ import {
   SoundLibrary,
   type AddResult,
   type Layer,
+  type LayerParam,
   type LayersInstrument,
   type LayersScene,
   type ScaleName,
@@ -45,7 +45,19 @@ import {
   LAYERS_OUTPUT_GAIN,
   playNote,
 } from './layers-kit.js';
-import { addLayer, isLayers, LAYERS_LABEL, layersOf, newLayersScene, prune, type LayersBase } from './layers.js';
+import {
+  addLayer,
+  isLayers,
+  LAYERS_LABEL,
+  layersOf,
+  modulationsOf,
+  newLayersScene,
+  newModulation,
+  prune,
+  pruneModulations,
+  type LayersBase,
+} from './layers.js';
+import { withWindows } from './outside.js';
 import {
   baseOf,
   createItem,
@@ -58,6 +70,9 @@ import {
   type Kind,
   type SceneBase,
 } from './items.js';
+
+/** Where the starter pack sits next to the player page (build/starter-pack.ts copies it there). */
+export const STARTER_PACK_PATH = 'packs/drone-starter/';
 
 export const SIMPLE_PREFS_KEY = 'blueprint-sound/simple/v1';
 
@@ -74,7 +89,7 @@ interface SimplePrefs {
 interface SimpleEvents {
   bio: Bio;
   status: BioStatus;
-  /** Items were added, removed, moved or edited. Not structural: only a value changed (a slider), so lines stay as they are. */
+  /** Items were added, removed, muted or edited. Not structural: only a value changed (a slider), so lines stay as they are. */
   items: { items: readonly Item[]; structural: boolean };
   /** The instrument started, failed, or is loading. */
   instrument: { id: InstrumentId; loading: boolean; error: string | null };
@@ -98,12 +113,17 @@ export class SimplePlayer {
   /** Layers mode: the sounds the student added, and the built-in ones. */
   readonly library = new SoundLibrary();
 
+  /** What the instrument sends, for the visualizer (before the volume). Set once the sound starts. */
+  analyser: AnalyserNode | null = null;
+
   private runner: SceneRunner | null = null;
   private gate: GainNode | null = null;
   private level: GainNode | null = null;
   private pack: Promise<LoadedPackRef | null> | null = null;
   private starter: Promise<unknown> | null = null;
   private previewVoice: Voice | null = null;
+  /** Layers mode: a mapping being made in New mapping, heard live but not in the Scene yet. */
+  private trial: { item: Item; layer: Layer } | null = null;
   private loadToken = 0;
   private offStatus: (() => void) | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -215,6 +235,20 @@ export class SimplePlayer {
     return layersOf(this.base);
   }
 
+  /** What plays: the Scene's mappings and layers, plus the one being tried in New mapping. */
+  private get playingItems(): Item[] {
+    return this.trial ? [...this.items, this.trial.item] : this.items;
+  }
+
+  private get playingLayers(): Layer[] {
+    return this.trial ? [...this.layers, this.trial.layer] : this.layers;
+  }
+
+  private get playingScene(): Scene | null {
+    if (!this.base || !this.trial) return this.scene;
+    return sceneFromItems({ ...this.base, layers: this.playingLayers } as SceneBase, this.playingItems);
+  }
+
   /** A saved Scene from an earlier visit, if any. */
   get draft(): Scene | null {
     if (!this.prefs.draft) return null;
@@ -311,6 +345,7 @@ export class SimplePlayer {
   close() {
     this.loadToken++;
     this.stopInstrument();
+    this.trial = null;
     this.base = null;
     this.items = [];
     this.recommended = null;
@@ -320,7 +355,7 @@ export class SimplePlayer {
 
   // ------------------------------------------------------------- layers
 
-  /** Layers mode: add a layer and the mapping that drives it (to the library). */
+  /** Layers mode: add a layer and the mapping that drives it (it plays straight away). */
   createLayer(kind: Kind, from: string, layer: Omit<Layer, 'id'>, tuning: Partial<Mapping> = {}): Item {
     const { from: _f, to: _t, enabled: _e, ...rest } = tuning as Mapping;
     const { layers, item } = addLayer(this.layers, kind, from, layer, rest);
@@ -352,6 +387,22 @@ export class SimplePlayer {
     return result;
   }
 
+  /**
+   * Layers mode: hear a mapping before it is created. It plays with the Scene,
+   * driven by its signal or event, but is not listed or saved. Null stops it.
+   * `sync` false leaves the sound as it is (Create takes over from there:
+   * the new layer gets the same id, so it keeps playing without a break).
+   */
+  setTrial(next: { kind: Kind; from: string; layer: Omit<Layer, 'id'> } | null, sync = true) {
+    if (!this.isLayers || !this.base) next = null;
+    if (!next && !this.trial) return;
+    if (next) {
+      const { layers, item } = addLayer(this.layers, next.kind, next.from, next.layer);
+      this.trial = { item, layer: layers[layers.length - 1]! };
+    } else this.trial = null;
+    if (sync) this.refresh();
+  }
+
   /** Play a sound once, to listen before choosing it. It plays even when the Scene is silent. */
   async preview(layer: Pick<Layer, 'sound' | 'note'>): Promise<void> {
     const audio = this.audio ?? (await this.startSound());
@@ -380,7 +431,7 @@ export class SimplePlayer {
   private async syncLayers(force = false): Promise<void> {
     const inst = this.instrument as LayersInstrument | null;
     if (!inst || !this.isLayers) return;
-    const layers = this.layers;
+    const layers = this.playingLayers;
     if (!force && JSON.stringify(inst.layers) === JSON.stringify(layers)) return;
     const done = inst.setLayers(layers);
     this.restartRunner();
@@ -394,7 +445,7 @@ export class SimplePlayer {
     this.emit('sounds', { missing: this.missing, problems });
   }
 
-  /** A new mapping goes to the library first. */
+  /** A new mapping joins the Scene and plays straight away. */
   create(kind: Kind, from: string, to: string): Item {
     const item = createItem(kind, from, to, this.recommended ?? undefined);
     this.items = [...this.items, item];
@@ -402,14 +453,9 @@ export class SimplePlayer {
     return item;
   }
 
-  /** Put a mapping in the Scene area (it plays), or take it out (back to the library). */
-  place(id: string, inScene: boolean, before?: string) {
-    const item = this.items.find((i) => i.id === id);
-    if (!item) return;
-    const moved = { ...item, inScene } as Item;
-    const rest = this.items.filter((i) => i.id !== id);
-    const at = before ? rest.findIndex((i) => i.id === before) : -1;
-    this.items = at >= 0 ? [...rest.slice(0, at), moved, ...rest.slice(at)] : [...rest, moved];
+  /** Mute a mapping (it stays in the Scene, silent) or let it play again. */
+  setOn(id: string, on: boolean) {
+    this.items = this.items.map((i) => (i.id === id ? ({ ...i, on } as Item) : i));
     this.changed();
   }
 
@@ -419,21 +465,57 @@ export class SimplePlayer {
     this.changed(structural);
   }
 
-  remove(id: string) {
+  /** Remove a mapping. Returns what to give `restore` to undo it. */
+  remove(id: string): Snapshot | null {
+    if (!this.base) return null;
+    const before: Snapshot = { base: this.base, items: this.items };
     this.items = this.items.filter((i) => i.id !== id);
-    // Layers mode: a mapping is its layer, so the layer goes too.
-    if (this.isLayers) this.setBaseLayers(prune(this.layers, this.items));
+    // Layers mode: a mapping is its layer, so the layer goes too, with its modulations.
+    if (this.isLayers) {
+      this.setBaseLayers(prune(this.layers, this.items));
+      this.items = pruneModulations(this.items, this.layers);
+    }
+    this.changed();
+    return before;
+  }
+
+  /**
+   * Layers mode: a signal also changes a layer's pitch, brightness, pan or
+   * space. A signal line's modulations follow its own signal; an event
+   * line's start with `from` (Calm by default).
+   */
+  addModulation(layer: string, param: LayerParam, from?: ReadableName): Item | null {
+    const parent = this.items.find((i) => i.mapping.to === layer);
+    if (!parent || modulationsOf(this.items, layer).some((i) => i.mapping.to.endsWith(`.${param}`))) return null;
+    const signal = parent.kind === 'signal' ? (parent.mapping as Mapping) : undefined;
+    const item = newModulation(layer, param, from ?? signal?.from ?? 'calm', signal);
+    this.items = [...this.items, item];
+    this.changed();
+    return item;
+  }
+
+  /** Undo a removal: put the Scene back as it was (with its layer, in Layers mode). */
+  restore(snapshot: Snapshot) {
+    if (!this.base || snapshot.base.instrument !== this.base.instrument) return;
+    // Keep a name typed since.
+    this.base = { ...snapshot.base, name: this.base.name };
+    this.items = snapshot.items;
     this.changed();
   }
 
   private changed(structural = true) {
-    const scene = this.scene;
-    const inst = this.instrument as LayersInstrument | null;
-    if (this.isLayers && inst && JSON.stringify(inst.layers) !== JSON.stringify(this.layers)) void this.syncLayers();
-    else if (scene) this.runner?.update(scene);
-    this.applyGate();
+    this.refresh();
     this.saveDraft();
     this.emit('items', { items: this.items, structural });
+  }
+
+  /** Give the instrument and the runner what plays now (the Scene, and the mapping being tried). */
+  private refresh() {
+    const scene = this.playingScene;
+    const inst = this.instrument as LayersInstrument | null;
+    if (this.isLayers && inst && JSON.stringify(inst.layers) !== JSON.stringify(this.playingLayers)) void this.syncLayers();
+    else if (scene) this.runner?.update(scene);
+    this.applyGate();
   }
 
   // -------------------------------------------------------------- instrument
@@ -456,7 +538,7 @@ export class SimplePlayer {
         await this.starterSounds();
         const base = this.base as LayersBase | null;
         instrument = await createLayers(audio.ctx, {
-          layers: this.layers,
+          layers: this.playingLayers,
           key: base?.key,
           scale: base?.scale,
           resolve: (sound) => this.library.resolve(audio.ctx, sound),
@@ -471,13 +553,14 @@ export class SimplePlayer {
         if (this.base && !this.base.pack) this.base = { ...this.base, pack: pack.manifest.id };
       }
       const gate = audio.ctx.createGain();
-      gate.gain.value = hasSound(this.items) ? 1 : 0;
+      gate.gain.value = hasSound(this.playingItems) ? 1 : 0;
       const level = audio.ctx.createGain();
       level.gain.value = this.base?.volume ?? 0.8;
       instrument.output.connect(gate).connect(level).connect(audio.input);
       this.instrument = instrument;
       this.gate = gate;
       this.level = level;
+      this.listenTo(level, audio);
       this.restartRunner();
       this.emit('instrument', { id, loading: false, error: null });
       this.emit('items', { items: this.items, structural: true });
@@ -489,21 +572,33 @@ export class SimplePlayer {
     }
   }
 
+  /** Let the visualizer hear the instrument: a side branch, so the sound path stays as it is. */
+  private listenTo(node: AudioNode, audio: AudioKit) {
+    if (this.analyser?.context !== audio.ctx) {
+      this.analyser = audio.ctx.createAnalyser();
+      this.analyser.fftSize = 2048;
+      this.analyser.smoothingTimeConstant = 0.75;
+    }
+    node.connect(this.analyser);
+  }
+
   private restartRunner() {
     this.runner?.stop();
     this.runner = null;
-    const scene = this.scene;
+    const scene = this.playingScene;
     if (!this.instrument || !scene) return;
+    // A layer's "Part of the signal" is a window: outside it, the layer fades out (outside.ts).
+    const windowed = withWindows(this.instrument, this.bio, () => this.playingItems);
     this.runner = this.isLayers
-      ? runLayers(this.bio, this.instrument as LayersInstrument, scene as unknown as LayersScene)
-      : runScene(this.bio, this.instrument, scene);
+      ? runLayers(this.bio, windowed as LayersInstrument, scene as unknown as LayersScene)
+      : runScene(this.bio, windowed, scene);
   }
 
   private applyGate() {
     if (!this.gate || !this.audio) return;
     const t = this.audio.ctx.currentTime;
     this.gate.gain.cancelScheduledValues(t);
-    this.gate.gain.setTargetAtTime(hasSound(this.items) ? 1 : 0, t, GATE_TIME);
+    this.gate.gain.setTargetAtTime(hasSound(this.playingItems) ? 1 : 0, t, GATE_TIME);
   }
 
   private stopInstrument() {
@@ -551,6 +646,12 @@ export class SimplePlayer {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => saveSimplePrefs(this.storage, this.prefs), 250);
   }
+}
+
+/** The Scene before a removal, to undo it. */
+export interface Snapshot {
+  base: SceneBase;
+  items: Item[];
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
