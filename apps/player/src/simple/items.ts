@@ -147,8 +147,23 @@ export interface SoundLabels {
   triggers: ReadonlyMap<string, string>;
 }
 
-/** "Calm → Mood", "Breath out → Next chord". Mappings have no name of their own in a Scene. */
+/**
+ * The name a student gave a mapping, if any. Saved as the mapping's `name`
+ * (PR #20 adds it to the contract; until then the Scene reader keeps it as an
+ * extra field, so it already survives Save and Upload).
+ */
+export function ownName(mapping: Item['mapping']): string | undefined {
+  const name = (mapping as { name?: unknown }).name;
+  return typeof name === 'string' && name.trim() ? name.trim() : undefined;
+}
+
+/** The mapping's name: the one a student gave it, or "Calm → Mood". */
 export function itemName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
+  return ownName(item.mapping) ?? madeName(item, labels);
+}
+
+/** "Calm → Mood", "Breath out → Next chord": made from the body part and the sound. */
+export function madeName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
   const from = bodyChoice(item.mapping.from)?.label ?? item.mapping.from;
   const map = item.kind === 'signal' ? labels.inputs : labels.triggers;
   const to = map.get(item.mapping.to) ?? item.mapping.to;

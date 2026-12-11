@@ -8,7 +8,7 @@ import { mapValue } from '../../logic/mapping-preview.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
 import { byId, h, nextId } from '../../ui/dom.js';
-import { BODY_EVENTS, bodyChoice, itemName, suggestions, type Item } from '../items.js';
+import { BODY_EVENTS, bodyChoice, itemName, madeName, ownName, suggestions, type Item } from '../items.js';
 import { simpleStatus } from '../mood.js';
 import type { SimplePlayer, Snapshot } from '../simple-player.js';
 import type { Creator } from './creator.js';
@@ -171,7 +171,15 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
       { type: 'button', class: 'icon-button line-action remove', title: 'Remove', attrs: { 'aria-label': `Remove ${name}` } },
       svg('M7 7l10 10M17 7L7 17'),
     );
-    const row = h('div', { class: 'line-row' }, level, toggle, h('span', { class: 'line-actions' }, mute, remove));
+    // A small pencil after the name renames the mapping (shown on hover, always on touch screens).
+    const rename = h(
+      'button',
+      { type: 'button', class: 'icon-button line-rename', title: 'Rename', attrs: { 'aria-label': `Rename ${name}` } },
+      svg('M5 19h3.5L18 9.5 14.5 6 5 15.5V19z', 'M13 7.5l3.5 3.5'),
+    );
+    // The empty part of the row opens the line too, like its name.
+    const space = h('span', { class: 'line-space', attrs: { 'aria-hidden': 'true' } });
+    const row = h('div', { class: 'line-row' }, level, toggle, rename, space, h('span', { class: 'line-actions' }, mute, remove));
     if (body) body.id = detailId;
     view.el = h('li', { class: `line${item.on ? '' : ' muted'}${isOpen ? ' open' : ''}`, attrs: { 'data-id': item.id } }, row, body);
 
@@ -184,12 +192,56 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
         focusLine(item.id, '.line-name');
       });
     }
+    if (toggle instanceof HTMLButtonElement) space.addEventListener('click', () => toggle.click());
+    rename.addEventListener('click', () => startRename(item, toggle, [rename, space]));
     mute.addEventListener('click', () => {
       player.setOn(item.id, !item.on);
       focusLine(item.id, '.mute');
     });
     remove.addEventListener('click', () => removeItem(item, name));
     return view;
+  }
+
+  /**
+   * Rename a mapping in place: its name becomes a text field. Enter or leaving
+   * the field keeps the new name, Escape keeps the old one. An empty name (or
+   * the made one) goes back to "Calm → Warm pad".
+   */
+  function startRename(item: Item, nameEl: HTMLElement, hide: HTMLElement[]) {
+    const made = madeName(item, soundLabels(player));
+    const own = ownName(item.mapping);
+    const input = h('input', {
+      type: 'text',
+      class: 'line-rename-input',
+      value: own ?? made,
+      placeholder: made,
+      maxLength: 60,
+      attrs: { 'aria-label': 'Name of this mapping', autocomplete: 'off', enterkeyhint: 'done' },
+    });
+    nameEl.replaceWith(input);
+    for (const el of hide) el.hidden = true;
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (keep: boolean) => {
+      if (done) return;
+      done = true;
+      const text = input.value.trim();
+      const next = keep && text && text !== made ? text : keep ? undefined : own;
+      if (next !== own) player.update(item.id, { name: next } as unknown as Partial<Mapping>);
+      else render();
+      focusLine(item.id, '.line-rename');
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
   }
 
   function focusLine(id: string, part: string) {

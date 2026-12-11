@@ -1,6 +1,8 @@
 // The simpler mapping controls: the thin note slider's stops, and the sounds
 // a new layer can use (built-in tones and the student's own, not the starter pack).
 import { describe, expect, it } from 'vitest';
+import { parseScene } from 'blueprint-sound';
+import { baseOf, itemName, itemsFromScene, madeName, newScene, ownName, sceneFromItems, type Item } from '../src/simple/items.js';
 import { layerSuggestions, pickableChoices } from '../src/simple/layers.js';
 import type { LayerSuggestion, SoundChoice, SoundLibrary } from '../src/simple/layers-kit.js';
 import { NOTE_HIGH, NOTE_LOW, noteLabel, noteSteps } from '../src/simple/ui/note-slider.js';
@@ -53,5 +55,27 @@ describe('sounds for a new layer', () => {
     expect(list).toContain(ownSuggestion);
     expect(list).not.toContain(starterSuggestion);
     expect(list.some((s) => 'tone' in s.layer.sound)).toBe(true);
+  });
+});
+
+describe('renaming a mapping', () => {
+  const labels = { inputs: new Map([['warmth', 'Warmth']]), triggers: new Map<string, string>() };
+  const item: Item = { id: 'a', kind: 'signal', mapping: { from: 'calm', to: 'warmth' }, on: true };
+
+  it('uses the name a student gave, or makes one', () => {
+    expect(itemName(item, labels)).toBe('Calm → Warmth');
+    const named = { ...item, mapping: { ...item.mapping, name: '  Rain on calm ' } } as Item;
+    expect(ownName(named.mapping)).toBe('Rain on calm');
+    expect(itemName(named, labels)).toBe('Rain on calm');
+    expect(madeName(named, labels)).toBe('Calm → Warmth');
+    const blank = { ...item, mapping: { ...item.mapping, name: '   ' } } as Item;
+    expect(itemName(blank, labels)).toBe('Calm → Warmth');
+  });
+
+  it('keeps the name through Save and Upload', () => {
+    const named = { ...item, mapping: { ...item.mapping, name: 'Rain on calm' } } as Item;
+    const scene = sceneFromItems(baseOf(newScene('heart-breath', 'Test')), [named]);
+    const back = itemsFromScene(parseScene(JSON.parse(JSON.stringify(scene))));
+    expect(ownName(back[0]!.mapping)).toBe('Rain on calm');
   });
 });

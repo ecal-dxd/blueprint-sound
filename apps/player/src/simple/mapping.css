@@ -37,13 +37,20 @@
   padding: 0 var(--space-1) 0 var(--space-4);
 }
 
-/* How much the sound gets now: a soft fill behind the name. An event flashes it. */
+/* How much the sound gets now: a soft yellow shade behind the name, fading
+   to the right. An event flashes it. --level comes from tokens.css; the
+   fallback keeps it yellow until that token lands. */
 .line-level {
   position: absolute;
   inset: 0;
   transform: scaleX(0);
   transform-origin: left center;
-  background: linear-gradient(90deg, var(--surface) 60%, transparent);
+  background: linear-gradient(
+    90deg,
+    var(--level, #ffe36e) 0%,
+    color-mix(in srgb, var(--level, #ffe36e) 60%, transparent) 65%,
+    transparent 100%
+  );
   pointer-events: none;
 }
 
@@ -69,7 +76,7 @@
 
 .line-name {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   min-height: var(--tap);
   display: flex;
@@ -84,6 +91,65 @@
 
 button.line-name {
   cursor: pointer;
+}
+
+/* The rest of the row: opens the line, like the name. */
+.line-space {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+}
+
+button.line-name ~ .line-space {
+  cursor: pointer;
+}
+
+/* Rename: a small pencil after the name. With a mouse it shows on hover;
+   on touch screens it always shows, faint. */
+.line-rename {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--text-faint);
+}
+
+.line-rename svg {
+  width: 15px;
+  height: 15px;
+}
+
+.line-rename:hover,
+.line-rename:focus-visible {
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .line-rename {
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+
+  .line-row:hover .line-rename,
+  .line-rename:focus-visible {
+    opacity: 1;
+  }
+}
+
+.line-rename-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0 var(--space-2) 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
 }
 
 .line-title {
