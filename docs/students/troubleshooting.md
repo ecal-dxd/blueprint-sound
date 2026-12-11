@@ -1,0 +1,110 @@
+# Troubleshooting
+
+Find your problem below and try the fixes in order. Still stuck? Ask a classmate, then your teacher. Words you don't know are in the [Glossary](glossary.md).
+
+## No sound
+
+1. Click or tap **Tap to start sound**. Browsers only play sound after a click or a tap.
+2. Turn the volume up: on the laptop or phone, and the player's **Volume**.
+3. iPhone: turn off Silent mode (the switch on the side, or the Action button or Control Centre on newer iPhones).
+4. Android: turn up the **media** volume, not the ringtone. Check that Do Not Disturb is off.
+5. Look at the connection bar. If it says a signal is lost, the voices it drives fade out on purpose: see [Signal lost](glossary.md#signal-lost).
+6. Check where the sound goes: Bluetooth headphones may still be connected.
+7. Reload the page and tap to start again.
+
+## Can't reach SimData
+
+The player or the bridge page can't find SimData on your laptop.
+
+1. Is SimData open? Open it and wait a few seconds: the page reconnects by itself.
+2. Check that SimData runs: on the laptop, open http://127.0.0.1:8081/status in a browser. A line that starts with `{"status"` means SimData is running. If the page doesn't load, quit every copy of SimData and open it once. Only one app can use port 8081.
+3. Using Safari? See [the next section](#safari-on-a-laptop-cant-reach-simdata).
+4. Did you click **Block** when Chrome asked a question? See [I clicked Block in Chrome](#i-clicked-block-in-chrome).
+5. On a phone? See [The phone opens the page but has no data](#the-phone-opens-the-page-but-has-no-data).
+6. Still nothing? Turn on **Demo** to keep working, and ask your teacher.
+
+## Safari on a laptop can't reach SimData
+
+Safari doesn't let a secure page (an address that starts with `https://`, like the player on GitHub Pages) read live data from your laptop. Two fixes:
+
+- Use **Chrome** or **Edge** for the player.
+- Or run `npx blueprint-sound serve` (see [Quickstart, step 4](quickstart.md#4-on-your-phone)) and open the `http://` address it shows. That works in any browser.
+
+## I clicked Block in Chrome
+
+Chrome asks before a page may talk to SimData ("Access other apps and services on this device") and before it may use MIDI devices. If you clicked **Block**:
+
+1. Click the icon just left of the web address in Chrome.
+2. Turn on **Apps on device** (older Chrome: **Local network access**), and **MIDI devices** for the bridge page.
+3. Reload the page.
+
+If you can't find them: open Chrome's Settings → Privacy and security → Site settings → View permissions and data stored across sites → ecal-dxd.github.io, set them to **Allow**, and reload.
+
+## SimData won't open
+
+- **Mac**, "SimData is damaged and can't be opened" or "Apple could not verify SimData": move SimData to the Applications folder, open Terminal and run `xattr -cr /Applications/SimData.app`. Or use **Open Anyway** in System Settings → Privacy & Security (see [Quickstart, step 1](quickstart.md#1-install-and-open-simdata)).
+- **Windows**, "Windows protected your PC": click **More info**, then **Run anyway**.
+
+## The phone can't open the page
+
+The QR code opens nothing, or the page never loads.
+
+1. Put the phone and the laptop on the **same Wi-Fi: the classroom router**. Phones sometimes jump to another Wi-Fi or to mobile data by themselves.
+2. School Wi-Fi usually stops devices from reaching each other. Use the classroom router.
+3. Check that the address starts with `http://`, not `https://`. Type it in full if needed.
+4. Is `serve` still running? Its Terminal window must stay open.
+5. `serve` may show more than one address. Try each one.
+6. Turn off any VPN on the laptop and on the phone.
+7. **Mac** firewall: open System Settings → Network → Firewall. If it is on, click **Options** and make sure **node** is set to allow incoming connections.
+8. **Mac**: if your Mac asked whether Terminal may find devices on your local network and you said no, open System Settings → Privacy & Security → Local Network and turn on Terminal.
+9. **Windows**: the Wi-Fi must be a private network. Open Settings → Network & internet → Wi-Fi → the router's network, and set **Network profile type** to **Private network**. If the firewall asked about Node.js, it must be allowed on **Private networks**.
+
+## The phone opens the page but has no data
+
+The page loads on the phone but says "Can't reach SimData".
+
+1. SimData must be open on the laptop that runs `serve`.
+2. Read the Terminal window: `serve` says so when it can't find SimData.
+3. Reload the page on the phone.
+
+## The sound stops on the phone
+
+- The screen locked: unlock it and tap the page. Keep the screen on while you work (iPhone: Settings → Display & Brightness → Auto-Lock → Never; Android: Settings → Display → Screen timeout).
+- You switched apps or got a call: come back and tap the page.
+- Low Power Mode or battery saver can slow the page down. Plug the phone in.
+
+## The serve command fails
+
+- **"command not found: npx"** (Mac) or **"'npx' is not recognized"** (Windows): Node.js is not installed, or your Terminal was open before you installed it. Install the LTS version from [nodejs.org](https://nodejs.org), close the Terminal and open a new one.
+- **"npx.ps1 cannot be loaded because running scripts is disabled on this system"** (Windows PowerShell): use Command Prompt instead (Start, type `cmd`), or type `npx.cmd blueprint-sound serve`.
+- **"Port 8080 is already in use"** or **EADDRINUSE**: another `serve` is still running. Stop it with Ctrl + C, or choose another port: `npx blueprint-sound serve --port 8090`.
+- **It stops at "Ok to proceed? (y)"**: type `y` and press Enter.
+- **It can't download**: the first run needs internet. If the classroom router has none, run the command once at home or on the school Wi-Fi, then switch to the router.
+
+## A sensor is detached
+
+The player says "A sensor is detached: EEG and EDA are lost". Someone pressed **Detach sensor**, in the player or in SimData. It lasts until someone fixes it: press **Normalize** in the player, or **Normalize signals** in SimData.
+
+## Everything is frozen
+
+The bars don't move and the heartbeat stopped: SimData is paused. Press **Pause** again in the player, or press play in SimData.
+
+## The preset changed by itself
+
+Everyone connected to your SimData can change it: your phone, another tab, the bridge page, or a classmate who opened your laptop's address. Close the tabs you don't use, and only share your `serve` address when you mean to.
+
+## The bridge page says there is no MIDI
+
+MIDI in a web page only works in **Chrome or Edge on a laptop**. Safari, iPhones and Android phones can't send MIDI from a page. If Chrome asked to use your MIDI devices and you clicked **Block**, see [I clicked Block in Chrome](#i-clicked-block-in-chrome).
+
+## The keyboard is silent or missing
+
+1. Not in the **Output** list: use the keyboard's "USB to host" port, try another cable (some only charge), turn the keyboard on, then reload the page.
+2. On Windows, close other music apps: another app may be holding the keyboard.
+3. In the list but silent: turn up the keyboard's volume, leave any demo or lesson mode, and check that **Profile** is **Keyboard (GM)**. If SimData is paused or a signal is lost, the bridge stops sending it.
+4. Strange sounds: turn on the keyboard's GM mode if it has one. Some keyboards ignore some controls.
+5. Notes that won't stop: press **Panic**.
+
+## A Scene file won't load
+
+The player says what is wrong, for example "Mapping 3 reads 'hart', which is not a signal." Open the `.scene.json` file in a text editor and fix the name (the right names are in the [Glossary](glossary.md#the-signals)), or make the Scene again in the player.

@@ -1,0 +1,139 @@
+# Quickstart
+
+From nothing to sound in about 10 minutes: SimData makes a body, the player turns it into sound. Then you add your phone and a keyboard.
+
+You need:
+
+- A laptop, Mac or Windows.
+- Chrome or Edge on the laptop.
+- SimData (step 1).
+- For your phone: Node.js on the laptop (step 4) and the classroom Wi-Fi router.
+- For a keyboard: a USB cable.
+
+If you can, install SimData (step 1) and Node.js (step 4) at home before class.
+
+Words you don't know are in the [Glossary](glossary.md). When something goes wrong, see [Troubleshooting](troubleshooting.md).
+
+## 1. Install and open SimData
+
+SimData is the app that simulates a body: breath, heartbeat, brain waves (EEG) and skin (EDA). Everything in this toolkit listens to it.
+
+### On a Mac
+
+1. Download SimData for Mac (the `.dmg` file) from [SimData's releases page](https://github.com/ecal-mid/datastreamer/releases), or get the file from your teacher.
+2. Open the `.dmg` and drag SimData into the Applications folder.
+3. SimData is not signed by Apple, so your Mac blocks it the first time. Open Terminal (press Cmd + Space, type Terminal, press Enter), paste this line and press Enter: `xattr -cr /Applications/SimData.app`
+4. Open SimData from the Applications folder.
+5. If your Mac asks "Do you want the application SimData.app to accept incoming network connections?", click **Allow**.
+6. Leave SimData open while you work. Its window shows the body moving.
+
+No Terminal? Try to open SimData once and click **Done**. Then open System Settings, click **Privacy & Security**, scroll down to Security and click **Open Anyway** (it shows for about an hour after you tried). Enter your password. On macOS 14 or older, right-click SimData and choose **Open** instead.
+
+<!-- screenshot: System Settings, Privacy & Security, "Open Anyway" for SimData -->
+
+### On Windows
+
+1. Download SimData for Windows from [SimData's releases page](https://github.com/ecal-mid/datastreamer/releases), or get the file from your teacher.
+2. Open it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+3. If Windows Defender Firewall asks, tick **Private networks** and click **Allow**.
+4. Leave SimData open while you work.
+
+## 2. Open the player
+
+1. On your laptop, open **Chrome** (or Edge). Safari can't reach SimData from this page: see [Troubleshooting](troubleshooting.md#safari-on-a-laptop-cant-reach-simdata).
+2. Go to **https://ecal-dxd.github.io/blueprint-sound/player/**
+3. Chrome asks "ecal-dxd.github.io wants to: Access other apps and services on this device". Click **Allow**. This lets the page read SimData on your laptop. (Older versions of Chrome say "Look for and connect to any device on your local network".)
+
+<!-- screenshot: Chrome's "Access other apps and services on this device" prompt on the player -->
+
+## 3. Hear it and change it
+
+1. Click **Tap to start sound**. Browsers only play sound after a click or a tap.
+2. The connection bar at the top says **Live**. If it says "Can't reach SimData", see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Turn on **Demo** to use a fake body for now.
+3. Choose **Heart & Breath**. You hear a soft "lub-dub" on every heartbeat and a drone that swells as the lungs fill.
+4. Press the presets: **Baseline**, **Meditation**, **Stress**, **Drowsiness**. The body glides to the new state over 3 seconds. Stress has a fast heart and short breaths. Meditation is slow and deep.
+5. Try the four instruments (see the table below).
+6. Change a mapping. Choose **Mood Pad** and find the mapping **calm → mood**. Change **calm** to **breath**. Now the harmony follows each breath instead of how calm the body is. Then try **Invert** or another curve.
+7. Save your Scene: click **Save**. Your browser downloads a file that ends in `.scene.json`. Click **Load** and choose that file to get your Scene back. **Reset** brings back the instrument's own Scene.
+8. Hear Signal lost: in the SimData controls, press **Pause**. The voices fade out over about 2 seconds and the heartbeat stops. Press it again and they come back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
+
+The SimData controls in the player change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
+
+<!-- screenshot: the player on a laptop, connection bar on Live, Mood Pad open -->
+
+### The four instruments
+
+| Instrument | What you hear | It starts with these mappings |
+|---|---|---|
+| **Heart & Breath** | A soft lub-dub on each heartbeat and a breath drone. | breath → breath, calm → warmth, coherence → pulse; heartbeat → beat |
+| **Band Choir** | Six voices, one for each EEG band, from deep (delta) to high (gamma). The stronger the band, the louder its voice. | each band → its own voice, calm → air; state.change → shimmer |
+| **Mood Pad** | A warm chord pad. Calm moves it from minor and tense to major and open. A new chord on each breath out. | calm → mood, focus → brightness, breath → swell; breath.out → chord |
+| **Drone Pack** | Four looping layers in D (sub, body, air, tension) and a gust on each EDA burst. | theta → sub, calm → body, coherence → air, beta → tension; eda.burst → eda.burst |
+
+**About focus:** focus measures activation, not good concentration. It is highest under Stress and lowest in Drowsiness. So in Mood Pad, Stress sounds the brightest.
+
+## 4. On your phone
+
+A phone gets live data from a small server on your laptop. You start it with one command.
+
+### Install Node.js (once)
+
+1. Go to [nodejs.org](https://nodejs.org) and download the **LTS** version.
+2. Open the file and install it with the default choices.
+3. Check it: open Terminal on a Mac (Cmd + Space, type Terminal) or Command Prompt on Windows (Start, type `cmd`). Type `node -v` and press Enter. You should see `v20` or a higher number.
+
+### Start the server
+
+1. Connect your laptop and your phone to the **same Wi-Fi: the classroom router**. Ask your teacher for its name and password. School Wi-Fi often stops phones from reaching laptops.
+2. Make sure SimData is open.
+3. In Terminal (on Windows: Command Prompt), type `npx blueprint-sound serve` and press Enter.
+4. The first time, it asks "Ok to proceed? (y)". Type `y` and press Enter.
+5. If your Mac or Windows asks whether node may accept incoming connections, click **Allow**. On Windows, tick **Private networks**.
+6. It shows an address like `http://192.168.1.23:8080` and a QR code.
+7. Scan the QR code with your phone's camera and open the link. Or type the address into the phone's browser. It starts with `http://`, not `https://`. The browser may say "Not secure": that is normal on the classroom network.
+8. Tap **Tap to start sound**.
+9. Keep the Terminal window open while you work. To stop the server, click in it and press Ctrl + C.
+
+<!-- screenshot: Terminal after npx blueprint-sound serve, with the address and the QR code -->
+
+### iPhone
+
+- No sound? Turn off Silent mode (the switch on the side, or the Action button or Control Centre on newer iPhones) and turn the volume up.
+- Keep the screen on while you work: Settings → Display & Brightness → Auto-Lock → Never. Set it back after class.
+- If the sound stops after the screen locked or you switched apps, come back and tap the page.
+
+### Android
+
+- No sound? Press a volume button and turn up the **media** volume. Check that Do Not Disturb is off.
+- Keep the screen on while you work: Settings → Display → Screen timeout, and choose a long time.
+
+Want your own page on the phone instead of the player? See [Your first sketch](first-sketch.md).
+
+## 5. A keyboard with built-in sounds
+
+The bridge page turns the body into MIDI: notes and controls that a keyboard plays with its own sounds. It works in Chrome or Edge on a laptop only, not in Safari and not on phones.
+
+1. Connect the keyboard to your laptop with a USB cable (the keyboard's "USB to host" port) and turn it on. A keyboard with only round 5-pin MIDI sockets needs a USB-MIDI interface.
+2. Make sure SimData is open.
+3. In Chrome or Edge, go to **https://ecal-dxd.github.io/blueprint-sound/bridge/**
+4. Chrome asks two questions: to access other apps and services on this device (that is SimData), and to use your MIDI devices. Click **Allow** both times.
+5. Under **Output**, choose your keyboard.
+6. Under **Profile**, choose **Keyboard (GM)**.
+7. Listen: a kick drum on each heartbeat, a pad chord that swells with the breath and changes on each breath out, a cymbal on each EDA burst. Each preset picks a different keyboard sound.
+8. Notes that won't stop? Press **Panic**.
+
+Keyboards differ. If one part is missing (for example the reverb doesn't change), that keyboard may not support it. If your keyboard has a GM mode, turn it on.
+
+<!-- screenshot: the bridge page with a keyboard chosen as Output and the Keyboard (GM) profile -->
+
+### Music software instead of a keyboard (optional)
+
+- **Mac:** GarageBand and other music apps listen through the IAC Driver. Open Audio MIDI Setup, choose Window → Show MIDI Studio, double-click **IAC Driver** and tick **Device is online**. In the bridge page, choose **IAC Driver Bus 1** as Output.
+- **Windows:** Windows has a built-in General MIDI synth. If **Microsoft GS Wavetable Synth** appears under Output, choose it with **Keyboard (GM)**: no install needed. For other music software, install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (free), add a port, and choose that port in the bridge page and in your software.
+- In music software, use the **Software (map)** profile. To link one signal to one knob, start your software's MIDI learn, then press **Learn** next to that signal in the bridge page: only that signal is sent until you press it again.
+
+## Next
+
+- [Troubleshooting](troubleshooting.md): the common problems and their fixes.
+- [Glossary](glossary.md): every word, with an example from the player.
+- [Your first sketch](first-sketch.md): your own page, in week 2.
