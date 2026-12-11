@@ -7,6 +7,7 @@ import { layerSuggestions, pickableChoices } from '../src/simple/layers.js';
 import type { LayerSuggestion, SoundChoice, SoundLibrary } from '../src/simple/layers-kit.js';
 import { NOTE_HIGH, NOTE_LOW, noteLabel, noteSteps } from '../src/simple/ui/note-slider.js';
 import { rateText } from '../src/simple/ui/body-preview.js';
+import { contrastLabel, contrastOf, contrastPatch } from '../src/simple/ui/contrast-slider.js';
 
 describe('note slider', () => {
   it('starts with the sound’s own note, then the scale from low to high', () => {
@@ -89,5 +90,24 @@ describe('live view in New mapping', () => {
     const beats = Array.from({ length: 12 }, (_, i) => i * 800);
     expect(rateText(beats)).toBe('About 72 a minute');
     expect(rateText(beats, true)).toBe('72 a minute');
+  });
+});
+
+describe('contrast', () => {
+  it('reads, labels and writes a mapping’s contrast (0 = off, no field)', () => {
+    expect(contrastOf({})).toBe(0);
+    expect(contrastOf({ contrast: 0.4 })).toBe(0.4);
+    expect(contrastOf({ contrast: 3 })).toBe(1);
+    expect(contrastLabel(0)).toBe('Off');
+    expect(contrastLabel(0.45)).toBe('45%');
+    const off = JSON.parse(JSON.stringify({ from: 'calm', to: 'rain', ...contrastPatch(0) }));
+    expect('contrast' in off).toBe(false);
+  });
+
+  it('keeps it through Save and Upload', () => {
+    const item: Item = { id: 'a', kind: 'signal', mapping: { from: 'calm', to: 'mood', ...contrastPatch(0.6) }, on: true };
+    const scene = sceneFromItems(baseOf(newScene('heart-breath', 'Test')), [item]);
+    const back = itemsFromScene(parseScene(JSON.parse(JSON.stringify(scene))));
+    expect(contrastOf(back[0]!.mapping)).toBe(0.6);
   });
 });

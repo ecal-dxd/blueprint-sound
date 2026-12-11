@@ -5,6 +5,7 @@
 import '../mapping.css';
 import type { BioStatus, Mapping } from 'blueprint-sound';
 import { OUTSIDE_OFF, sentValue } from '../outside.js';
+import { contrastOf, contrastPatch, contrastSlider } from './contrast-slider.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
 import { byId, h, nextId } from '../../ui/dom.js';
@@ -133,6 +134,8 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
           h('div', { class: 'slider-head' }, h('span', { class: 'field-label', id: partLabelId, textContent: 'Part of the signal' }), part.el.querySelector('output')),
           part.el,
         ),
+        // Contrast: small changes around where the signal has been lately become bigger.
+        contrastSlider(contrastOf(m), (v) => player.update(item.id, contrastPatch(v), false)),
         h('div', { class: 'field' }, h('div', { class: 'slider-head' }, h('label', { htmlFor: smoothId, textContent: 'Smoothing' }), smoothOut), smooth),
         h('div', { class: 'field field-inline' }, h('label', { htmlFor: flipId, textContent: 'Flip: high becomes low' }), flip),
       );

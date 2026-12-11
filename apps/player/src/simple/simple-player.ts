@@ -398,11 +398,11 @@ export class SimplePlayer {
    * `sync` false leaves the sound as it is (Create takes over from there:
    * the new layer gets the same id, so it keeps playing without a break).
    */
-  setTrial(next: { kind: Kind; from: string; layer: Omit<Layer, 'id'> } | null, sync = true) {
+  setTrial(next: { kind: Kind; from: string; layer: Omit<Layer, 'id'>; tuning?: Partial<Mapping> } | null, sync = true) {
     if (!this.isLayers || !this.base) next = null;
     if (!next && !this.trial) return;
     if (next) {
-      const { layers, item } = addLayer(this.layers, next.kind, next.from, next.layer);
+      const { layers, item } = addLayer(this.layers, next.kind, next.from, next.layer, next.tuning);
       this.trial = { item, layer: layers[layers.length - 1]! };
     } else this.trial = null;
     if (sync) this.refresh();

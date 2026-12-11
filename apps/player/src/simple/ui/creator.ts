@@ -24,6 +24,7 @@ import { hintOf, layerOfPick, renderSoundPicker, type SoundPick } from './sound-
 import { drawEvents, drawSignal, nowText, rateText, recordBody } from './body-preview.js';
 import { MELODY_SHORT } from './layer-detail.js';
 import { noteSlider } from './note-slider.js';
+import { contrastPatch, contrastSlider } from './contrast-slider.js';
 import type { LayersBase } from '../layers.js';
 import { MELODIES } from '../layers-kit.js';
 import type { Sounds } from './sounds.js';
@@ -66,6 +67,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   const soundBox = byId('sound-choices');
   const soundHint = byId('sound-hint');
   const soundOptions = byId('sound-options');
+  const bodyOptions = byId('body-options');
   const liveTitle = byId('live-title');
   const liveNow = byId('live-now');
   const liveTrace = byId<HTMLCanvasElement>('live-trace');
@@ -85,6 +87,8 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   /** Layers mode: the sound chosen. */
   let pick: SoundPick | null = null;
   let showMore = false;
+  /** A signal's Contrast (0 = off), kept while other choices change. */
+  let contrast = 0;
   /** Hear the mapping live while it is made (Pause turns it off). */
   let hearing = true;
   /** The chip under the pointer: the live view shows it until the pointer leaves. */
@@ -121,6 +125,25 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     tryLive();
   }
 
+  /** A signal chosen: its Contrast, heard live in the preview. */
+  function renderBodyOptions() {
+    const show = kind === 'signal' && !!from && player.isLayers;
+    bodyOptions.hidden = !show;
+    if (!show) return bodyOptions.replaceChildren();
+    if (bodyOptions.childElementCount) return; // keep the slider being dragged
+    bodyOptions.append(
+      contrastSlider(contrast, (v) => {
+        contrast = v;
+        tryLive();
+      }),
+    );
+  }
+
+  /** The mapping's own settings chosen here (Contrast). */
+  function tuning() {
+    return kind === 'signal' ? contrastPatch(contrast) : {};
+  }
+
   /** Layers: the mapping being made plays live with the Scene, once it has a part of the body and a sound. */
   function tryLive() {
     const ready = player.isLayers && !!from && !!pick;
@@ -128,7 +151,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     renderHear();
     if (!ready || !hearing || !from || !pick) return player.setTrial(null);
     if (!player.audio) void player.startSound();
-    player.setTrial({ kind, from, layer: layerOfPick(pick, kind) });
+    player.setTrial({ kind, from, layer: layerOfPick(pick, kind), tuning: tuning() });
   }
 
   function renderHear() {
@@ -145,6 +168,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     moreBody.textContent = showMore ? 'Fewer' : 'More';
     // "More" sits at the end of the chips, so it takes no line of its own.
     bodyBox.append(moreBody);
+    renderBodyOptions();
     renderLive();
   }
 
@@ -307,6 +331,8 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
 
   function setKind(next: Kind) {
     kind = next;
+    contrast = 0;
+    bodyOptions.replaceChildren();
     from = null;
     to = null;
     hovered = null;
@@ -349,7 +375,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
       if (!from || !pick) return;
       // The mapping being tried becomes the real one: same layer, no break in the sound.
       player.setTrial(null, false);
-      const item = player.createLayer(kind, from, layerOfPick(pick, kind));
+      const item = player.createLayer(kind, from, layerOfPick(pick, kind), tuning());
       dialog.close();
       onCreated(item);
       return;
