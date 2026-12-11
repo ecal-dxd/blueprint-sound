@@ -24,6 +24,7 @@ import type {
 import { connect, downloadScene, instruments, loadPack, loadSceneFile, parseScene, runScene } from '../toolkit.js';
 import { defaultSceneFor } from '../logic/scene-edit.js';
 import { demoFromQuery } from '../logic/prefs.js';
+import { SoundPause } from '../logic/sound-pause.js';
 import {
   createLayers,
   isLayersScene,
@@ -109,6 +110,8 @@ export class SimplePlayer {
   instrument: Instrument | null = null;
   /** The recommendations' source for the current instrument. */
   recommended: Scene | null = null;
+  /** "Pause sound": silences the page; the Scene keeps following the body. */
+  readonly pause = new SoundPause();
   readonly prefs: SimplePrefs;
   /** Layers mode: the sounds the student added, and the built-in ones. */
   readonly library = new SoundLibrary();
@@ -312,6 +315,8 @@ export class SimplePlayer {
   }
 
   async open(scene: Scene): Promise<void> {
+    // A Scene opened or started is heard: no leftover pause from the last one.
+    this.pause.set(false, 0);
     this.base = baseOf(scene);
     this.items = itemsFromScene(scene);
     this.saveDraft();
@@ -556,7 +561,7 @@ export class SimplePlayer {
       gate.gain.value = hasSound(this.playingItems) ? 1 : 0;
       const level = audio.ctx.createGain();
       level.gain.value = this.base?.volume ?? 0.8;
-      instrument.output.connect(gate).connect(level).connect(audio.input);
+      instrument.output.connect(gate).connect(level).connect(this.pause.input(audio));
       this.instrument = instrument;
       this.gate = gate;
       this.level = level;

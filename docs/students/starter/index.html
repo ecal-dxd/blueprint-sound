@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My sound environment</title>
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; padding: 0.5rem 1rem; }
+  .scene { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.75rem 0; }
+  .scene strong { min-width: 6rem; }
+  #error { color: #b3261e; }
+</style>
+
+<h1>My sound environment</h1>
+<p>The body is in: <strong id="state">waiting for SimData…</strong></p>
+<button id="start">Start sound</button>
+<p id="error" role="alert"></p>
+
+<div id="controls" hidden>
+  <button id="pause">Pause</button>
+  <label><input id="follow" type="checkbox"> Follow the body's state</label>
+  <div id="scenes"></div>
+</div>
+
+<script type="module">
+  import { connect, startAudio, playScenes } from 'https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/index.js';
+
+  // 1. Your Scenes: files saved from the player, in this folder. The names on
+  //    the left are yours: you use them below.
+  const SCENES = {
+    calm: 'calm.scene.json',
+    tension: 'tension.scene.json',
+  };
+
+  // 2. Which Scene to hear in each of SimData's states, when "Follow" is on.
+  //    States: baseline, meditation, stress, drowsiness, coherence, focus, other.
+  const BY_STATE = {
+    stress: 'tension',
+    default: 'calm',
+  };
+
+  // 3. Connect to SimData on this laptop. No SimData? Use connect({ demo: true }).
+  const bio = connect();
+  const $ = (id) => document.getElementById(id);
+  bio.onFrame((frame) => {
+    $('state').textContent = frame.state;
+  });
+
+  let mix;
+
+  $('start').onclick = async () => {
+    $('start').disabled = true;
+    try {
+      const audio = await startAudio({ bio }); // first, right inside the click
+      mix = await playScenes(SCENES, bio, audio);
+    } catch (error) {
+      $('error').textContent = error.message;
+      $('start').disabled = false;
+      return;
+    }
+    $('start').hidden = true;
+    $('controls').hidden = false;
+
+    // One line per Scene: its name, a volume slider and a Mute box.
+    for (const name of mix.names) {
+      const row = document.createElement('div');
+      row.className = 'scene';
+      row.innerHTML = `<strong>${name}</strong>
+        <input type="range" min="0" max="1" step="0.01" value="1" aria-label="${name} volume">
+        <label><input type="checkbox"> Mute</label>`;
+      row.querySelector('input[type=range]').oninput = (e) => mix.setVolume(name, e.target.value);
+      row.querySelector('input[type=checkbox]').onchange = (e) => mix.mute(name, e.target.checked);
+      $('scenes').append(row);
+    }
+  };
+
+  $('pause').onclick = () => {
+    if (mix.paused) mix.resume();
+    else mix.pause();
+    $('pause').textContent = mix.paused ? 'Play' : 'Pause';
+  };
+
+  $('follow').onchange = (e) => {
+    if (e.target.checked) {
+      mix.follow(BY_STATE); // crossfades by itself when the state changes
+    } else {
+      mix.follow(null);
+      mix.crossfade(mix.names); // hear every Scene again
+    }
+  };
+</script>
+</html>

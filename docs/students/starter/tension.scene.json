@@ -1,0 +1,16 @@
+{
+  "format": "blueprint-sound/scene",
+  "version": 1,
+  "name": "Tension drone",
+  "instrument": "drone-pack",
+  "pack": "drone-starter",
+  "mappings": [
+    { "from": "beta", "to": "tension", "inRange": [0.3, 1], "smoothing": 1 },
+    { "from": "eda.tonic", "to": "body", "smoothing": 1 },
+    { "from": "theta", "to": "sub", "inRange": [0, 0.9], "smoothing": 1 }
+  ],
+  "events": [
+    { "from": "eda.burst", "to": "eda.burst" }
+  ],
+  "volume": 0.7
+}

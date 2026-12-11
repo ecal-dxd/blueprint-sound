@@ -59,6 +59,8 @@ Save a Scene in the player and copy the `.scene.json` file into `my-sketch`. The
 
 If the file has a mistake, `parseScene` says which one.
 
+Several Scenes at once, with volume, pause and crossfades that follow the body's state: see [Several Scenes in your app](scenes-in-your-app.md).
+
 ## 5. Read a signal yourself
 
 `bio.n('breath')` gives the breath from 0 to 1, and `bio.value('bpm')` the heart rate in beats per minute. Add this before `</script>` to make the page breathe:

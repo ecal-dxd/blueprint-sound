@@ -15,6 +15,7 @@ import { mountMenu } from './ui/menu.js';
 import { mountStudio } from './ui/studio.js';
 import { mountSounds } from './ui/sounds.js';
 import { mountWelcome } from './ui/welcome.js';
+import { mountPauseButton } from '../ui/pause-button.js';
 
 function boot() {
   const player = new SimplePlayer();
@@ -49,6 +50,12 @@ function boot() {
   const creator = mountCreator(player, sounds, (item) => studio.welcomeItem(item));
   const studio = mountStudio(player, creator);
   welcome.show();
+
+  // Pause sound (in the menu, next to the volume): shown once an instrument plays.
+  const pauseButton = mountPauseButton(byId<HTMLButtonElement>('pause-sound'), player.pause, true);
+  player.on('instrument', ({ loading, error }) => {
+    if (!loading && !error && player.audio) pauseButton.show();
+  });
 
   // Phones stop the sound on a call or when the screen locks. The next tap
   // anywhere starts it again (startAudio listens for it); say so meanwhile.

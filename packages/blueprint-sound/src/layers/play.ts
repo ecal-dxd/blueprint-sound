@@ -5,6 +5,7 @@
 //   const playing = await playLayers(bio, audio, scene, library);
 //   playing.stop();
 import type { AudioKit, Bio } from '../contracts.js';
+import type { SceneLoader } from '../scene/load.js';
 import { play, type Playing } from '../scene/play.js';
 import { LAYERS_ID, type LayersInstrument } from './layers.js';
 import { SoundLibrary } from './library.js';
@@ -79,13 +80,14 @@ export async function playLayers(bio: Bio, audio: AudioKit, scene: LayersScene, 
 }
 
 /**
- * A Scene loader for Layers .zip files, in the shape the shared loader
- * registry takes (registerSceneLoader, from the "Control scenes in student
- * apps" work). Until both have landed, register it yourself.
+ * Opens Layers Scenes in loadScene() and playScenes(): a .zip with its sounds,
+ * or a plain Layers .scene.json (its parsed JSON says "instrument": "layers").
+ * layers/index.ts registers it with registerSceneLoader().
  */
-export const layersSceneLoader = {
+export const layersSceneLoader: SceneLoader = {
   label: 'Layers Scene (.zip)',
-  accepts: (bytes: Uint8Array, _name: string): boolean => looksLikeZip(bytes),
+  accepts: (bytes: Uint8Array, _name: string, json?: unknown): boolean =>
+    looksLikeZip(bytes) || (json as { instrument?: unknown } | undefined)?.instrument === 'layers',
   async load(blob: Blob, name: string) {
     const { scene, library } = await openLayersZip(blob, name);
     return {

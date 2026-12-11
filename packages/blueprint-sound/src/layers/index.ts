@@ -41,3 +41,9 @@ export { readZip, writeZip } from './zip.js';
 export { dragHasFiles, filesFromDrop, filesFromInput } from './drop.js';
 export { layersSceneLoader, looksLikeZip, openLayersZip, playLayers } from './play.js';
 export type { OpenedLayers, OpenLayersOptions, PlayingLayers } from './play.js';
+
+// loadScene() and playScenes() open Layers Scenes (.zip or .scene.json) once
+// this module is loaded. scene/ never imports layers/, so this goes this way.
+import { registerSceneLoader } from '../scene/load.js';
+import { layersSceneLoader as loader } from './play.js';
+registerSceneLoader(loader);
