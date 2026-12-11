@@ -51,8 +51,6 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   const statusAction = byId<HTMLButtonElement>('status-action');
   const sceneList = byId<HTMLOListElement>('scene-list');
   const sceneEmpty = byId('scene-empty');
-  const sceneCount = byId('scene-count');
-  const sceneZone = byId('scene');
   const suggestionsBox = byId('suggestions');
   const suggestionsH = byId('suggestions-h');
   const suggestionList = byId('suggestion-list');
@@ -265,11 +263,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     for (const id of [...open]) if (!items.some((i) => i.id === id)) open.delete(id);
     views = items.map(line);
     sceneList.replaceChildren(...views.map((v) => v.el));
-    const playing = items.filter((i) => i.on).length;
-    const muted = items.length - playing;
     sceneEmpty.hidden = items.length > 0;
-    sceneCount.textContent = playing ? `${playing} playing${muted ? ` · ${muted} muted` : ''}` : 'silent';
-    sceneZone.classList.toggle('has-items', playing > 0);
     renderSuggestions();
   }
 
