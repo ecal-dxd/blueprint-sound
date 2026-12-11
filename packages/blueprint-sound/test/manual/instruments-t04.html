@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>T04 manual test: Mood Pad and Drone Pack</title>
+    <!--
+      How to open this page (it imports the TypeScript sources, so Vite serves it):
+        npx vite --host          (from the repository root)
+        → http://localhost:5173/packages/blueprint-sound/test/manual/instruments-t04.html
+      On a phone on the same Wi-Fi, use the "Network" address Vite prints.
+      With "--host" the page is plain http, like pages served by `npx blueprint-sound serve`.
+    -->
+    <style>
+      :root { color-scheme: light dark; --gap: 0.75rem; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 46rem; padding: 1rem; line-height: 1.4; }
+      h1 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+      h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
+      fieldset { border: 1px solid #8886; border-radius: 0.5rem; margin: 0 0 var(--gap); padding: 0.5rem 0.75rem 0.75rem; }
+      legend { font-weight: 600; padding: 0 0.25rem; }
+      button, select, input[type='text'] { font: inherit; min-height: 44px; padding: 0 0.8rem; border-radius: 0.4rem; }
+      button { cursor: pointer; }
+      .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+      .input { display: grid; grid-template-columns: 7rem 1fr 3rem auto; gap: 0.5rem; align-items: center; min-height: 44px; }
+      .input input[type='range'] { width: 100%; min-height: 44px; }
+      .input output { font-variant-numeric: tabular-nums; text-align: right; }
+      .input label.lost { display: flex; gap: 0.3rem; align-items: center; min-height: 44px; }
+      .note { font-size: 0.9rem; opacity: 0.8; }
+      #status, #check { font-family: ui-monospace, monospace; font-size: 0.85rem; white-space: pre-wrap; background: #8881; padding: 0.5rem; border-radius: 0.4rem; min-height: 1.5rem; }
+      #start { font-size: 1.1rem; font-weight: 600; width: 100%; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <h1>T04 manual test: Mood Pad and Drone Pack</h1>
+    <p class="note">
+      Listen to the two instruments driven by the built-in fake SimData or by the sliders. Tick "lost" to hear a
+      signal-lost fade (about 2 seconds). Focus measures activation, not good concentration.
+    </p>
+
+    <button id="start" type="button">Tap to start sound</button>
+
+    <div id="app" hidden>
+      <fieldset>
+        <legend>Instrument</legend>
+        <div class="row">
+          <select id="instrument" aria-label="Instrument">
+            <option value="mood-pad">Mood Pad</option>
+            <option value="drone-pack">Drone Pack</option>
+          </select>
+          <label class="row"><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /> Volume</label>
+        </div>
+        <p id="description" class="note"></p>
+        <div id="pack-row" class="row" hidden>
+          <input id="pack-url" type="text" value="/packs/drone-starter/" aria-label="Pack folder" size="22" />
+          <button id="load-pack" type="button">Load pack</button>
+          <button id="stand-in" type="button">Use the stand-in pack</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Driven by</legend>
+        <div class="row">
+          <label><input type="radio" name="drive" value="simdata" checked /> Fake SimData (default scene)</label>
+          <label><input type="radio" name="drive" value="sliders" /> Sliders</label>
+        </div>
+        <div id="simdata-controls" class="row">
+          <button type="button" data-preset="baseline">Baseline</button>
+          <button type="button" data-preset="meditation">Meditation</button>
+          <button type="button" data-preset="stress">Stress</button>
+          <button type="button" data-preset="drowsiness">Drowsiness</button>
+          <button type="button" id="pause">Pause</button>
+          <button type="button" id="detach">Detach sensor</button>
+          <button type="button" id="clench">Clench (EDA burst)</button>
+        </div>
+      </fieldset>
+
+      <h2>Inputs</h2>
+      <div id="inputs"></div>
+      <h2>Triggers</h2>
+      <div id="triggers" class="row"></div>
+
+      <h2>Now</h2>
+      <div id="status" aria-live="polite"></div>
+
+      <h2>Offline check</h2>
+      <p class="note">Renders 12 s of the instrument without playing it, and reports levels. Targets: about −20 dBFS RMS at default inputs, peaks under −6 dBFS even with every input at 1 and triggers.</p>
+      <button id="run-check" type="button">Run the offline check</button>
+      <div id="check"></div>
+    </div>
+
+    <script type="module" src="./instruments-t04.ts"></script>
+  </body>
+</html>
