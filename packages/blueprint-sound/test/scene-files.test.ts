@@ -75,7 +75,7 @@ describe('parseScene', () => {
     expect(errorFor((s) => (mapping(s, 0).from = 'BPM'))).toMatch(/Did you mean 'bpm'\?/);
     expect(errorFor((s) => (mapping(s, 0).from = 'heart'))).toMatch(/Did you mean 'bpm'\?/);
     expect(errorFor((s) => (mapping(s, 0).curve = 'expo'))).toMatch(/Mapping 1: "curve" is 'expo', which is not a curve\. Did you mean 'exp'\? Curves are: linear, exp, log, smooth\./);
-    expect(errorFor((s) => (s.instrument = 'heart-breathe'))).toMatch(/"instrument" is 'heart-breathe', which is not an instrument\. Did you mean 'heart-breath'\? Instruments are: heart-breath, band-choir, mood-pad, drone-pack\./);
+    expect(errorFor((s) => (s.instrument = 'heart-breathe'))).toMatch(/"instrument" is 'heart-breathe', which is not an instrument\. Did you mean 'heart-breath'\? Instruments are: heart-breath, band-choir, mood-pad, drone-pack, layers\./);
   });
 
   it('explains wrong events', () => {

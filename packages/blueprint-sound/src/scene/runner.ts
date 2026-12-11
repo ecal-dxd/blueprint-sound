@@ -32,7 +32,8 @@ const listOrNone = (names: string[], what: string): string =>
  *
  * Throws if the scene is not valid or is for another instrument. A mapping to
  * an input or trigger the instrument does not have is skipped, with a warning
- * in the console.
+ * in the console. An instrument the Scene describes (Layers) gets each Scene
+ * first (instrument.applyScene), and its new inputs and triggers are used.
  */
 export function runScene(bio: Bio, instrument: Instrument, scene: Scene): SceneRunner {
   return createRunner(bio, instrument, scene);
@@ -45,9 +46,10 @@ export function createRunner(
   initial: Scene,
   onScene?: (scene: Scene) => void,
 ): SceneRunner {
-  const inputNames = new Set(instrument.inputs.map((i) => i.name));
-  const triggerNames = new Set(instrument.triggers.map((t) => t.name));
-  const defaults = new Map(instrument.inputs.map((i) => [i.name, i.default]));
+  // Read again for each Scene: an instrument the Scene describes (Layers) changes them.
+  let inputNames = new Set<string>();
+  let triggerNames = new Set<string>();
+  let defaults = new Map<string, number>();
 
   // Times go to the instrument on its own audio clock. When the Bio already
   // uses that clock (startAudio({ bio })) this changes nothing; when it does
@@ -185,9 +187,26 @@ export function createRunner(
     );
   }
 
+  /** Give the Scene to an instrument that reads it (Layers), then read its inputs and triggers. */
+  function readInstrument(next: Scene): void {
+    try {
+      const pending = instrument.applyScene?.(next);
+      if (pending) pending.catch(report);
+    } catch (err) {
+      report(err);
+    }
+    inputNames = new Set(instrument.inputs.map((i) => i.name));
+    triggerNames = new Set(instrument.triggers.map((t) => t.name));
+    defaults = new Map(instrument.inputs.map((i) => [i.name, i.default]));
+    // Inputs that are gone (a removed layer) are the instrument's to clean up.
+    for (const to of [...lostInputs]) if (!inputNames.has(to)) lostInputs.delete(to);
+    for (const key of [...smoothed.keys()]) if (!inputNames.has(key)) smoothed.delete(key);
+  }
+
   /** Swap to a new plan; inputs that lose their mapping go back to default and un-fade. */
   function apply(next: Scene, first = false): void {
     const previous = plan;
+    readInstrument(next);
     plan = makePlan(next);
     const at = audioNow();
     for (const input of instrument.inputs) {

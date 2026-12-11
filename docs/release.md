@@ -1,6 +1,6 @@
 # Releasing v1 (Tuesday 15 December 2026)
 
-For Martial. On Tuesday the repository goes public, the site goes live at **https://ecal-dxd.github.io/blueprint-sound/**, and version **1.0.0** of `blueprint-sound` goes to npm from your account. Allow about 30 minutes, and follow the steps in order: a published npm version can't really be taken back (see [If something goes wrong](#if-something-goes-wrong)).
+For Martial. The repository is already public and the site is already live at **https://ecal-dxd.github.io/blueprint-sound/** (both since 11 December). On Tuesday, version **1.0.0** of `blueprint-sound` goes to npm from your account. Allow about 20 minutes, and follow the steps in order: a published npm version can't really be taken back (see [If something goes wrong](#if-something-goes-wrong)).
 
 ## Before you start
 
@@ -20,13 +20,13 @@ npm run release:check
 npm run build:site -- --strict
 ```
 
-- `npm run release:check` must end with **Release check passed** and show no `Pending` line (a pending line means the serve command or the starter pack has not landed). Read the size line: the tarball should be well under 10 MB. A warning about exact copies means the starter pack ships twice (once inside the player); that is allowed.
+- `npm run release:check` must end with **Release check passed** and show no `Pending` line (a pending line means the serve command or the starter pack has not landed). Read the size line: the tarball should be about 5 MB, well under 10 MB.
 - `npm run build:site -- --strict` must pass: no broken link in the landing page or the student docs.
 - To look at the site before it goes live: `npm run preview:site`, then open the address it prints.
 
-## 1. Make the repository public
+## 1. Tidy the public repository
 
-Everything on GitHub becomes visible: the code, every branch, all commits, pull requests with their comments, and Actions logs. First:
+The repository has been public since 11 December, so everyone can see the code, every branch, all commits, pull requests with their comments, and Actions logs.
 
 - Delete branches that are merged (GitHub → **Branches**).
 - Make sure nothing secret or personal is in the repository. A quick search on `main`:
@@ -35,15 +35,9 @@ Everything on GitHub becomes visible: the code, every branch, all commits, pull 
   git grep -nIiE 'api[_-]?key|password|secret|token' -- . ':!package-lock.json'
   ```
 
-Then: **Settings → General → Danger Zone → Change repository visibility → Make public**.
+## 2. Check the site
 
-## 2. Turn on GitHub Pages
-
-1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-2. **Actions → Pages → Run workflow** on `main`. Making the repository public does not start it by itself. Until now the workflow built the site on every push to `main` but skipped deploying, because the repository was private.
-3. After two minutes or so, open https://ecal-dxd.github.io/blueprint-sound/ and check the landing page, the Player, the Bridge page and the docs. Open the Player on a phone too (live data on phones needs `serve`, see the landing page).
-
-From now on, every push to `main` updates the site, independently of npm.
+GitHub Pages has been on since 11 December (Settings → Pages → Source: GitHub Actions), and every push to `main` redeploys the site, independently of npm. Open https://ecal-dxd.github.io/blueprint-sound/ and check the landing page, the Player, the Bridge page and the docs, on a laptop and on a phone (live data on phones needs `serve`, see the landing page). If the last deploy failed, **Actions → Pages → Run workflow** on `main`.
 
 ## 3. Set the version to 1.0.0
 
@@ -112,4 +106,4 @@ Later, publishing could move to GitHub Actions with npm trusted publishing (no t
 | `npm run build:site` | root | Builds `site/dist/`: landing page, `player/`, `bridge/`, and `docs/students/*.md` as HTML in `docs/`, then checks every link. `--strict` turns broken links into errors. |
 | `prepublishOnly` | package | `npm publish` runs the release check with `--publish`: version 1.0.0 or more and a README are required too. |
 
-CI (`.github/workflows/ci.yml`) runs check, build and the release check on every pull request and on `main`, with Node 22 and 24. The Pages workflow (`.github/workflows/pages.yml`) builds the site on every pull request (a dry run) and on `main`, and deploys it from `main` once the repository is public.
+CI (`.github/workflows/ci.yml`) runs check, build and the release check on every pull request and on `main`, with Node 22 and 24. The Pages workflow (`.github/workflows/pages.yml`) builds the site on every pull request (a dry run) and on `main`, and deploys it from `main`.

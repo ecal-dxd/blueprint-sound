@@ -14,7 +14,7 @@ export { parseScene, sceneToJSON, SCENE_FORMAT } from './parse.js';
 export { downloadScene, loadSceneFile, sceneFileName } from './files.js';
 export { play } from './play.js';
 export type { Playing } from './play.js';
-export { CURVES, mapValue, sourceOf as sourceSignalOf } from './mapping.js';
+export { CURVES, mapValue, OUTSIDE_FADE, OUTSIDES, outsideGain, sourceOf as sourceSignalOf } from './mapping.js';
 export { loadScene, loadScenes, registerSceneLoader } from './load.js';
 export type { LoadedScene, SceneLoader, ScenePlayback, SceneSource } from './load.js';
 export { playScenes, stateKeyOf, STATE_KEYS } from './mix.js';

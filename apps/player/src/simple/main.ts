@@ -1,8 +1,9 @@
 // The Simple view of the player, its first page (index.html): a guided way to
-// build a Scene. Start empty, create mappings one by one (with suggestions),
-// keep them in a library, and drag the ones you want to hear into the Scene.
-// The Advanced view (advanced.html) has every control.
+// build a Scene. Start empty, create mappings one by one (with suggestions);
+// each one plays at once and can be muted or removed. A visualizer shows the
+// body and the sound. A menu floats at the top right with the rest.
 import './simple.css';
+import './menu.css';
 import type { AudioKit } from 'blueprint-sound';
 import { byId } from '../ui/dom.js';
 import { SimplePlayer } from './simple-player.js';
@@ -10,19 +11,16 @@ import { trackedFamilies } from './items.js';
 import { simpleStatus } from './mood.js';
 import { mountBackground } from './shader.js';
 import { mountCreator } from './ui/creator.js';
+import { mountMenu } from './ui/menu.js';
 import { mountStudio } from './ui/studio.js';
 import { mountSounds } from './ui/sounds.js';
 import { mountWelcome } from './ui/welcome.js';
-import { describeStatus } from '../logic/status-text.js';
 import { mountPauseButton } from '../ui/pause-button.js';
 
 function boot() {
   const player = new SimplePlayer();
   const studioEl = byId('studio');
-  const pill = byId('pill');
-  const volume = byId<HTMLInputElement>('volume');
   const resume = byId('resume');
-  const useSimData = byId<HTMLButtonElement>('use-simdata');
 
   const background = mountBackground(byId<HTMLCanvasElement>('bg'), {
     bio: () => player.bio,
@@ -31,9 +29,15 @@ function boot() {
   });
   player.on('bio', () => background.rebind());
 
+  const menu = mountMenu(player, () => {
+    studioEl.hidden = true;
+    menu.setSceneOpen(false);
+    welcome.show();
+  });
   const openStudio = () => {
     welcome.hide();
     studioEl.hidden = false;
+    menu.setSceneOpen(true);
     window.scrollTo({ top: 0 });
     byId('new-mapping').focus({ preventScroll: true });
   };
@@ -44,33 +48,14 @@ function boot() {
     player.openFiles(files).then(openStudio, (err: unknown) => welcome.fail(err instanceof Error ? err.message : String(err)));
   });
   const creator = mountCreator(player, sounds, (item) => studio.welcomeItem(item));
-  const studio = mountStudio(player, creator, () => {
-    studioEl.hidden = true;
-    welcome.show();
-  });
+  const studio = mountStudio(player, creator);
   welcome.show();
 
-  // The connection pill.
-  const renderPill = () => {
-    const view = describeStatus(player.bio.status);
-    const simple = simpleStatus(player.bio.status);
-    pill.textContent = simple.pillText;
-    pill.dataset.pill = view.pill;
-    // The demo body is remembered between visits: always offer the way back.
-    useSimData.hidden = player.bio.status.source !== 'demo';
-  };
-  useSimData.addEventListener('click', () => player.connectTo(false));
-  player.on('status', renderPill);
-  renderPill();
-
-  // Pause sound: shown once an instrument plays.
+  // Pause sound (in the menu, next to the volume): shown once an instrument plays.
   const pauseButton = mountPauseButton(byId<HTMLButtonElement>('pause-sound'), player.pause, true);
   player.on('instrument', ({ loading, error }) => {
     if (!loading && !error && player.audio) pauseButton.show();
   });
-
-  volume.value = String(player.prefs.volume);
-  volume.addEventListener('input', () => player.setVolume(Number(volume.value)));
 
   // Phones stop the sound on a call or when the screen locks. The next tap
   // anywhere starts it again (startAudio listens for it); say so meanwhile.

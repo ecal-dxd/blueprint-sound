@@ -9,6 +9,7 @@
  * Words follow CONTEXT.md at the repository root (Signal, Event, Signal lost,
  * Instrument, Mapping, Scene, Pack, Player, Bridge...).
  */
+import type { SampleSet } from './layers/samples.js';
 
 // ---------------------------------------------------------------------------
 // SimData 1.3.0 wire format (WebSocket, port 8081). See docs/simdata-protocol.md.
@@ -293,7 +294,7 @@ export interface AudioKit {
 // Instruments (tickets T03 and T04)
 // ---------------------------------------------------------------------------
 
-export type InstrumentId = 'heart-breath' | 'band-choir' | 'mood-pad' | 'drone-pack';
+export type InstrumentId = 'heart-breath' | 'band-choir' | 'mood-pad' | 'drone-pack' | 'layers';
 
 export interface InstrumentInput {
   name: string;
@@ -328,11 +329,19 @@ export interface Instrument {
    */
   setLost(input: string, lost: boolean, time?: number): void;
   dispose(): void;
+  /**
+   * Optional, for instruments the Scene itself describes (Layers reads its
+   * `layers`, `key` and `scale`). The runner calls it before each Scene runs,
+   * so `inputs` and `triggers` may change. Resolves when new sounds are loaded.
+   */
+  applyScene?(scene: Scene): Promise<void> | void;
 }
 
 export interface InstrumentOptions {
   /** Drone Pack only: the pack to load. Default: the starter pack. */
   pack?: LoadedPackRef;
+  /** Layers only: where the layers' sounds come from (a SoundLibrary). Without it, only built-in tones play. */
+  sounds?: LayerSounds;
 }
 
 export interface InstrumentDefinition {
@@ -351,13 +360,25 @@ export interface InstrumentDefinition {
 
 export type Curve = 'linear' | 'exp' | 'log' | 'smooth';
 
+/** What a mapping does outside its part of the signal (Mapping.outside). */
+export type Outside = 'hold' | 'off';
+
 /** One signal to one instrument input (CONTEXT.md: Mapping). */
 export interface Mapping {
+  /** Shown to students instead of "calm → mood". Optional. */
+  name?: string;
   from: ReadableName;
   /** An instrument input name. */
   to: string;
   /** Part of the signal's normalised 0–1 range to use. Default [0, 1]. */
   inRange?: [number, number];
+  /**
+   * What the mapping sends while the signal is outside `inRange`. 'hold'
+   * (default): the value of the nearest end. 'off': just past either end the
+   * value fades to `outRange[0]` (over OUTSIDE_FADE of the signal), so a
+   * layer is silent outside its part.
+   */
+  outside?: Outside;
   /** Output range on the input. Default [0, 1]. */
   outRange?: [number, number];
   /** Default 'linear'. */
@@ -371,6 +392,8 @@ export interface Mapping {
 
 /** One event to one instrument trigger. */
 export interface EventMapping {
+  /** Shown to students instead of "heartbeat → beat". Optional. */
+  name?: string;
   from: EventName;
   /** An instrument trigger name. */
   to: string;
@@ -390,6 +413,12 @@ export interface Scene {
   volume?: number;
   /** Drone Pack only: the pack id. */
   pack?: string;
+  /** Layers only: the sound layers. Each mapping's `to` is a layer's id. */
+  layers?: Layer[];
+  /** Layers only: the key melodies use, e.g. "D". Default "D". */
+  key?: string;
+  /** Layers only: the scale melodies use. Default 'pentatonic'. */
+  scale?: ScaleName;
 }
 
 export interface SceneRunner {
@@ -397,6 +426,50 @@ export interface SceneRunner {
   /** Swap mappings live, without restarting the instrument. */
   update(scene: Scene): void;
   stop(): void;
+}
+
+// ---------------------------------------------------------------------------
+// Layers: your own sounds, one layer per mapping (src/layers/)
+// ---------------------------------------------------------------------------
+
+/** The built-in tones: our own synthesised sounds, no files needed. */
+export type ToneName = 'soft' | 'pad' | 'air' | 'pluck' | 'bell' | 'thump';
+
+/** Scales for melodies. */
+export type ScaleName = 'pentatonic' | 'minor-pentatonic' | 'major' | 'minor' | 'fifths' | 'chromatic';
+
+/** Where a layer's sound comes from. Paths are those of the files added to the SoundLibrary (or of a Scene's sounds/ folder). */
+export type LayerSound =
+  /** A built-in tone. */
+  | { tone: ToneName }
+  /** A sound file (WAV, MP3…), an SFZ instrument (.sfz), or a SoundFont (.sf2/.sf3) with the name of one of its presets. */
+  | { file: string; preset?: string };
+
+/** Which note each trigger of a `once` layer plays. */
+export type Melody = 'same' | 'up' | 'down' | 'random';
+
+/** One layer of a Layers Scene. */
+export interface Layer {
+  /** The name of its input (hold) or trigger (once). Short, lower case, no spaces. */
+  id: string;
+  /** Shown to students: "Rain", "Piano". */
+  name: string;
+  sound: LayerSound;
+  /** `hold`: plays all the time, its input sets the volume. `once`: plays on its trigger. */
+  play: 'hold' | 'once';
+  /** The note it plays (MIDI, 62 is D4). Default: the sound as recorded (sound files), else 62. */
+  note?: number;
+  /** Once layers: which note each trigger plays. Default 'same'. */
+  melody?: Melody;
+  /** Once layers: seconds before the note is let go. Default: the whole sound (4 s for sounds that loop). */
+  length?: number;
+  /** Trim in dB. Default 0. */
+  gainDb?: number;
+}
+
+/** Finds the audio a layer's sound plays. A SoundLibrary is one. */
+export interface LayerSounds {
+  resolve(ctx: BaseAudioContext, sound: LayerSound): Promise<SampleSet>;
 }
 
 // ---------------------------------------------------------------------------

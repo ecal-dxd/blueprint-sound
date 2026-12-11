@@ -148,6 +148,9 @@ export interface Background {
 }
 
 export function mountBackground(canvas: HTMLCanvasElement, inputs: ShaderInputs): Background {
+  // The light identity keeps the page plain white and hides the canvas in CSS:
+  // then draw nothing, so phones don't spend battery on it.
+  if (getComputedStyle(canvas).display === 'none') return { live: false, rebind() {}, destroy() {} };
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' });
   const program = gl ? buildProgram(gl) : null;
   if (!gl || !program) {
@@ -182,7 +185,6 @@ export function mountBackground(canvas: HTMLCanvasElement, inputs: ShaderInputs)
     dark: u('uDark'),
   };
 
-  const dark = matchMedia('(prefers-color-scheme: dark)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Smoothed state.
@@ -274,7 +276,7 @@ export function mountBackground(canvas: HTMLCanvasElement, inputs: ShaderInputs)
     gl.uniform1f(loc.calm, calm);
     gl.uniform1f(loc.focus, focus);
     gl.uniform1f(loc.lost, lost);
-    gl.uniform1f(loc.dark, dark.matches ? 1 : 0);
+    gl.uniform1f(loc.dark, 0); // light only
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   raf = requestAnimationFrame(frame);

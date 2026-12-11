@@ -38,7 +38,6 @@ export function summarise(result: AddResult): string {
 }
 
 export function mountSounds(player: SimplePlayer, openScene: (files: [string, Blob][]) => void): Sounds {
-  const addButton = byId<HTMLButtonElement>('add-sounds');
   const filesInput = byId<HTMLInputElement>('sound-files');
   const folderInput = byId<HTMLInputElement>('sound-folder');
   const overlay = byId('drop-overlay');
@@ -96,7 +95,6 @@ export function mountSounds(player: SimplePlayer, openScene: (files: [string, Bl
     folderInput.value = '';
     void add(files);
   });
-  addButton.addEventListener('click', () => filesInput.click());
   noteAction.addEventListener('click', () => filesInput.click());
 
   // Drop files or folders anywhere on the page.
@@ -139,7 +137,6 @@ export function mountSounds(player: SimplePlayer, openScene: (files: [string, Bl
 
   function render() {
     const layers = player.isLayers;
-    addButton.hidden = !layers;
     keyScale.hidden = !layers;
     if (layers) {
       const base = player.base as LayersBase | null;

@@ -55,7 +55,10 @@ function startingScene(def: InstrumentDefinition, options?: InstrumentOptions): 
  *
  * The scene's `volume` (default 0.8) sets the instrument's level; change it
  * live with `playing.runner.update(scene)`. `options.pack` picks the Drone
- * Pack's pack.
+ * Pack's pack. For Layers, `options.sounds` (a SoundLibrary) gives the sounds
+ * of the Scene's layers; play() waits until they are loaded.
+ *
+ *   const layers = await play('layers', bio, audio, scene, { sounds: library });
  *
  *   heart.pause();   // fade out, keep everything ready
  *   heart.resume();  // fade back in
@@ -79,6 +82,13 @@ export async function play(
   }
 
   const instrument = await def.create(audio.ctx, options);
+  try {
+    // An instrument the Scene describes (Layers) loads its sounds before the first note.
+    await instrument.applyScene?.(first);
+  } catch (err) {
+    instrument.dispose();
+    throw err;
+  }
   const { ctx } = audio;
   const level = ctx.createGain();
   level.gain.value = first.volume ?? DEFAULT_VOLUME;

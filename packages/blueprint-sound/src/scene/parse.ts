@@ -1,8 +1,10 @@
 // Ticket T05: check scene files and write them back as readable JSON.
 import { DERIVED, EVENTS, SIGNALS } from '../contracts.js';
-import type { Curve, EventMapping, EventName, InstrumentId, Mapping, ReadableName, Scene } from '../contracts.js';
+import type { Curve, EventMapping, EventName, InstrumentId, Mapping, Outside, ReadableName, ScaleName, Scene } from '../contracts.js';
 import { INSTRUMENT_IDS } from '../instruments/index.js';
-import { CURVES } from './mapping.js';
+import { parseLayers } from '../layers/layers.js';
+import { SCALE_NAMES } from '../layers/scale.js';
+import { CURVES, OUTSIDES } from './mapping.js';
 
 export const SCENE_FORMAT = 'blueprint-sound/scene';
 
@@ -101,9 +103,14 @@ function extras(raw: Obj, known: readonly string[]): Obj {
   return out;
 }
 
-const MAPPING_KEYS = ['from', 'to', 'inRange', 'outRange', 'curve', 'invert', 'smoothing', 'enabled'] as const;
-const EVENT_KEYS = ['from', 'to', 'enabled'] as const;
-const SCENE_KEYS = ['format', 'version', 'name', 'instrument', 'volume', 'pack', 'mappings', 'events'] as const;
+function checkName(value: unknown, where: string): string {
+  if (typeof value !== 'string') throw new Error(`${where}: "name" must be text, like "Rain on calm". It is ${quote(value)}.`);
+  return value;
+}
+
+const MAPPING_KEYS = ['name', 'from', 'to', 'inRange', 'outside', 'outRange', 'curve', 'invert', 'smoothing', 'enabled'] as const;
+const EVENT_KEYS = ['name', 'from', 'to', 'enabled'] as const;
+const SCENE_KEYS = ['format', 'version', 'name', 'instrument', 'volume', 'pack', 'key', 'scale', 'layers', 'mappings', 'events'] as const;
 
 function parseMapping(raw: unknown, index: number): Mapping {
   const where = `Mapping ${index + 1}`;
@@ -115,7 +122,14 @@ function parseMapping(raw: unknown, index: number): Mapping {
     throw new Error(`${where} has no "to": give the name of the instrument input it drives.`);
   }
   const m: Mapping = { from: raw.from as ReadableName, to: raw.to };
+  if (given(raw.name)) m.name = checkName(raw.name, where);
   if (given(raw.inRange)) m.inRange = checkRange(raw.inRange, where, 'inRange');
+  if (given(raw.outside)) {
+    if (typeof raw.outside !== 'string' || !OUTSIDES.includes(raw.outside as Outside)) {
+      throw notOneOf(`${where}: "outside" is`, raw.outside, 'an option', OUTSIDES, `${where} has an empty "outside".`);
+    }
+    m.outside = raw.outside as Outside;
+  }
   if (given(raw.outRange)) m.outRange = checkRange(raw.outRange, where, 'outRange');
   if (given(raw.curve)) {
     if (typeof raw.curve !== 'string' || !CURVES.includes(raw.curve as Curve)) {
@@ -145,6 +159,7 @@ function parseEventMapping(raw: unknown, index: number): EventMapping {
     throw new Error(`${where} has no "to": give the name of the instrument trigger it fires.`);
   }
   const m: EventMapping = { from: raw.from as EventName, to: raw.to };
+  if (given(raw.name)) m.name = checkName(raw.name, where);
   if (given(raw.enabled)) m.enabled = checkBoolean(raw.enabled, where, 'enabled');
   return { ...m, ...extras(raw, EVENT_KEYS) };
 }
@@ -207,6 +222,19 @@ export function parseScene(json: unknown): Scene {
     if (typeof raw.pack !== 'string') throw new Error(`"pack" must be text (a pack id). It is ${quote(raw.pack)}.`);
     scene.pack = raw.pack;
   }
+  // Layers Scenes: the layers each mapping drives, and the key and scale melodies use.
+  if (given(raw.key)) {
+    if (typeof raw.key !== 'string') throw new Error(`"key" must be a note name, like "D". It is ${quote(raw.key)}.`);
+    scene.key = raw.key;
+  }
+  if (given(raw.scale)) {
+    if (typeof raw.scale !== 'string' || !(SCALE_NAMES as readonly string[]).includes(raw.scale)) {
+      throw notOneOf('"scale" is', raw.scale, 'a scale', SCALE_NAMES, 'This scene has an empty "scale".');
+    }
+    scene.scale = raw.scale as ScaleName;
+  }
+  if (given(raw.layers)) scene.layers = parseLayers(raw.layers);
+  else if (scene.instrument === 'layers') scene.layers = [];
   scene.mappings = ((raw.mappings as unknown[] | undefined) ?? []).map(parseMapping);
   scene.events = ((raw.events as unknown[] | undefined) ?? []).map(parseEventMapping);
   return ordered({ ...raw, ...scene });

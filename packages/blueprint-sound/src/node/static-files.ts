@@ -37,6 +37,18 @@ export function resolveInside(root: string, urlPath: string): string | null {
   return full;
 }
 
+/** True when a URL path names a file or folder inside `root` (hidden files never count). */
+export async function existsInside(root: string, urlPath: string): Promise<boolean> {
+  const full = resolveInside(root, urlPath);
+  if (full === null) return false;
+  try {
+    await stat(full);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type ByteRange = { start: number; end: number };
 
 /**

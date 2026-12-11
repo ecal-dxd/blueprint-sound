@@ -16,31 +16,19 @@
  *
  * Saved with its sounds, it is a .zip: the .scene.json and a sounds/ folder.
  */
-import type { Bio, Instrument, InstrumentId, Scene, SceneRunner } from '../contracts.js';
+import type { Bio, Layer, Scene, SceneRunner } from '../contracts.js';
 import { parseScene, sceneToJSON } from '../scene/parse.js';
 import { runScene } from '../scene/runner.js';
 import { sceneFileName } from '../scene/files.js';
-import { LAYERS_ID, type Layer, type LayersInstrument, parseLayers } from './layers.js';
+import { LAYERS_ID, type LayersInstrument } from './layers.js';
 import { SOUNDS_FOLDER, type SoundLibrary } from './library.js';
-import { SCALE_NAMES, type ScaleName } from './scale.js';
 import { writeZip } from './zip.js';
 
-export interface LayersScene extends Omit<Scene, 'instrument'> {
-  instrument: 'layers';
+/** A Scene whose instrument is Layers: it always has its list of layers. */
+export interface LayersScene extends Scene {
+  instrument: typeof LAYERS_ID;
   layers: Layer[];
-  /** Key for melodies. Default "D". */
-  key?: string;
-  /** Default 'pentatonic'. */
-  scale?: ScaleName;
 }
-
-
-/**
- * Until "layers" is an InstrumentId (contract change request), the shared
- * Scene parser and runner see a Layers Scene under a registered id. Nothing
- * else changes: they only check that the id is known and that it matches.
- */
-const STAND_IN: InstrumentId = 'drone-pack';
 
 /** True when this JSON (or parsed object) is a Layers Scene. */
 export function isLayersScene(json: unknown): boolean {
@@ -52,7 +40,7 @@ export function isLayersScene(json: unknown): boolean {
       return false;
     }
   }
-  return typeof raw === 'object' && raw !== null && (raw as { instrument?: unknown }).instrument === 'layers';
+  return typeof raw === 'object' && raw !== null && (raw as { instrument?: unknown }).instrument === LAYERS_ID;
 }
 
 /** Check a Layers Scene (JSON text or object). Throws an Error a student can act on. */
@@ -66,59 +54,17 @@ export function parseLayersScene(json: unknown): LayersScene {
     }
   }
   if (!isLayersScene(raw)) throw new Error('This is not a Layers Scene: its "instrument" must be "layers".');
-  const obj = raw as Record<string, unknown>;
-  const layers = parseLayers(obj.layers ?? []);
-  if (obj.scale !== undefined && !(SCALE_NAMES as readonly unknown[]).includes(obj.scale)) {
-    throw new Error(`"scale" must be one of ${SCALE_NAMES.join(', ')}.`);
-  }
-  if (obj.key !== undefined && typeof obj.key !== 'string') throw new Error('"key" must be a note name, like "D".');
-  const checked = parseScene({ ...obj, instrument: STAND_IN }) as unknown as Record<string, unknown>;
-  return { ...checked, instrument: 'layers', layers } as LayersScene;
+  return parseScene(raw) as LayersScene;
 }
 
-/** Pretty JSON for the .scene.json file. */
+/** Pretty JSON for the .scene.json file. The same as sceneToJSON(). */
 export function layersSceneToJSON(scene: LayersScene): string {
-  const text = sceneToJSON({ ...scene, instrument: STAND_IN } as unknown as Scene);
-  return text.replace(`"instrument": "${STAND_IN}"`, '"instrument": "layers"');
+  return sceneToJSON(scene);
 }
 
-/** The Layers instrument as the shared runner must see it for now (see STAND_IN). */
-function standIn(instrument: LayersInstrument): Instrument {
-  return {
-    id: STAND_IN,
-    get label() {
-      return instrument.label;
-    },
-    inputs: instrument.inputs,
-    triggers: instrument.triggers,
-    output: instrument.output,
-    set: (input, value, time) => instrument.set(input, value, time),
-    trigger: (name, time, strength) => instrument.trigger(name, time, strength),
-    setLost: (input, lost, time) => instrument.setLost(input, lost, time),
-    dispose: () => instrument.dispose(),
-  };
-}
-
-/**
- * Run a Layers Scene's mappings live, like runScene() does for the other
- * instruments. After instrument.setLayers(), run it again: inputs changed.
- */
+/** Run a Layers Scene's mappings live. The same as runScene(): the runner gives the instrument each Scene's layers. */
 export function runLayers(bio: Bio, instrument: LayersInstrument, scene: LayersScene): SceneRunner {
-  const asScene = (s: LayersScene) => ({ ...s, instrument: STAND_IN }) as unknown as Scene;
-  const inner = runScene(bio, standIn(instrument), asScene(scene));
-  let current = scene;
-  return {
-    get scene() {
-      return current as unknown as Scene;
-    },
-    update(next: Scene) {
-      const s = next as unknown as LayersScene;
-      inner.update(asScene(s));
-      current = s;
-      instrument.setSettings({ key: s.key, scale: s.scale });
-    },
-    stop: () => inner.stop(),
-  };
+  return runScene(bio, instrument, scene);
 }
 
 /** The sounds a Scene needs that are not in the library. */
