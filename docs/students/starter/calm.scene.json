@@ -1,0 +1,15 @@
+{
+  "format": "blueprint-sound/scene",
+  "version": 1,
+  "name": "Calm pad",
+  "instrument": "mood-pad",
+  "mappings": [
+    { "from": "calm", "to": "mood", "inRange": [0.1, 0.9] },
+    { "from": "breath", "to": "swell" },
+    { "from": "coherence", "to": "brightness", "inRange": [0.3, 0.9] }
+  ],
+  "events": [
+    { "from": "breath.out", "to": "chord" }
+  ],
+  "volume": 0.8
+}

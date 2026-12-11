@@ -7,6 +7,7 @@ import { byId } from './ui/dom.js';
 import { mountConnection } from './ui/connection.js';
 import { mountInstruments } from './ui/instruments.js';
 import { mountMappings } from './ui/mappings.js';
+import { mountPauseButton } from './ui/pause-button.js';
 import { mountScene } from './ui/scene.js';
 import { mountSignals } from './ui/signals.js';
 import { mountSimDataControls } from './ui/simdata.js';
@@ -29,6 +30,8 @@ function boot() {
   mountMappings(player);
   mountScene(player);
   mountSimDataControls(player);
+  const pauseButton = mountPauseButton(byId<HTMLButtonElement>('pause-sound'), player.pause);
+  player.on('audio', () => pauseButton.show());
 
   if (standIns.length) {
     const note = byId('dev-note');

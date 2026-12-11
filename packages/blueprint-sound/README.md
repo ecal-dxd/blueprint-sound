@@ -47,7 +47,8 @@ Scan the QR code with the phone. Laptop and phone must be on the same Wi-Fi.
 - `connect()`: every signal in its own unit (`bio.value('bpm')`) and 0–1 (`bio.n('breath')`), events (`heartbeat`, `breath.in`, `breath.out`, `eda.burst`, `state.change`…), and Signal lost when SimData pauses, a sensor detaches or the connection drops.
 - `startAudio()`: sound that starts from one tap and keeps going on phones.
 - Four instruments: Heart & Breath, Band Choir, Mood Pad, Drone Pack. `play()` starts one with its default Scene.
-- Scenes: mappings from signals to instrument inputs, saved as `.json` files.
+- Scenes: mappings from signals to instrument inputs, saved as `.json` files. `play()` returns `pause()`, `resume()` and `stop()`.
+- `playScenes()`: several Scenes together in your own page, with volume, mute, solo, pause, crossfades, and crossfades that follow SimData's state (`mix.follow({ stress: 'tension', default: 'calm' })`). `loadScene()` loads `.scene.json` files with errors that say what to fix.
 - `createMidiBridge()`: the stream as MIDI, for software or keyboards with built-in sounds (Chrome and Edge).
 
 A note on `focus`: it measures activation, not good concentration. It is highest under Stress.

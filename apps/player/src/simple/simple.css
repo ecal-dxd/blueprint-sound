@@ -1570,3 +1570,29 @@ input[type='checkbox'] {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------- pause sound */
+
+.pause-sound svg {
+  fill: none;
+}
+
+.pause-sound .icon-pause {
+  stroke-width: 2.6;
+}
+
+.pause-sound .icon-play {
+  fill: currentColor;
+  stroke-linejoin: round;
+}
+
+.pause-sound[data-paused='true'] .icon-pause,
+.pause-sound[data-paused='false'] .icon-play {
+  display: none;
+}
+
+.pause-sound[data-paused='true'] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--ink, #181d25);
+}

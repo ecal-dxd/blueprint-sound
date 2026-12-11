@@ -13,6 +13,7 @@ import { mountCreator } from './ui/creator.js';
 import { mountStudio } from './ui/studio.js';
 import { mountWelcome } from './ui/welcome.js';
 import { describeStatus } from '../logic/status-text.js';
+import { mountPauseButton } from '../ui/pause-button.js';
 
 function boot() {
   const player = new SimplePlayer();
@@ -54,6 +55,12 @@ function boot() {
   useSimData.addEventListener('click', () => player.connectTo(false));
   player.on('status', renderPill);
   renderPill();
+
+  // Pause sound: shown once an instrument plays.
+  const pauseButton = mountPauseButton(byId<HTMLButtonElement>('pause-sound'), player.pause, true);
+  player.on('instrument', ({ loading, error }) => {
+    if (!loading && !error && player.audio) pauseButton.show();
+  });
 
   volume.value = String(player.prefs.volume);
   volume.addEventListener('input', () => player.setVolume(Number(volume.value)));

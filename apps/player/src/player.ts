@@ -27,6 +27,7 @@ import {
 } from './toolkit.js';
 import { cloneScene, defaultSceneFor } from './logic/scene-edit.js';
 import { demoFromQuery, loadPrefs, savePrefs, sceneFromPrefs, type Prefs } from './logic/prefs.js';
+import { SoundPause } from './logic/sound-pause.js';
 
 export interface InstrumentState {
   id: InstrumentId;
@@ -56,6 +57,8 @@ export class Player {
   selected: InstrumentId;
   state: InstrumentState;
   readonly prefs: Prefs;
+  /** "Pause sound": silences the page; the Scene keeps following the body. Not "Pause SimData". */
+  readonly pause = new SoundPause();
 
   private readonly scenes: Partial<Record<InstrumentId, Scene>> = {};
   /** Instruments whose scene came from the student (edited, loaded or remembered), not a default. */
@@ -190,7 +193,7 @@ export class Player {
       }
       const level = audio.ctx.createGain();
       level.gain.value = this.scene.volume ?? 0.8;
-      instrument.output.connect(level).connect(audio.input);
+      instrument.output.connect(level).connect(this.pause.input(audio));
       this.level = level;
       this.runner = runScene(this.bio, instrument, this.scene);
       this.setState({ id, instrument, loading: false, error: null });
