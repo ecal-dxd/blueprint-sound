@@ -47,6 +47,10 @@
   --warn-bg: #ffffff;
   --error: #b3261e;
 
+  /* Layout: blocks fill the width, 0.5rem apart and 0.5rem from the edges. */
+  --gap: 0.5rem;
+  --inset: clamp(20px, 3vw, 32px);
+
   --r-xl: 36px;
   --r-lg: 26px;
   --r-md: 18px;
@@ -189,9 +193,7 @@ select {
   align-items: center;
   gap: 12px 20px;
   flex-wrap: wrap;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 16px clamp(16px, 4vw, 40px);
+  padding: 14px calc(var(--gap) + var(--inset));
 }
 
 .brand {
@@ -449,7 +451,7 @@ input[type='checkbox'] {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--r-xl);
-  padding: clamp(20px, 3vw, 32px);
+  padding: var(--inset);
   box-shadow: 0 1px 2px rgba(24, 29, 37, 0.04), 0 12px 40px rgba(24, 29, 37, 0.05);
 }
 
@@ -506,7 +508,7 @@ input[type='checkbox'] {
 .welcome {
   display: grid;
   place-items: center;
-  padding: clamp(12px, 5vh, 64px) clamp(16px, 4vw, 40px) 64px;
+  padding: clamp(12px, 5vh, 64px) var(--gap) 64px;
 }
 
 .hero {
@@ -606,7 +608,7 @@ input[type='checkbox'] {
 }
 
 .resume {
-  margin: 0 clamp(16px, 4vw, 40px) 12px;
+  margin: 0 var(--gap) var(--gap);
   padding: 12px 18px;
   border-radius: var(--r-md);
   background: var(--text);
@@ -618,10 +620,8 @@ input[type='checkbox'] {
 
 .studio {
   display: grid;
-  gap: 16px;
-  padding: 4px clamp(12px, 4vw, 40px) 96px;
-  max-width: 1320px;
-  margin: 0 auto;
+  gap: var(--gap);
+  padding: 0 var(--gap) 96px;
 }
 
 .studio-head {
@@ -630,6 +630,7 @@ input[type='checkbox'] {
   align-items: center;
   gap: 12px 20px;
   justify-content: space-between;
+  padding: 0 calc(var(--inset) - 4px) 4px;
 }
 
 .scene-title {
@@ -779,8 +780,8 @@ input[type='checkbox'] {
 
 .studio-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 400px) 1fr;
-  gap: 16px;
+  grid-template-columns: minmax(300px, 420px) 1fr;
+  gap: var(--gap);
   align-items: start;
 }
 
@@ -1500,7 +1501,7 @@ input[type='checkbox'] {
 
 @media (max-width: 560px) {
   .bar {
-    padding: 12px 14px;
+    padding: 12px calc(var(--gap) + 12px);
   }
 
   .bar-end {

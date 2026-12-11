@@ -31,6 +31,7 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
   const error = byId('welcome-error');
   const statusText = byId('welcome-status-text');
   const demo = byId<HTMLButtonElement>('welcome-demo');
+  const simdata = byId<HTMLButtonElement>('welcome-simdata');
   const back = byId<HTMLButtonElement>('back');
   const name = byId<HTMLInputElement>('new-name');
   const grid = byId('instrument-choices');
@@ -101,6 +102,7 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
   });
 
   demo.addEventListener('click', () => player.connectTo(true));
+  simdata.addEventListener('click', () => player.connectTo(false));
 
   const renderStatus = (s: BioStatus) => {
     const isDemo = s.source === 'demo';
@@ -108,6 +110,7 @@ export function mountWelcome(player: SimplePlayer, onOpen: () => void): Welcome 
     else if (s.connection === 'connecting') statusText.textContent = isDemo ? 'Starting the demo body…' : 'Looking for SimData…';
     else statusText.textContent = isDemo ? 'The demo body stopped. Reload the page.' : "Can't reach SimData. Open it on this laptop, or use the demo body.";
     demo.hidden = isDemo || s.connection === 'live';
+    simdata.hidden = !isDemo;
     welcome.dataset.connection = s.connection;
   };
   player.on('status', renderStatus);

@@ -1,6 +1,11 @@
 # Player (ticket T06)
 
-The ready-made page where students hear the four instruments driven by SimData, change their mappings and save Scenes (CONTEXT.md: Player).
+The ready-made page where students hear the four instruments driven by SimData, change their mappings and save Scenes (CONTEXT.md: Player). It has two views:
+
+- **Simple** (`index.html`, what `/player/` opens): a guided way to build a Scene, see below.
+- **Advanced** (`advanced.html`): every control on one page. The Layout section below is about this view.
+
+`simple.html` only sends old links to `./`.
 
 ```sh
 npm run fake-simdata   # or open SimData
@@ -23,7 +28,7 @@ Phones on the dev server: the core uses `ws://<page host>/simdata` on http pages
 
 ## Simple view
 
-`simple.html` is a second page: a guided way to build a Scene, for students who find the page above (the Advanced view) too much at first. Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions from the instrument's default Scene), keep them in a library, and drag the ones you want to hear into the Scene area. An empty Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
+`index.html` is the player's first page: a guided way to build a Scene, for students who find the Advanced view too much at first. Start with **New Scene** or **Upload a Scene**, create mappings one by one (with suggestions from the instrument's default Scene), keep them in a library, and drag the ones you want to hear into the Scene area. An empty Scene is silent. Behind it, a WebGL shader shows the body's mood (the four Presets), with one small touch per tracked part of the body.
 
 - `src/simple/items.ts` the model: mappings as library or Scene items, stored as a normal Scene (library ones are saved with `enabled: false`, so the file also opens in the Advanced view).
 - `src/simple/simple-player.ts` the state: Bio, audio, instrument, the silence gate, remembered draft (`localStorage`, its own key).
