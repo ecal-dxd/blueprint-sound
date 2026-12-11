@@ -39,6 +39,8 @@ export interface CoreDeps {
   now?: () => number;
   /** Page location for URL resolution. Default: globalThis.location. */
   location?: Location;
+  /** Scheduler period in ms. Default 10. Tests raise it to mimic Chrome's throttling of hidden pages. */
+  schedulerMs?: number;
 }
 
 const SCHEDULER_MS = 10;
@@ -132,7 +134,7 @@ export class BioCore implements Bio {
       this.smoothers.set(name, new Smoother(this.options.smoothing));
     }
     this.currentStatus = this.computeStatus();
-    this.scheduler = setInterval(() => this.tick(), SCHEDULER_MS);
+    this.scheduler = setInterval(() => this.tick(), deps.schedulerMs ?? SCHEDULER_MS);
     const fallback = this.options.fallbackToDemo;
     if (typeof fallback === 'number' && !demoPreset(this.url)) {
       this.fallbackTimer = setTimeout(() => {
@@ -339,6 +341,10 @@ export class BioCore implements Bio {
 
     if (prev && !status.paused) this.emitFrameEvents(prev, frame, t);
     this.emit('frame', frame);
+    // Also schedule beats on every frame: hidden pages (a bridge page behind a DAW) get
+    // their timers throttled to once per second, but WebSocket messages keep arriving at
+    // 30 Hz, and the lookahead (0.05 s) is longer than the gap between frames.
+    this.tick();
   }
 
   private emitFrameEvents(prev: BioFrame, frame: BioFrame, t: number): void {

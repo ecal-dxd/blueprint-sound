@@ -61,6 +61,24 @@ describe('connect()', () => {
     bio.close();
   });
 
+  it('keeps beats on time when timers are throttled (hidden page), thanks to frames', () => {
+    const bio = new BioCore({ url: 'ws://test' }, { openSocket: fakeOpen('baseline'), now, schedulerMs: 1000 });
+    const beats: number[] = [];
+    let bpmSum = 0;
+    let frames = 0;
+    bio.on('heartbeat', (b) => beats.push(b.time));
+    bio.onFrame((f) => {
+      bpmSum += f.values.bpm;
+      frames++;
+    });
+    vi.advanceTimersByTime(61_000);
+    expect(Math.abs(beats.length - bpmSum / frames)).toBeLessThan(3);
+    const gaps = beats.slice(1).map((t, i) => t - beats[i]!);
+    // With only the 1 s timer, gaps would snap to whole seconds; with frames they follow bpm.
+    expect(gaps.filter((g) => Math.abs(g - Math.round(g)) > 0.05).length).toBeGreaterThan(gaps.length / 2);
+    bio.close();
+  });
+
   it('alternates breath events and estimates the breath rate', () => {
     const bio = make('stress'); // 18 breaths per minute
     const turns: string[] = [];
