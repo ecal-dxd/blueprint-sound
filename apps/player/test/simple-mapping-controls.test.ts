@@ -1,7 +1,7 @@
 // The simpler mapping controls: the thin note slider's stops, and the sounds
 // a new layer can use (built-in tones and the student's own, not the starter pack).
 import { describe, expect, it } from 'vitest';
-import { parseScene } from 'blueprint-sound';
+import { parseScene, type Mapping } from 'blueprint-sound';
 import { baseOf, itemName, itemsFromScene, madeName, newScene, ownName, sceneFromItems, type Item } from '../src/simple/items.js';
 import { layerSuggestions, pickableChoices } from '../src/simple/layers.js';
 import type { LayerSuggestion, SoundChoice, SoundLibrary } from '../src/simple/layers-kit.js';
@@ -108,6 +108,6 @@ describe('contrast', () => {
     const item: Item = { id: 'a', kind: 'signal', mapping: { from: 'calm', to: 'mood', ...contrastPatch(0.6) }, on: true };
     const scene = sceneFromItems(baseOf(newScene('heart-breath', 'Test')), [item]);
     const back = itemsFromScene(parseScene(JSON.parse(JSON.stringify(scene))));
-    expect(contrastOf(back[0]!.mapping)).toBe(0.6);
+    expect(contrastOf(back[0]!.mapping as Mapping)).toBe(0.6);
   });
 });
