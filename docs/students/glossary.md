@@ -71,7 +71,7 @@ Example: in Mood Pad, every breath.out presses the trigger chord, and the pad mo
 
 A rule that connects one signal to one input of an instrument, or one event to one trigger. A mapping has:
 
-- a **range** ("Part of the signal" in the player): the part of the signal it uses, for example only the top half;
+- a **range** ("Part of the signal" in the player): the part of the signal it uses, for example only the top half. In the player, a sound you make plays only inside this part and fades out when the signal leaves it (`"outside": "off"` in the Scene file);
 - a **curve** (in code and Scene files): how it bends the signal (linear: straight; exp: stays low, then rises fast; log: rises fast, then levels off; smooth: an S shape);
 - **invert** ("Flip" in the player): flips it, so high becomes low;
 - **smoothing**: how slowly it follows the signal.

@@ -12,6 +12,7 @@
 import type { EventMapping, EventName, InstrumentId, Mapping, ReadableName, Scene } from 'blueprint-sound';
 import type { Item, Kind, SceneBase } from './items.js';
 import { itemId } from './items.js';
+import { OUTSIDE_OFF } from './outside.js';
 import {
   KEYS,
   LAYERS_ID,
@@ -111,7 +112,8 @@ export function addLayer(
   if (full.play === 'hold') delete full.melody;
   const item: Item =
     kind === 'signal'
-      ? { id: itemId(), kind, mapping: { ...tuning, from: from as ReadableName, to: id }, on: true }
+      ? // Its part of the signal is a window: outside it, the layer is silent.
+        { id: itemId(), kind, mapping: { ...tuning, ...OUTSIDE_OFF, from: from as ReadableName, to: id }, on: true }
       : { id: itemId(), kind, mapping: { from: from as EventName, to: id } as EventMapping, on: true };
   return { layers: [...layers, full], item };
 }

@@ -6,7 +6,7 @@
 // each event. The sound lane is the instrument's spectrum, before the volume.
 // Muted mappings are drawn grey; a lost signal too, and says so.
 import type { Bio, EventName, ReadableName } from 'blueprint-sound';
-import { mapValue } from '../../logic/mapping-preview.js';
+import { sentValue } from '../outside.js';
 import { sourceOf } from '../../ui/signals.js';
 import { BODY_EVENTS, familyOf, itemName, type Family, type Item } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
@@ -119,7 +119,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
       }
       const raw = bio.frame ? bio.n(item.mapping.from) : Number.NaN;
       t.raw[t.head] = raw;
-      t.sent[t.head] = mapValue(raw, item.mapping);
+      t.sent[t.head] = sentValue(raw, item.mapping);
       t.head = (t.head + 1) % SAMPLES;
     }
   }
