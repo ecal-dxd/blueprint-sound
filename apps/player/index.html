@@ -3,14 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Hear SimData's simulated body as sound, change the mappings and save Scenes.">
   <title>Blueprint Sound player</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%231f5fd6'/%3E%3C/svg%3E">
 </head>
 <body>
-  <main>
-    <h1>Blueprint Sound player</h1>
-    <p>Placeholder from the scaffold. Ticket T06 builds this page.</p>
-    <pre id="out">Waiting for the fake SimData…</pre>
+  <a class="skip-link" href="#mappings">Skip to mappings</a>
+
+  <header class="top">
+    <h1>Blueprint Sound <span class="sub">player</span></h1>
+    <div class="volume">
+      <label for="volume">Volume</label>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
+    </div>
+  </header>
+
+  <section id="connection" class="connection" aria-label="Connection to SimData">
+    <div class="conn-row">
+      <span id="conn-pill" class="pill" data-pill="connecting">Connecting</span>
+      <span id="conn-url" class="conn-url"></span>
+      <button id="demo-switch" type="button" class="switch" role="switch" aria-checked="false">
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        <span>Demo</span>
+      </button>
+    </div>
+    <p id="conn-message" class="conn-message" aria-live="polite"></p>
+    <details class="address">
+      <summary>Change SimData address</summary>
+      <form id="address-form" class="address-form">
+        <label for="address">SimData address</label>
+        <div class="address-row">
+          <input id="address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ws://127.0.0.1:8081">
+          <button type="submit">Connect</button>
+        </div>
+        <p class="hint">SimData on this computer is <code>ws://127.0.0.1:8081</code>. Another laptop: <code>ws://&lt;its IP address&gt;:8081</code>. Leave it empty for the default.</p>
+        <p id="address-error" class="field-error" role="alert"></p>
+      </form>
+    </details>
+  </section>
+
+  <main class="layout">
+    <div class="col col-sound">
+      <section id="instrument" class="panel" aria-labelledby="instrument-h">
+        <h2 id="instrument-h">Instrument</h2>
+        <fieldset id="instrument-list" class="instrument-list">
+          <legend class="visually-hidden">Choose an instrument</legend>
+        </fieldset>
+        <p id="instrument-status" class="instrument-status" aria-live="polite"></p>
+      </section>
+
+      <section id="mappings" class="panel" aria-labelledby="mappings-h" tabindex="-1">
+        <h2 id="mappings-h">Mappings</h2>
+        <p class="lead">Each mapping connects one signal to one input of the instrument. Changes play right away.</p>
+        <ol id="mapping-list" class="cards"></ol>
+        <button id="add-mapping" type="button" class="add">Add mapping</button>
+
+        <h3>Events</h3>
+        <p class="lead">Each event plays one trigger of the instrument.</p>
+        <ol id="event-list" class="cards"></ol>
+        <button id="add-event" type="button" class="add">Add event</button>
+      </section>
+
+      <section id="scene" class="panel" aria-labelledby="scene-h">
+        <h2 id="scene-h">Scene</h2>
+        <p class="lead">A Scene is your set of mappings. Save it as a file to keep it or share it.</p>
+        <div class="scene-fields">
+          <div class="field">
+            <label for="scene-name">Name</label>
+            <input id="scene-name" type="text" autocomplete="off" maxlength="80">
+          </div>
+          <div class="field">
+            <label for="scene-level">Instrument level <span class="muted">(saved in the Scene)</span></label>
+            <input id="scene-level" type="range" min="0" max="1" step="0.01">
+          </div>
+        </div>
+        <div class="buttons">
+          <button id="scene-save" type="button">Save Scene</button>
+          <button id="scene-load" type="button">Load Scene…</button>
+          <button id="scene-reset" type="button" class="quiet">Reset to default</button>
+          <input id="scene-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="scene-message" class="scene-message" role="status"></p>
+      </section>
+    </div>
+
+    <div class="col col-body">
+      <section id="signals" class="panel" aria-labelledby="signals-h">
+        <h2 id="signals-h">Signals</h2>
+        <p id="state-line" class="state-line">State: <strong id="state-name">–</strong></p>
+        <ul id="pulses" class="pulses" aria-label="Events"></ul>
+        <div id="signal-list" class="signal-list"></div>
+        <p id="focus-note" class="note focus-note"><strong>About focus:</strong> it measures activation, not good concentration. It is highest under Stress and lowest in Drowsiness.</p>
+      </section>
+
+      <section id="simdata" class="panel" aria-labelledby="simdata-h">
+        <h2 id="simdata-h">SimData controls</h2>
+        <p id="simdata-note" class="note warn">These buttons change SimData itself, for everyone connected to it: your other pages and phones, and anyone else using the same SimData.</p>
+        <h3 id="presets-h">Body state (Preset)</h3>
+        <div id="preset-buttons" class="buttons presets" role="group" aria-labelledby="presets-h"></div>
+        <h3 id="lost-h">Test Signal lost</h3>
+        <div class="buttons" role="group" aria-labelledby="lost-h">
+          <button id="sim-pause" type="button">Pause SimData</button>
+          <button id="sim-detach" type="button">Detach sensor</button>
+          <button id="sim-normalize" type="button">Normalize</button>
+        </div>
+        <p id="sim-status" class="sim-status" aria-hidden="true"></p>
+        <p class="hint">Detach sensor drops EEG and EDA until you press Normalize. While a signal is lost, its sounds fade out over about 2 seconds.</p>
+      </section>
+    </div>
   </main>
+
+  <footer class="foot">
+    <p>Blueprint Sound · ECAL Master Digital Experience Design · <a href="https://github.com/ecal-dxd/blueprint-sound">Source code</a> (MIT)</p>
+    <p id="dev-note" class="muted" hidden></p>
+  </footer>
+
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>
