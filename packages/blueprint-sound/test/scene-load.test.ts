@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadScene, loadScenes, registerSceneLoader } from 'blueprint-sound';
+import { layersSceneLoader, loadScene, loadScenes, registerSceneLoader } from 'blueprint-sound';
 import type { LoadedScene, Scene, SceneLoader } from 'blueprint-sound';
 import { unregisterSceneLoader } from '../src/scene/load.js';
 
@@ -77,7 +77,13 @@ describe('loadScene()', () => {
   it('says a .zip needs another loader, until one is registered', async () => {
     const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
     serve({ 'rain.zip': zip });
-    await expect(loadScene('rain.zip')).rejects.toThrow('"rain.zip" is a .zip: a Scene saved with its sounds.');
+    // The package registers the Layers loader itself (#20 exports layers/): take it out here.
+    unregisterSceneLoader(layersSceneLoader);
+    try {
+      await expect(loadScene('rain.zip')).rejects.toThrow('"rain.zip" is a .zip: a Scene saved with its sounds.');
+    } finally {
+      registerSceneLoader(layersSceneLoader);
+    }
 
     const play = vi.fn();
     const load = vi.fn(async (blob: Blob, name: string): Promise<LoadedScene> => {

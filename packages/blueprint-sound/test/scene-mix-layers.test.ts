@@ -42,7 +42,8 @@ describe('Layers Scenes in loadScene() and playScenes()', () => {
     const bio = new StateBio();
     const mix = await playScenes({ rain: zip }, bio, audio, { fadeIn: 0 });
     expect(mix.names).toEqual(['rain']);
-    expect(mix.get('rain').instrument.inputs.map((i) => i.name)).toEqual(['rain']);
+    // The layer's volume input (its pitch, brightness, pan and space inputs come too, #25).
+    expect(mix.get('rain').instrument.inputs.map((i) => i.name)).toContain('rain');
     bio.tick({ calm: 1 });
     expect((mix.get('rain').scene as Scene).name).toBe('Rain');
 
