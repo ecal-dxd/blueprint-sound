@@ -26,7 +26,7 @@ A bar floats at the top right, on a squircle: the four body Presets, always in v
 - `src/simple/tokens.css` and `src/simple/components.css` the light design system: tokens (colours, radii, spacing, type) and base components (`.tile`, `.button`, `.segmented`, `.chip`, `.toggle`, the thin slider, fields). `simple.css` imports both. `src/simple/ui/range-fill.ts` draws the dark part of a `.filled` slider. With the dev server running, `/design.html` shows every token and component on one page (not part of the build).
 - `src/ui/dom.ts` a tiny element helper; `src/ui/signals.ts` which signal a derived value follows, and the Preset SimData is in.
 - `src/logic/` pure, tested helpers: curves and the starting Scene, mapping preview, signal names and units, `?demo`.
-- `src/toolkit.ts` the only import of `blueprint-sound` for runtime code. While a ticket's piece is still a stub on `main`, it falls back to a stand-in in `src/dev/`. When T02–T05 are all on `main`, delete `src/dev/` and the fallbacks.
+- `src/toolkit.ts` the only import of `blueprint-sound` for runtime code.
 - `build/starter-pack.ts` a Vite plugin that serves (dev) and copies (build) the starter pack from `packs/drone-starter/` to `./packs/drone-starter/`: `pack.json`, its licence and the files it names, nothing else. The player passes that URL to the Drone Pack and to Layers. The example instruments and the starter pack's sounds are no longer offered when creating; the pack still loads so Scenes made with it keep playing (`pickableChoices` in `src/simple/layers.ts`).
 - Inter comes from `@fontsource-variable/inter` (SIL OFL 1.1), bundled at build time: latin and latin-ext only.
 
