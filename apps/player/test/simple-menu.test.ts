@@ -18,12 +18,13 @@ const MARKUP = `
       <p id="body-note"></p>
       <button id="use-simdata" type="button" hidden>Use SimData instead</button>
       <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
-      <section id="menu-scene" hidden>
-        <button id="save" type="button">Save Scene</button>
-        <button id="leave" type="button">New or upload</button>
-        <p id="menu-error" hidden></p>
-      </section>
+      <section id="menu-scene" hidden></section>
     </div>
+  </div>
+  <div class="scene-bar">
+    <button id="leave" type="button">New or upload</button>
+    <p id="save-error" hidden></p>
+    <button id="save" type="button">Save Scene</button>
   </div>
   <main id="outside"></main>`;
 
@@ -116,7 +117,7 @@ describe('floating menu', () => {
     expect(player.setVolume).toHaveBeenCalledWith(0.2);
   });
 
-  it('shows the Scene part only while a Scene is open, and leaves it', () => {
+  it('shows the Scene part only while a Scene is open, and leaves it from the bottom left', () => {
     const { player, asPlayer } = fakePlayer();
     const onLeave = vi.fn();
     const menu = mountMenu(asPlayer, onLeave);
@@ -130,13 +131,19 @@ describe('floating menu', () => {
     expect($('menu-panel').hidden).toBe(true);
   });
 
+  it('saves from the bottom right', () => {
+    const { player, asPlayer } = fakePlayer();
+    mountMenu(asPlayer, () => undefined).setSceneOpen(true);
+    $('save').click();
+    expect(player.download).toHaveBeenCalled();
+  });
+
   it('says so when the Scene cannot be saved', async () => {
     const { player, asPlayer } = fakePlayer();
     player.download = vi.fn(() => Promise.reject(new Error('disk full')));
     mountMenu(asPlayer, () => undefined).setSceneOpen(true);
-    $('menu-button').click();
     $('save').click();
-    await vi.waitFor(() => expect($('menu-error').hidden).toBe(false));
-    expect($('menu-error').textContent).toContain('disk full');
+    await vi.waitFor(() => expect($('save-error').hidden).toBe(false));
+    expect($('save-error').textContent).toContain('disk full');
   });
 });

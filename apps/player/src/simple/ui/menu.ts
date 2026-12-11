@@ -1,7 +1,8 @@
-// The bar that floats at the top right, on a squircle: the four body Presets,
-// always in view, and a black circle (SimData is live; grey while it is not).
-// The circle opens the few other things that are not about one mapping: the
-// connection, the volume, and the Scene file (save it, or New or upload).
+// The parts that float over the page, on squircles. Top right: the four body
+// Presets, always in view, and a black circle (SimData is live; grey while it
+// is not) that opens the connection in words, the volume, and the key and
+// scale of a Layers Scene. At the bottom, while a Scene is open: its name and
+// New or upload on the left (studio.ts handles the name), Save Scene on the right.
 import { PRESETS } from 'blueprint-sound';
 import type { BioStatus } from 'blueprint-sound';
 import { currentPreset } from '../../ui/signals.js';
@@ -18,7 +19,7 @@ const CONNECTION: Record<ReturnType<typeof simpleStatus>['pill'], string> = {
 };
 
 export interface Menu {
-  /** The Scene part shows only while a Scene is open. */
+  /** The Scene's key and scale show only while a Scene is open. */
   setSceneOpen(open: boolean): void;
   close(): void;
 }
@@ -36,7 +37,7 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
   const sceneGroup = byId('menu-scene');
   const save = byId<HTMLButtonElement>('save');
   const leave = byId<HTMLButtonElement>('leave');
-  const error = byId('menu-error');
+  const error = byId('save-error');
 
   // ---------------------------------------------------------------- open
 
@@ -45,7 +46,6 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
     button.setAttribute('aria-expanded', String(open));
     panel.hidden = !open;
     menu.dataset.open = String(open);
-    if (!open) error.hidden = true;
   };
   button.addEventListener('click', () => setOpen(!isOpen()));
   document.addEventListener('keydown', (e) => {
@@ -99,13 +99,10 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
 
   save.addEventListener('click', () => {
     error.hidden = true;
-    player.download().then(
-      () => setOpen(false),
-      (err: unknown) => {
-        error.hidden = false;
-        error.textContent = `The Scene could not be saved: ${err instanceof Error ? err.message : String(err)}`;
-      },
-    );
+    player.download().catch((err: unknown) => {
+      error.hidden = false;
+      error.textContent = `The Scene could not be saved: ${err instanceof Error ? err.message : String(err)}`;
+    });
   });
   leave.addEventListener('click', () => {
     setOpen(false);
@@ -116,6 +113,7 @@ export function mountMenu(player: SimplePlayer, onLeave: () => void): Menu {
   return {
     setSceneOpen(open) {
       sceneGroup.hidden = !open;
+      error.hidden = true;
     },
     close: () => setOpen(false),
   };

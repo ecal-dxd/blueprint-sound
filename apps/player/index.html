@@ -12,7 +12,8 @@
   <canvas id="bg" class="bg" aria-hidden="true"></canvas>
 
   <!-- Floats at the top right: the four body Presets, always in view, and a black
-       circle (SimData is live) that opens the rest: volume and the Scene file. -->
+       circle (SimData is live) that opens the rest: the connection, the volume, and
+       the key and scale of a Layers Scene. -->
   <div id="menu" class="menu" data-open="false" data-connection="connecting">
     <div class="menu-bar">
       <div id="presets" class="menu-presets" role="group" aria-label="Body"></div>
@@ -31,17 +32,14 @@
         <label for="volume" class="menu-label">Volume</label>
         <input id="volume" class="menu-volume" type="range" min="0" max="1" step="0.01" value="0.8">
       </div>
-      <section id="menu-scene" class="menu-group" aria-labelledby="menu-scene-h" hidden>
-        <h2 id="menu-scene-h" class="menu-label">Scene</h2>
+      <section id="menu-scene" class="menu-group menu-scene" aria-labelledby="menu-scene-h" hidden>
+        <h2 id="menu-scene-h" class="menu-label">Key and scale of the melodies</h2>
         <div id="key-scale" class="menu-key-scale" hidden>
           <label for="scene-key" class="visually-hidden">Key</label>
           <select id="scene-key"></select>
           <label for="scene-scale" class="visually-hidden">Scale</label>
           <select id="scene-scale"></select>
         </div>
-        <button id="save" type="button" class="menu-item">Save Scene</button>
-        <button id="leave" type="button" class="menu-item">New or upload</button>
-        <p id="menu-error" class="menu-note menu-error" role="alert" hidden></p>
       </section>
     </div>
   </div>
@@ -92,12 +90,6 @@
 
   <!-- The studio: the Scene (left) and the visualizer (right) -->
   <main id="studio" class="studio" hidden>
-    <div class="studio-head">
-      <label for="scene-name" class="visually-hidden">Scene name</label>
-      <input id="scene-name" class="scene-name" type="text" autocomplete="off" maxlength="80">
-      <span id="instrument-tag" class="scene-instrument"></span>
-    </div>
-
     <div id="sounds-note" class="status sounds-note" role="status" hidden>
       <span id="sounds-note-text"></span>
       <button id="sounds-note-action" type="button" class="button small">Add sounds</button>
@@ -138,6 +130,20 @@
         <canvas id="visualizer" class="visualizer" aria-hidden="true" hidden></canvas>
         <p id="visual-empty" class="scene-empty">Create a mapping: you will see the body and the sound move here.</p>
       </section>
+    </div>
+
+    <!-- Float at the bottom: the Scene's name and New or upload on the left, Save Scene on the right. -->
+    <div class="scene-bar">
+      <div class="scene-bar-left">
+        <label for="scene-name" class="visually-hidden">Scene name</label>
+        <input id="scene-name" class="scene-name" type="text" autocomplete="off" maxlength="80">
+        <span id="instrument-tag" class="scene-instrument"></span>
+        <button id="leave" type="button" class="scene-bar-link">New or upload</button>
+      </div>
+      <div class="scene-bar-right">
+        <p id="save-error" class="scene-bar-error" role="alert" hidden></p>
+        <button id="save" type="button" class="scene-save">Save Scene</button>
+      </div>
     </div>
   </main>
 
