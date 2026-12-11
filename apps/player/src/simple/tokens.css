@@ -43,10 +43,13 @@
   --focus: var(--cobalt);
 
   /* ----------------------------------------------------------- radius */
-  --radius-squircle: 28px; /* tiles */
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  /* The same radius everywhere: where the browser draws real squircles
+     (corner-shape, Chrome) the corners are a little tighter, elsewhere plain
+     rounded. */
+  --radius-squircle: 20px; /* tiles */
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
   --radius-pill: 999px;
 
   /* ---------------------------------------------------------- spacing */
@@ -89,16 +92,4 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --fast: 140ms;
   --slow: 320ms;
-}
-
-/* Where the browser draws real squircles (corner-shape), the same radius
-   looks tighter, so the tokens grow to keep the same softness. Elsewhere
-   the corners stay plain rounded. */
-@supports (corner-shape: squircle) {
-  :root {
-    --radius-squircle: 44px;
-    --radius-lg: 32px;
-    --radius-md: 22px;
-    --radius-sm: 16px;
-  }
 }
