@@ -79,8 +79,8 @@ export function layerSuggestions(items: readonly Item[], layers: readonly Layer[
 }
 
 /**
- * Add a layer and the mapping that drives it. The mapping goes to the library
- * (not playing yet), like every new mapping in the Simple view.
+ * Add a layer and the mapping that drives it. The mapping plays straight
+ * away, like every new mapping in the Simple view.
  */
 export function addLayer(
   layers: readonly Layer[],
@@ -94,8 +94,8 @@ export function addLayer(
   if (full.play === 'hold') delete full.melody;
   const item: Item =
     kind === 'signal'
-      ? { id: itemId(), kind, mapping: { ...tuning, from: from as ReadableName, to: id }, inScene: false }
-      : { id: itemId(), kind, mapping: { from: from as EventName, to: id } as EventMapping, inScene: false };
+      ? { id: itemId(), kind, mapping: { ...tuning, from: from as ReadableName, to: id }, on: true }
+      : { id: itemId(), kind, mapping: { from: from as EventName, to: id } as EventMapping, on: true };
   return { layers: [...layers, full], item };
 }
 

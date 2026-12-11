@@ -5,7 +5,7 @@ Find your problem below and try the fixes in order. Still stuck? Ask a classmate
 ## No sound
 
 1. Start from the player's first window: click **New Scene**, **Upload a Scene** or **Continue**. Browsers only play sound after a click or a tap. On a phone that stopped the sound, tap anywhere on the page.
-2. Is anything in your **Scene**? An empty Scene is silent: drag a mapping from the **Library** into it, or press **Add**.
+2. Is anything playing in your **Scene**? An empty Scene is silent, and so is a muted mapping: create a mapping, or press the speaker on a muted line.
 3. Turn the volume up: on the laptop or phone, and the player's volume slider.
 4. iPhone: turn off Silent mode (the switch on the side, or the Action button or Control Centre on newer iPhones).
 5. Android: turn up the **media** volume, not the ringtone. Check that Do Not Disturb is off.

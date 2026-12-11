@@ -72,7 +72,7 @@
     </section>
   </main>
 
-  <!-- The studio: library and Scene -->
+  <!-- The studio: the Scene (left) and the visualizer (right) -->
   <main id="studio" class="studio" hidden>
     <div class="studio-head">
       <div class="scene-title">
@@ -112,34 +112,35 @@
     </section>
 
     <div class="studio-grid">
-      <section id="library" class="card library zone" data-zone="library" aria-labelledby="library-h">
+      <section id="scene" class="card scene" aria-labelledby="scene-h">
         <div class="zone-head">
-          <h2 id="library-h">Library</h2>
+          <h2 id="scene-h">Scene</h2>
+          <span id="scene-count" class="count"></span>
           <div class="zone-actions">
             <button id="add-sounds" type="button" class="button" hidden>Add sounds</button>
             <button id="new-mapping" type="button" class="button primary">New mapping</button>
           </div>
         </div>
-        <p id="library-empty" class="empty">No mappings yet. Create your first one, or start from a suggestion below.</p>
-        <ol id="library-list" class="lines"></ol>
+        <p id="scene-hint" class="hint">Every mapping here plays. Mute one to stop it for a while, or remove it.</p>
+        <ol id="scene-list" class="lines"></ol>
+        <div id="scene-empty" class="scene-empty">
+          <p><strong>Your Scene is silent.</strong></p>
+          <p>Create your first mapping, or add a suggestion below.</p>
+        </div>
         <div id="suggestions" class="suggestions" hidden>
           <h3 id="suggestions-h"></h3>
           <ul id="suggestion-list" class="suggestion-list"></ul>
         </div>
+        <p id="instrument-status" class="instrument-status" aria-live="polite"></p>
       </section>
 
-      <section id="scene" class="card scene zone" data-zone="scene" aria-labelledby="scene-h">
+      <section id="visual" class="card visual" aria-labelledby="visual-h">
         <div class="zone-head">
-          <h2 id="scene-h">Scene</h2>
-          <span id="scene-count" class="count"></span>
+          <h2 id="visual-h">Visualizer</h2>
         </div>
-        <p id="scene-hint" class="hint">Only what is in the Scene plays.</p>
-        <ol id="scene-list" class="lines"></ol>
-        <div id="scene-empty" class="drop-empty">
-          <p><strong>Your Scene is silent.</strong></p>
-          <p>Drag a mapping from the library here to hear it.</p>
-        </div>
-        <p id="instrument-status" class="instrument-status" aria-live="polite"></p>
+        <p class="hint">The last 10 seconds, newest on the right. Thin line: the body. Thick line: what the sound gets. Band: the part of the signal used.</p>
+        <canvas id="visualizer" class="visualizer" aria-hidden="true" hidden></canvas>
+        <p id="visual-empty" class="scene-empty">Create a mapping: you will see the body and the sound move here.</p>
       </section>
     </div>
   </main>
@@ -185,7 +186,10 @@
     </form>
   </dialog>
 
-  <div id="coach" class="coach" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-undo" type="button" class="toast-undo">Undo</button>
+  </div>
 
   <script type="module" src="./src/simple/main.ts"></script>
 </body>

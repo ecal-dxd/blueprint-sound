@@ -60,19 +60,19 @@ describe('items and Scenes', () => {
     expect(hasSound(itemsFromScene(scene))).toBe(false);
   });
 
-  it('only mappings in the Scene area make sound', () => {
+  it('a new mapping plays at once; a Scene with only muted mappings is silent', () => {
     const item = createItem('signal', 'breath', 'swell');
-    expect(item.inScene).toBe(false);
-    expect(hasSound([item])).toBe(false);
-    expect(hasSound([{ ...item, inScene: true }])).toBe(true);
+    expect(item.on).toBe(true);
+    expect(hasSound([item])).toBe(true);
+    expect(hasSound([{ ...item, on: false }])).toBe(false);
   });
 
-  it('saves library mappings as switched off, and reads them back into the library', () => {
+  it('saves muted mappings as switched off, and reads them back muted', () => {
     const items: Item[] = [
-      { ...createItem('signal', 'calm', 'mood'), inScene: true },
-      createItem('signal', 'breath', 'swell'),
-      { ...createItem('event', 'breath.out', 'chord'), inScene: true },
-      createItem('event', 'heartbeat', 'chord'),
+      createItem('signal', 'calm', 'mood'),
+      { ...createItem('signal', 'breath', 'swell'), on: false },
+      createItem('event', 'breath.out', 'chord'),
+      { ...createItem('event', 'heartbeat', 'chord'), on: false },
     ];
     const scene = sceneFromItems(baseOf(newScene('mood-pad', 'Test')), items);
     expect(scene.mappings).toEqual([{ from: 'calm', to: 'mood' }, { from: 'breath', to: 'swell', enabled: false }]);
@@ -81,7 +81,7 @@ describe('items and Scenes', () => {
     // The file format accepts it as it is, and it comes back the same.
     const parsed = parseScene(JSON.parse(JSON.stringify(scene)));
     const back = itemsFromScene(parsed);
-    expect(back.map((i) => [i.kind, i.mapping.from, i.mapping.to, i.inScene])).toEqual([
+    expect(back.map((i) => [i.kind, i.mapping.from, i.mapping.to, i.on])).toEqual([
       ['signal', 'calm', 'mood', true],
       ['signal', 'breath', 'swell', false],
       ['event', 'breath.out', 'chord', true],
@@ -101,11 +101,11 @@ describe('items and Scenes', () => {
     expect(itemName(createItem('signal', 'eda.phasic', 'unknown-input'), labels)).toBe('Skin bursts → unknown-input');
   });
 
-  it('tracks the body families of what is in the Scene area only', () => {
+  it('tracks the body families of the mappings that play, not the muted ones', () => {
     const items: Item[] = [
-      { ...createItem('signal', 'alpha', 'mood'), inScene: true },
-      { ...createItem('event', 'heartbeat', 'chord'), inScene: true },
-      createItem('signal', 'eda.phasic', 'swell'),
+      createItem('signal', 'alpha', 'mood'),
+      createItem('event', 'heartbeat', 'chord'),
+      { ...createItem('signal', 'eda.phasic', 'swell'), on: false },
     ];
     expect([...trackedFamilies(items)].sort()).toEqual(['brain', 'heart']);
   });

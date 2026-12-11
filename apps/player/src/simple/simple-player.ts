@@ -4,8 +4,8 @@
 // about changes.
 //
 // An empty Scene is silent: a gate after the instrument stays closed until a
-// mapping sits in the Scene area. (Without mappings, an instrument plays its
-// inputs' defaults: the Advanced view lets you hear that on purpose.)
+// mapping plays (one that is not muted). (Without mappings, an instrument
+// plays its inputs' defaults: the Advanced view lets you hear that on purpose.)
 // startAudio is not in ./toolkit.ts (the Advanced view uses tapToStart); T02 is on main, so take it from the package.
 import { startAudio } from 'blueprint-sound';
 import type {
@@ -74,7 +74,7 @@ interface SimplePrefs {
 interface SimpleEvents {
   bio: Bio;
   status: BioStatus;
-  /** Items were added, removed, moved or edited. Not structural: only a value changed (a slider), so lines stay as they are. */
+  /** Items were added, removed, muted or edited. Not structural: only a value changed (a slider), so lines stay as they are. */
   items: { items: readonly Item[]; structural: boolean };
   /** The instrument started, failed, or is loading. */
   instrument: { id: InstrumentId; loading: boolean; error: string | null };
@@ -97,6 +97,9 @@ export class SimplePlayer {
   readonly prefs: SimplePrefs;
   /** Layers mode: the sounds the student added, and the built-in ones. */
   readonly library = new SoundLibrary();
+
+  /** What the instrument sends, for the visualizer (before the volume). Set once the sound starts. */
+  analyser: AnalyserNode | null = null;
 
   private runner: SceneRunner | null = null;
   private gate: GainNode | null = null;
@@ -320,7 +323,7 @@ export class SimplePlayer {
 
   // ------------------------------------------------------------- layers
 
-  /** Layers mode: add a layer and the mapping that drives it (to the library). */
+  /** Layers mode: add a layer and the mapping that drives it (it plays straight away). */
   createLayer(kind: Kind, from: string, layer: Omit<Layer, 'id'>, tuning: Partial<Mapping> = {}): Item {
     const { from: _f, to: _t, enabled: _e, ...rest } = tuning as Mapping;
     const { layers, item } = addLayer(this.layers, kind, from, layer, rest);
@@ -394,7 +397,7 @@ export class SimplePlayer {
     this.emit('sounds', { missing: this.missing, problems });
   }
 
-  /** A new mapping goes to the library first. */
+  /** A new mapping joins the Scene and plays straight away. */
   create(kind: Kind, from: string, to: string): Item {
     const item = createItem(kind, from, to, this.recommended ?? undefined);
     this.items = [...this.items, item];
@@ -402,14 +405,9 @@ export class SimplePlayer {
     return item;
   }
 
-  /** Put a mapping in the Scene area (it plays), or take it out (back to the library). */
-  place(id: string, inScene: boolean, before?: string) {
-    const item = this.items.find((i) => i.id === id);
-    if (!item) return;
-    const moved = { ...item, inScene } as Item;
-    const rest = this.items.filter((i) => i.id !== id);
-    const at = before ? rest.findIndex((i) => i.id === before) : -1;
-    this.items = at >= 0 ? [...rest.slice(0, at), moved, ...rest.slice(at)] : [...rest, moved];
+  /** Mute a mapping (it stays in the Scene, silent) or let it play again. */
+  setOn(id: string, on: boolean) {
+    this.items = this.items.map((i) => (i.id === id ? ({ ...i, on } as Item) : i));
     this.changed();
   }
 
@@ -419,10 +417,23 @@ export class SimplePlayer {
     this.changed(structural);
   }
 
-  remove(id: string) {
+  /** Remove a mapping. Returns what to give `restore` to undo it. */
+  remove(id: string): Snapshot | null {
+    if (!this.base) return null;
+    const before: Snapshot = { base: this.base, items: this.items };
     this.items = this.items.filter((i) => i.id !== id);
     // Layers mode: a mapping is its layer, so the layer goes too.
     if (this.isLayers) this.setBaseLayers(prune(this.layers, this.items));
+    this.changed();
+    return before;
+  }
+
+  /** Undo a removal: put the Scene back as it was (with its layer, in Layers mode). */
+  restore(snapshot: Snapshot) {
+    if (!this.base || snapshot.base.instrument !== this.base.instrument) return;
+    // Keep a name typed since.
+    this.base = { ...snapshot.base, name: this.base.name };
+    this.items = snapshot.items;
     this.changed();
   }
 
@@ -478,6 +489,7 @@ export class SimplePlayer {
       this.instrument = instrument;
       this.gate = gate;
       this.level = level;
+      this.listenTo(level, audio);
       this.restartRunner();
       this.emit('instrument', { id, loading: false, error: null });
       this.emit('items', { items: this.items, structural: true });
@@ -487,6 +499,16 @@ export class SimplePlayer {
       console.error(err);
       this.emit('instrument', { id, loading: false, error: `${label} could not start: ${messageOf(err)}` });
     }
+  }
+
+  /** Let the visualizer hear the instrument: a side branch, so the sound path stays as it is. */
+  private listenTo(node: AudioNode, audio: AudioKit) {
+    if (this.analyser?.context !== audio.ctx) {
+      this.analyser = audio.ctx.createAnalyser();
+      this.analyser.fftSize = 2048;
+      this.analyser.smoothingTimeConstant = 0.75;
+    }
+    node.connect(this.analyser);
   }
 
   private restartRunner() {
@@ -551,6 +573,12 @@ export class SimplePlayer {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => saveSimplePrefs(this.storage, this.prefs), 250);
   }
+}
+
+/** The Scene before a removal, to undo it. */
+export interface Snapshot {
+  base: SceneBase;
+  items: Item[];
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
