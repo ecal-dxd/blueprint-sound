@@ -23,3 +23,5 @@ export { playNote } from './voice.js';
 export type { Voice } from './voice.js';
 export { readZip, writeZip } from './zip.js';
 export { dragHasFiles, filesFromDrop, filesFromInput } from './drop.js';
+export { layersSceneLoader, looksLikeZip, openLayersZip, playLayers } from './play.js';
+export type { OpenedLayers, OpenLayersOptions, PlayingLayers } from './play.js';

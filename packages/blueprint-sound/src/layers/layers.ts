@@ -199,7 +199,8 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
     const jobs: Promise<void>[] = [];
     for (const [id, r] of running) {
       const now = unique.find((l) => l.id === id);
-      if (!now || shapeKey(now) !== r.shape) {
+      // A layer whose sound was missing tries again: the sound may have been added since.
+      if (!now || shapeKey(now) !== r.shape || r.set === null) {
         running.delete(id);
         release(r);
       } else {

@@ -8,6 +8,9 @@ import {
   missingSounds,
   needsZip,
   noteFromFileName,
+  openLayersZip,
+  playLayers,
+  layersSceneLoader,
   parseLayers,
   parseLayersScene,
   parseNote,
@@ -29,6 +32,7 @@ import { stepInScale } from '../src/layers/scale.js';
 import { FakeAudioBufferSourceNode, measure, offline } from './instruments-t04-fake-audio.js';
 import { deflatedZip, SF2_FRAMES, SF2_RATE, sineWav, tinySoundFont } from './layers-fixtures.js';
 import { FakeBio } from './scene-helpers.js';
+import type { AudioKit } from '../src/contracts.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -344,6 +348,42 @@ describe('Layers Scenes', () => {
     expect(result.scenes.map((s) => s.path)).toEqual(['Rain and bells.scene.json']);
     expect(parseLayersScene(result.scenes[0]!.text).layers).toEqual(scene.layers);
     expect(missingSounds(scene, other)).toEqual([]);
+  });
+
+  it('opens a saved .zip in a student page and plays it with playLayers()', async () => {
+    const library = new SoundLibrary();
+    await library.add([['Field/rain.wav', blob(sineWav(200, 0.2))]]);
+    const { blob: zip, name } = await layersSceneZip(scene, library);
+    const opened = await openLayersZip(zip, name);
+    expect(opened.scene.layers).toEqual(scene.layers);
+    expect(opened.missing).toEqual([]);
+
+    const { ctx } = offline(0.5);
+    const audio = { ctx, input: ctx.destination, setVolume() {}, running: true, onStateChange: () => () => {}, close: async () => {} } as unknown as AudioKit;
+    const bio = new FakeBio();
+    const playing = await playLayers(bio, audio, opened.scene, opened.library);
+    const set = vi.spyOn(playing.instrument, 'set');
+    bio.tick({ calm: 0.8 });
+    expect(set).toHaveBeenLastCalledWith('rain', 0.8, expect.any(Number));
+
+    // A Scene with one more layer: the instrument gets it, and its mapping runs.
+    const pad: Layer = { id: 'pad', name: 'Pad', sound: { tone: 'pad' }, play: 'hold' };
+    playing.runner.update({ ...opened.scene, layers: [...opened.scene.layers, pad], mappings: [...opened.scene.mappings, { from: 'focus', to: 'pad' }] } as never);
+    expect(playing.instrument.inputs.map((i) => i.name)).toEqual(['rain', 'pad']);
+    bio.tick({ calm: 0.5, focus: 0.3 });
+    expect(set).toHaveBeenCalledWith('pad', 0.3, expect.any(Number));
+    playing.stop();
+  });
+
+  it('opens a plain Layers .scene.json, and says what is wrong with other files', async () => {
+    const opened = await openLayersZip(new Blob([layersSceneToJSON(scene)]), 'rain.scene.json');
+    expect(opened.scene.name).toBe('Rain and bells');
+    expect(opened.missing).toEqual(['Field/rain.wav']);
+    const onlySounds = await writeZip([['rain.wav', blob(sineWav(200, 0.1))]]);
+    await expect(openLayersZip(onlySounds, 'sounds.zip')).rejects.toThrow('no Layers Scene');
+    const head = new Uint8Array(await onlySounds.slice(0, 16).arrayBuffer());
+    expect(layersSceneLoader.accepts(head, 'sounds.zip')).toBe(true);
+    expect(layersSceneLoader.accepts(new TextEncoder().encode('{"format":'), 'a.json')).toBe(false);
   });
 });
 
