@@ -65,6 +65,11 @@ describe('light identity', () => {
     expect(tokens).toMatch(/--gap:\s*0\.5rem/);
   });
 
+  it('rounds tiles at 20px, in every browser', () => {
+    expect(tokens).toMatch(/--radius-squircle:\s*20px/);
+    expect(tokens).not.toContain('@supports');
+  });
+
   it('draws no borders in the base components', () => {
     const borders = components.match(/border(-[a-z]+)?:[^;]*;/g) ?? [];
     expect(borders.filter((b) => !/^border-radius|:\s*(0|none);$/.test(b))).toEqual([]);

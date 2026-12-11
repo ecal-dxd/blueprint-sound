@@ -1,14 +1,17 @@
 // The visualizer, right of the Scene: one lane per mapping over the last ten
 // seconds (newest on the right), and the sound at the bottom.
 //
-// A signal lane draws the body (thin line), the part of the signal used (a
-// band) and what the sound gets (thick line). An event lane draws a tick at
-// each event. The sound lane is the instrument's spectrum, before the volume.
-// Muted mappings are drawn grey; a lost signal too, and says so.
+// Two marks only, in the light identity: a dark line is the body, yellow is
+// sound (the same yellow as the level behind each mapping's name on the left).
+// A signal lane draws the body as a line, what the sound gets as a yellow area,
+// and the part of the signal used as a light grey band. An event lane draws a
+// dark tick at each event, yellow while it sounds. The sound lane is the
+// instrument's spectrum, before the volume, as one yellow shape. Muted
+// mappings and lost signals turn grey and say so.
 import type { Bio, EventName, ReadableName } from 'blueprint-sound';
 import { sentValue } from '../outside.js';
 import { sourceOf } from '../../ui/signals.js';
-import { BODY_EVENTS, familyOf, itemName, type Family, type Item } from '../items.js';
+import { BODY_EVENTS, itemName, type Item } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { soundLabels } from './labels.js';
 
@@ -17,13 +20,16 @@ const RATE = 30;
 const SAMPLES = SECONDS * RATE;
 const TICK = 1000 / RATE;
 
-const PAD = 14;
+const PAD = 16;
 const GAP = 8;
-const LABEL = 22;
-const SIGNAL_H = 74;
-const EVENT_H = 50;
-const SOUND_H = 92;
-const BARS = 56;
+const LABEL = 30;
+const RADIUS = 12; // --radius-md
+const SIGNAL_H = 96;
+const EVENT_H = 64;
+const SOUND_H = 104;
+const BARS = 64;
+/** How long an event tick stays yellow, in seconds. */
+const FRESH = 0.7;
 
 interface Trace {
   raw: Float32Array;
@@ -33,13 +39,12 @@ interface Trace {
 
 interface Colors {
   text: string;
-  muted: string;
+  soft: string;
+  faint: string;
   lane: string;
   band: string;
-  grey: string;
-  sound: string;
-  stroke: Record<Family, string>;
-  fill: Record<Family, string>;
+  level: string;
+  off: string;
 }
 
 export interface Visualizer {
@@ -132,35 +137,40 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     ctx.roundRect(x, y, w, hgt, r);
   }
 
-  function label(text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'left', weight = 400) {
+  function label(text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'left') {
     if (!ctx) return;
-    ctx.font = `${weight} 12.5px Inter, system-ui, sans-serif`;
+    ctx.font = '400 13px Inter, system-ui, sans-serif';
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
   }
 
+  /** A white lane with its name on the left and, maybe, a word on the right. */
+  function lane(y: number, hgt: number, name: string, grey: boolean, right = '') {
+    if (!ctx) return;
+    roundRect(0, y, width, hgt, RADIUS);
+    ctx.fillStyle = colors.lane;
+    ctx.fill();
+    label(name, PAD, y + LABEL / 2 + 2, grey ? colors.faint : colors.text);
+    if (right) label(right, width - PAD, y + LABEL / 2 + 2, colors.soft, 'right');
+  }
+
   function signalLane(item: Extract<Item, { kind: 'signal' }>, y: number, lost: boolean) {
     if (!ctx) return;
     const t = traces.get(item.id);
-    const family = familyOf(item.mapping.from);
     const grey = !item.on || lost;
-    const stroke = grey ? colors.grey : colors.stroke[family];
     const x0 = PAD;
     const w = width - PAD * 2;
-    const top = y + LABEL + 4;
-    const plotH = SIGNAL_H - LABEL - 12;
+    const top = y + LABEL;
+    const plotH = SIGNAL_H - LABEL - PAD;
     const yOf = (v: number) => top + (1 - Math.min(1, Math.max(0, v))) * plotH;
 
-    roundRect(4, y, width - 8, SIGNAL_H, 14);
-    ctx.fillStyle = colors.lane;
-    ctx.fill();
+    const sentNow = t ? t.sent[(t.head + SAMPLES - 1) % SAMPLES]! : Number.NaN;
+    const tag = !item.on ? 'muted' : lost ? 'signal lost' : Number.isFinite(sentNow) ? `${Math.round(Math.min(1, Math.max(0, sentNow)) * 100)}%` : '';
+    lane(y, SIGNAL_H, names.get(item.id) ?? '', grey, tag);
 
-    const tag = !item.on ? ' · muted' : lost ? ' · signal lost' : '';
-    label(`${names.get(item.id) ?? ''}${tag}`, x0, y + 14, grey ? colors.muted : colors.text);
-
-    // The part of the signal used: a band across the lane.
+    // The part of the signal used: a light band across the lane.
     const [lo, hi] = item.mapping.inRange ?? [0, 1];
     if (lo > 0 || hi < 1) {
       ctx.fillStyle = colors.band;
@@ -194,91 +204,73 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
       return first >= 0;
     };
 
-    // What the sound gets: a soft area and a thick line.
-    if (trace(t.sent, true) && !grey) {
-      ctx.fillStyle = colors.fill[family];
+    // What the sound gets: a yellow area.
+    if (trace(t.sent, true)) {
+      ctx.fillStyle = grey ? colors.off : colors.level;
       ctx.fill();
     }
-    trace(t.sent, false);
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = stroke;
-    ctx.setLineDash(item.on ? [] : [5, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
 
-    // The body itself: a thin line.
-    trace(t.raw, false);
-    ctx.lineWidth = 1.25;
-    ctx.strokeStyle = colors.muted;
-    ctx.globalAlpha = 0.7;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    const now = t.sent[(t.head + SAMPLES - 1) % SAMPLES]!;
-    if (Number.isFinite(now)) label(`${Math.round(Math.min(1, Math.max(0, now)) * 100)}%`, width - PAD, y + 14, grey ? colors.muted : colors.text, 'right');
+    // The body itself: a dark line, and a dot where it is now.
+    if (trace(t.raw, false)) {
+      ctx.lineWidth = 1.75;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = grey ? colors.faint : colors.text;
+      ctx.stroke();
+    }
+    const rawNow = t.raw[(t.head + SAMPLES - 1) % SAMPLES]!;
+    if (Number.isFinite(rawNow)) {
+      ctx.beginPath();
+      ctx.arc(xOf(SAMPLES - 1), yOf(rawNow), 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = grey ? colors.faint : colors.text;
+      ctx.fill();
+    }
   }
 
   function eventLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number) {
     if (!ctx) return;
-    const family = familyOf(item.mapping.from);
-    const stroke = item.on ? colors.stroke[family] : colors.grey;
     const x0 = PAD;
     const w = width - PAD * 2;
-    const top = y + LABEL + 2;
-    const plotH = EVENT_H - LABEL - 10;
-
-    roundRect(4, y, width - 8, EVENT_H, 14);
-    ctx.fillStyle = colors.lane;
-    ctx.fill();
-    label(`${names.get(item.id) ?? ''}${item.on ? '' : ' · muted'}`, x0, y + 14, item.on ? colors.text : colors.muted);
-
-    ctx.strokeStyle = colors.band;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x0, top + plotH / 2);
-    ctx.lineTo(x0 + w, top + plotH / 2);
-    ctx.stroke();
+    const top = y + LABEL;
+    const plotH = EVENT_H - LABEL - PAD;
+    lane(y, EVENT_H, names.get(item.id) ?? '', !item.on, item.on ? '' : 'muted');
 
     const times = fired.get(item.mapping.from) ?? [];
-    ctx.strokeStyle = stroke;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 3;
     for (const at of times) {
       const age = (now - at) / 1000;
       if (age < 0 || age > SECONDS) continue;
       const x = x0 + (1 - age / SECONDS) * w;
-      ctx.globalAlpha = 0.3 + 0.7 * (1 - age / SECONDS);
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, top + plotH);
-      ctx.stroke();
+      // While it sounds, a yellow mark behind the tick, like the flash on the left.
+      if (item.on && age < FRESH) {
+        ctx.globalAlpha = 1 - age / FRESH;
+        roundRect(x - 6, top, 12, plotH, 6);
+        ctx.fillStyle = colors.level;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.25 + 0.75 * (1 - age / SECONDS);
+      roundRect(x - 1.25, top, 2.5, plotH, 1.25);
+      ctx.fillStyle = item.on ? colors.text : colors.faint;
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.lineCap = 'butt';
   }
 
   function soundLane(y: number) {
     if (!ctx) return;
     const x0 = PAD;
     const w = width - PAD * 2;
-    const top = y + LABEL + 4;
-    const plotH = SOUND_H - LABEL - 12;
-    roundRect(4, y, width - 8, SOUND_H, 14);
-    ctx.fillStyle = colors.lane;
-    ctx.fill();
-    label('Sound', x0, y + 14, colors.text);
+    const top = y + LABEL;
+    const plotH = SOUND_H - LABEL - PAD;
+    const bottom = top + plotH;
 
     const analyser = player.analyser;
     const running = player.audio?.ctx.state === 'running';
     let loudest = 0;
+    const points: [number, number][] = [];
     if (analyser && running) {
       if (!spectrum || spectrum.length !== analyser.frequencyBinCount) spectrum = new Uint8Array(analyser.frequencyBinCount);
       analyser.getByteFrequencyData(spectrum);
       const binHz = analyser.context.sampleRate / analyser.fftSize;
-      const gap = 3;
-      const barW = Math.max(1, (w - gap * (BARS - 1)) / BARS);
-      ctx.fillStyle = colors.sound;
       for (let b = 0; b < BARS; b++) {
         // 40 Hz to 12 kHz, spaced like we hear (logarithmic).
         const f0 = 40 * Math.pow(300, b / BARS);
@@ -286,13 +278,38 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
         let v = 0;
         for (let k = Math.floor(f0 / binHz); k <= Math.ceil(f1 / binHz) && k < spectrum.length; k++) v = Math.max(v, spectrum[k]!);
         loudest = Math.max(loudest, v);
-        const bh = Math.max(2, (v / 255) * plotH);
-        roundRect(x0 + b * (barW + gap), top + plotH - bh, barW, bh, Math.min(3, barW / 2));
-        ctx.fill();
+        points.push([x0 + ((b + 0.5) / BARS) * w, bottom - (v / 255) * plotH]);
       }
     }
     const quiet = !running ? 'Tap anywhere to start the sound' : loudest < 8 ? 'Silent' : '';
-    if (quiet) label(quiet, width - PAD, y + 14, colors.muted, 'right');
+    lane(y, SOUND_H, 'Sound', false, quiet);
+    if (quiet || !points.length) return;
+
+    // One smooth yellow shape, its top edge a dark line.
+    const edge = () => {
+      ctx.moveTo(x0, bottom);
+      ctx.lineTo(points[0]![0], points[0]![1]);
+      for (let i = 1; i < points.length; i++) {
+        const [px, py] = points[i - 1]!;
+        const [qx, qy] = points[i]!;
+        ctx.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2);
+      }
+      const [lx, ly] = points[points.length - 1]!;
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(x0 + w, bottom);
+    };
+    ctx.beginPath();
+    edge();
+    ctx.closePath();
+    ctx.fillStyle = colors.level;
+    ctx.fill();
+    ctx.beginPath();
+    edge();
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = colors.text;
+    ctx.stroke();
   }
 
   function draw(now: number) {
@@ -339,37 +356,18 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
   return { refresh };
 }
 
-/** The style chart's colours, read from tokens.css. */
+/** The light identity's colours, read from tokens.css. */
 function readColors(): Colors {
-  // Light only: the colours come from tokens.css. The visualizer sits on a grey
-  // tile, so its lanes are white. Accent colours tell the families apart.
+  // The visualizer sits on a grey tile, so its lanes are white.
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const text = v('--text', '#181d25');
-  const muted = v('--text-soft', '#606e80');
-  const accent = v('--accent', '#3765f6');
-  const slate = v('--slate', '#606e80');
   return {
-    text,
-    muted,
+    text: v('--text', '#181d25'),
+    soft: v('--text-soft', '#606e80'),
+    faint: v('--text-faint', '#9aa4b0'),
     lane: v('--surface-raised', '#ffffff'),
-    band: 'rgba(195, 206, 215, 0.35)',
-    grey: 'rgba(96, 110, 128, 0.55)',
-    sound: text,
-    stroke: {
-      // Mint is too light for a thin line on a light page: a deeper mint.
-      breath: '#56b96e',
-      heart: accent,
-      brain: text,
-      skin: slate,
-      state: accent,
-    },
-    fill: {
-      breath: 'rgba(112, 252, 142, 0.35)',
-      heart: 'rgba(55, 101, 246, 0.14)',
-      brain: 'rgba(24, 29, 37, 0.08)',
-      skin: 'rgba(195, 206, 215, 0.4)',
-      state: 'rgba(112, 252, 142, 0.35)',
-    },
+    band: v('--surface', '#f2f3f6'),
+    level: v('--level', '#ffe36e'),
+    off: v('--surface-2', '#e8ebef'),
   };
 }
