@@ -1,8 +1,18 @@
 // Ticket T05: what one mapping does to one value. Pure functions, no audio.
-import type { Curve, Mapping, ReadableName, SignalName } from '../contracts.js';
+import type { Curve, Mapping, Outside, ReadableName, SignalName } from '../contracts.js';
 
 /** The curves a mapping can use, in the order a menu shows them. */
 export const CURVES: readonly Curve[] = ['linear', 'exp', 'log', 'smooth'];
+
+/** What a mapping can do outside its part of the signal. */
+export const OUTSIDES: readonly Outside[] = ['hold', 'off'];
+
+/**
+ * How far past an end of its part (on the 0–1 signal) a mapping with
+ * `outside: 'off'` takes to fade out: a short fade, not a cut, so a signal
+ * moving around an end never clicks.
+ */
+export const OUTSIDE_FADE = 0.04;
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -21,11 +31,23 @@ export function applyCurve(curve: Curve, x: number): number {
 }
 
 /**
+ * 1 inside the mapping's part of the signal, fading to 0 just past either end.
+ * Always 1 unless the mapping has `outside: 'off'`.
+ */
+export function outsideGain(mapping: Pick<Mapping, 'inRange' | 'outside'>, n: number): number {
+  if (mapping.outside !== 'off' || !Number.isFinite(n)) return 1;
+  const [a, b] = mapping.inRange ?? [0, 1];
+  const past = n < a ? a - n : n > b ? n - b : 0;
+  return past > 0 ? Math.max(0, 1 - past / OUTSIDE_FADE) : 1;
+}
+
+/**
  * What a mapping sends to its input for a normalised signal value (0–1),
  * before its extra smoothing: inRange (rescale and clamp), curve, invert,
- * then outRange.
+ * then outRange. With `outside: 'off'`, past either end of inRange the value
+ * fades to outRange[0].
  */
-export function mapValue(mapping: Pick<Mapping, 'inRange' | 'outRange' | 'curve' | 'invert'>, n: number): number {
+export function mapValue(mapping: Pick<Mapping, 'inRange' | 'outRange' | 'curve' | 'invert' | 'outside'>, n: number): number {
   const [a, b] = mapping.inRange ?? [0, 1];
   let x: number;
   if (!Number.isFinite(n)) x = 0;
@@ -34,7 +56,7 @@ export function mapValue(mapping: Pick<Mapping, 'inRange' | 'outRange' | 'curve'
   x = applyCurve(mapping.curve ?? 'linear', x);
   if (mapping.invert) x = 1 - x;
   const [lo, hi] = mapping.outRange ?? [0, 1];
-  return lo + x * (hi - lo);
+  return lo + x * (hi - lo) * outsideGain(mapping, n);
 }
 
 /** The SimData signal a readable name depends on: derived values follow their source. */

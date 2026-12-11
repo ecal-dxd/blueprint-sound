@@ -360,6 +360,9 @@ export interface InstrumentDefinition {
 
 export type Curve = 'linear' | 'exp' | 'log' | 'smooth';
 
+/** What a mapping does outside its part of the signal (Mapping.outside). */
+export type Outside = 'hold' | 'off';
+
 /** One signal to one instrument input (CONTEXT.md: Mapping). */
 export interface Mapping {
   /** Shown to students instead of "calm → mood". Optional. */
@@ -369,6 +372,13 @@ export interface Mapping {
   to: string;
   /** Part of the signal's normalised 0–1 range to use. Default [0, 1]. */
   inRange?: [number, number];
+  /**
+   * What the mapping sends while the signal is outside `inRange`. 'hold'
+   * (default): the value of the nearest end. 'off': just past either end the
+   * value fades to `outRange[0]` (over OUTSIDE_FADE of the signal), so a
+   * layer is silent outside its part.
+   */
+  outside?: Outside;
   /** Output range on the input. Default [0, 1]. */
   outRange?: [number, number];
   /** Default 'linear'. */
