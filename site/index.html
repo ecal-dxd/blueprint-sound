@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blueprint Sound</title>
+  <meta name="description" content="Turn the body simulated by SimData into sound, in the browser on a laptop or a phone, or on a keyboard with built-in sounds.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="./">Blueprint Sound</a>
+    <nav aria-label="Site">
+      <a href="player/">Player</a>
+      <a href="bridge/">Bridge</a>
+      <a href="docs/">Docs</a>
+    </nav>
+  </header>
+
+  <main id="content">
+    <section class="hero">
+      <h1>Blueprint Sound</h1>
+      <p class="lead">Turn the body simulated by SimData into sound: breath, heartbeat, brain waves and skin. In the browser on your laptop or your phone, or on a keyboard with built-in sounds.</p>
+      <div class="actions">
+        <a class="button primary" href="player/">Open the Player</a>
+        <a class="button" href="bridge/">Open the Bridge page</a>
+      </div>
+      <p class="muted">The Player: use Chrome on your laptop. The Bridge page sends MIDI to a keyboard or to music software: Chrome or Edge on a computer.</p>
+    </section>
+
+    <section aria-labelledby="quickstart">
+      <h2 id="quickstart">Quickstart</h2>
+      <ol class="steps">
+        <li><strong>Open SimData</strong> on your laptop.</li>
+        <li><strong>Open the Player</strong> in Chrome. If Chrome asks to look for devices on your local network, click Allow.</li>
+        <li><strong>Tap to start sound</strong>, choose an instrument, then switch SimData's presets and hear the body change.</li>
+      </ol>
+      <p class="links"><a href="docs/quickstart.html">Full quickstart</a> <a href="docs/troubleshooting.html">Troubleshooting</a> <a href="docs/glossary.html">Glossary</a></p>
+    </section>
+
+    <section aria-labelledby="phone">
+      <h2 id="phone">On your phone</h2>
+      <p>A phone can't get live data from this website. Your laptop serves the pages to your phone instead:</p>
+      <ol class="steps">
+        <li>Install <a href="https://nodejs.org/">Node.js</a> (the LTS version) on your laptop.</li>
+        <li>Open a terminal and run:
+          <pre class="copy"><code>npx blueprint-sound serve</code></pre>
+        </li>
+        <li>Scan the QR code with your phone. Your phone and your laptop must be on the same Wi-Fi (the classroom router).</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="code">
+      <h2 id="code">In your own code</h2>
+      <p>Load the package from a CDN with one script tag:</p>
+      <pre class="copy"><code>&lt;script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"&gt;&lt;/script&gt;
+&lt;button id="start"&gt;Start sound&lt;/button&gt;
+&lt;script&gt;
+  const bio = BlueprintSound.connect();
+  bio.on('heartbeat', (beat) =&gt; console.log('beat', beat.bpm));
+  document.getElementById('start').onclick = async () =&gt; {
+    const audio = await BlueprintSound.startAudio({ bio });
+    await BlueprintSound.play('mood-pad', bio, audio);
+  };
+&lt;/script&gt;</code></pre>
+      <p><code>@1</code> means version 1: it gets fixes automatically, and nothing breaks during the semester. With a bundler: <code>npm install blueprint-sound</code>.</p>
+      <p>To try your page on a phone, run <code>npx blueprint-sound serve .</code> in its folder.</p>
+    </section>
+
+    <section aria-labelledby="good-to-know">
+      <h2 id="good-to-know">Good to know</h2>
+      <ul>
+        <li>Every signal comes from SimData, a simulator on your laptop. No real sensors.</li>
+        <li><strong>focus</strong> measures activation, not good concentration: it is highest under stress.</li>
+        <li>When SimData pauses, a sensor is detached or the connection drops, the sound fades out over about two seconds. That is <em>Signal lost</em>, not silence.</li>
+        <li>Only start sound with a tap or a click: browsers block sound that starts by itself.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Made for ECAL Master Digital Experience Design · <a href="https://github.com/ecal-dxd/blueprint-sound">Source on GitHub</a> · Code MIT · Sounds CC0</p>
+  </footer>
+
+  <script>
+    // Copy buttons for code blocks (the page works without them).
+    if (navigator.clipboard) {
+      for (const pre of document.querySelectorAll('pre.copy')) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'copy-button';
+        button.textContent = 'Copy';
+        button.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(pre.querySelector('code').textContent);
+            button.textContent = 'Copied';
+          } catch {
+            button.textContent = 'Select and copy';
+          }
+          setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+        });
+        pre.after(button);
+      }
+    }
+  </script>
+</body>
+</html>
