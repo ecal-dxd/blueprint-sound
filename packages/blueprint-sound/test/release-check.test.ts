@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CDN_SCRIPT,
   REQUIRED_FILES,
   checkRelease,
   duplicates,
@@ -195,5 +196,18 @@ describe('pack files (T10 copy step)', () => {
   it('rejects a manifest that is not a pack', () => {
     expect(packFiles(null).problems).toEqual(['pack.json must be a JSON object.']);
     expect(packFiles({ format: 'other', layers: [] }).problems).toHaveLength(2);
+  });
+});
+
+describe('the CDN script', () => {
+  it('passes when it is plain ASCII', () => {
+    const findings = checkRelease(input({ contents: { [CDN_SCRIPT]: 'var BlueprintSound=(()=>{/\\u266f/})();' } }));
+    expect(errors(findings)).toEqual([]);
+    expect(findings.some((f) => f.level === 'ok' && f.message.includes('plain ASCII'))).toBe(true);
+  });
+
+  it('fails on a raw BOM or sharp sign, which a page with no charset misreads', () => {
+    const findings = checkRelease(input({ contents: { [CDN_SCRIPT]: 'x.replace(/^\uFEFF/,"");/[#\u266f]/' } }));
+    expect(errors(findings)).toEqual([expect.stringContaining('U+FEFF, U+266F')]);
   });
 });

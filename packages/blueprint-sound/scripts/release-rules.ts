@@ -187,6 +187,20 @@ function parseJson(text: string): { value?: unknown; error?: string } {
   }
 }
 
+/** The script tag build (global `BlueprintSound`). */
+export const CDN_SCRIPT = 'dist/blueprint-sound.iife.js';
+
+/** Up to five non-ASCII characters in `text`, as U+XXXX, each once. */
+export function nonAscii(text: string): string[] {
+  const found = new Set<string>();
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code > 0x7f) found.add(`U+${code.toString(16).toUpperCase().padStart(4, '0')}`);
+    if (found.size === 5) break;
+  }
+  return [...found];
+}
+
 export function checkRelease(input: ReleaseInput): Finding[] {
   const out: Finding[] = [];
   const ok = (message: string) => out.push({ level: 'ok', message });
@@ -211,6 +225,15 @@ export function checkRelease(input: ReleaseInput): Finding[] {
     }
   }
   if (present === REQUIRED_FILES.length) ok(`All ${present} required files are in the tarball.`);
+
+  // 1b. The CDN script loads with a plain <script> tag, often on a page with no
+  // charset, where the browser reads it as Latin-1: any non-ASCII byte (a raw ♯ or
+  // a BOM in a regex) then changes meaning or breaks the global. Write \u escapes.
+  if (inTarball.has(CDN_SCRIPT)) {
+    const bad = nonAscii(input.readFile(CDN_SCRIPT));
+    if (bad.length > 0) fail(`${CDN_SCRIPT} has non-ASCII text (${bad.join(', ')}). Write it as \\u escapes in the source.`);
+    else ok(`${CDN_SCRIPT} is plain ASCII.`);
+  }
 
   // 2. Packs in the tarball: licence, readable manifest, every file present.
   const packDirs = new Map<string, boolean>(); // folder → licence passed
