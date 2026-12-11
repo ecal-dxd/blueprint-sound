@@ -1,14 +1,12 @@
-// DEV STAND-INS for T03 and T04 (the four instruments). Rough sketches that
-// only exist so the player can be built and tried before the real instruments
-// land. Delete when T03 and T04 are on main.
+// DEV STAND-INS for T03 (Heart & Breath, Band Choir). Rough sketches that
+// only exist so the player can be tried before the real instruments land.
+// Delete this folder when T03 is on main.
 import type {
   Instrument,
   InstrumentDefinition,
   InstrumentId,
   InstrumentInput,
-  InstrumentOptions,
   InstrumentTrigger,
-  LoadedPackRef,
   Scene,
 } from 'blueprint-sound';
 
@@ -85,17 +83,6 @@ function blip(ctx: BaseAudioContext, to: AudioNode, freq: number, t: number, lev
   o.connect(g);
   o.start(t);
   o.stop(t + dur + 0.05);
-}
-
-function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
-  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let seed = 7;
-  for (let i = 0; i < d.length; i++) {
-    seed = (seed * 16807) % 2147483647;
-    d[i] = (seed / 2147483647) * 2 - 1;
-  }
-  return buf;
 }
 
 const scene = (id: InstrumentId, name: string, mappings: Scene['mappings'], events: Scene['events']): Scene => ({
@@ -222,168 +209,7 @@ const bandChoir: InstrumentDefinition = {
   },
 };
 
-// --- Mood Pad ------------------------------------------------------------------
-
-const moodPad: InstrumentDefinition = {
-  id: 'mood-pad',
-  label: 'Mood Pad',
-  description: '(dev stand-in) A chord pad: calm turns it from minor to major. Focus measures activation.',
-  defaultScene: scene(
-    'mood-pad',
-    'Mood Pad',
-    [
-      { from: 'calm', to: 'mood' },
-      { from: 'focus', to: 'brightness' },
-      { from: 'breath', to: 'swell' },
-    ],
-    [{ from: 'breath.out', to: 'chord' }],
-  ),
-  async create(ctx) {
-    const inputs = [
-      { name: 'mood', label: 'Mood', default: 0.5 },
-      { name: 'brightness', label: 'Brightness', default: 0.4 },
-      { name: 'swell', label: 'Swell', default: 0.5 },
-      { name: 'density', label: 'Density', default: 0.5 },
-    ];
-    return build(ctx, 'mood-pad', 'Mood Pad', inputs, [{ name: 'chord', label: 'Next chord' }], (out) => {
-      const swellLost = gain(ctx, 1, out);
-      const amp = gain(ctx, 0.1, swellLost);
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.connect(amp);
-      const root = 146.83; // D3
-      const roots = [0, 5, -2, 3];
-      let step = 0;
-      let third = 3;
-      const tones = [0, 3, 7, 10].map(() => gain(ctx, 0.25, filter));
-      const oscs = tones.map((g) => osc(ctx, 'sawtooth', root, g));
-      const tune = (t: number) => {
-        const r = roots[step % roots.length]!;
-        [0, third, 7, 10].forEach((semi, i) => glide(oscs[i]!.frequency, root * 2 ** ((r + semi) / 12), t, 0.3));
-      };
-      tune(ctx.currentTime);
-      return {
-        set: {
-          mood: (v, t) => {
-            third = v > 0.5 ? 4 : 3;
-            tune(t);
-          },
-          brightness: (v, t) => glide(filter.frequency, 300 + 3500 * v, t),
-          swell: (v, t) => glide(amp.gain, 0.05 + 0.12 * v, t),
-          density: (v, t) => glide(tones[3]!.gain, 0.25 * v, t),
-        },
-        lost: { swell: [swellLost.gain], mood: [], brightness: [] },
-        trigger: {
-          chord: (t) => {
-            step++;
-            tune(t);
-          },
-        },
-        stop: () => oscs.forEach((o) => o.stop()),
-      };
-    });
-  },
-};
-
-// --- Drone Pack ----------------------------------------------------------------
-
-const LAYERS = ['sub', 'body', 'air', 'tension'];
-
-async function loadLayers(ctx: BaseAudioContext, pack: LoadedPackRef): Promise<Map<string, AudioBuffer>> {
-  const files = new Set<string>(pack.manifest.layers.map((l) => l.file));
-  for (const list of Object.values(pack.manifest.oneshots ?? {})) list?.forEach((f) => files.add(f));
-  const out = new Map<string, AudioBuffer>();
-  await Promise.all(
-    [...files].map(async (file) => {
-      const res = await fetch(new URL(file, pack.baseUrl));
-      if (!res.ok) throw new Error(`${file}: ${res.status}`);
-      out.set(file, await ctx.decodeAudioData(await res.arrayBuffer()));
-    }),
-  );
-  return out;
-}
-
-const dronePack: InstrumentDefinition = {
-  id: 'drone-pack',
-  label: 'Drone Pack',
-  description: '(dev stand-in) Plays a pack of looping drones in one key; each layer follows a signal.',
-  defaultScene: scene('drone-pack', 'Drone Pack', [], []),
-  async create(ctx, options: InstrumentOptions = {}) {
-    let buffers: Map<string, AudioBuffer> | null = null;
-    if (options.pack) {
-      try {
-        buffers = await loadLayers(ctx, options.pack);
-      } catch (err) {
-        console.warn('[dev drone pack] could not load the pack, using synthesised layers instead', err);
-      }
-    }
-    const manifest = buffers ? options.pack!.manifest : null;
-    const layerIds = manifest ? manifest.layers.map((l) => l.id) : LAYERS;
-    const inputs = layerIds.map((id) => ({ name: id, label: id, default: 0.4 }));
-    const oneshotEvents = manifest ? Object.keys(manifest.oneshots ?? {}) : ['eda.burst'];
-    const triggers = oneshotEvents.map((e) => ({ name: e, label: e }));
-    return build(ctx, 'drone-pack', 'Drone Pack', inputs, triggers, (out) => {
-      const set: Voice['set'] = {};
-      const lost: Voice['lost'] = {};
-      const sources: AudioScheduledSourceNode[] = [];
-      const noise = noiseBuffer(ctx, 2);
-      layerIds.forEach((id, i) => {
-        const l = gain(ctx, 1, out);
-        const g = gain(ctx, 0, l);
-        set[id] = (v, t) => glide(g.gain, 0.35 * Math.sin((v * Math.PI) / 2), t, 0.15);
-        lost[id] = [l.gain];
-        const layer = manifest?.layers[i];
-        if (layer && buffers) {
-          const src = ctx.createBufferSource();
-          src.buffer = buffers.get(layer.file)!;
-          src.loop = true;
-          if (layer.loopStart !== undefined) src.loopStart = layer.loopStart;
-          if (layer.loopEnd !== undefined) src.loopEnd = layer.loopEnd;
-          src.connect(g);
-          src.start();
-          sources.push(src);
-          return;
-        }
-        // Synthesised stand-ins in D.
-        if (id === 'sub') sources.push(osc(ctx, 'sine', 36.71, g), osc(ctx, 'sine', 73.42, g));
-        if (id === 'body') sources.push(osc(ctx, 'triangle', 146.83, g), osc(ctx, 'triangle', 220, g));
-        if (id === 'air') sources.push(osc(ctx, 'sine', 1174.66, g), osc(ctx, 'sine', 1760, g));
-        if (id === 'tension') {
-          const src = ctx.createBufferSource();
-          src.buffer = noise;
-          src.loop = true;
-          const bp = ctx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.value = 311;
-          bp.Q.value = 8;
-          src.connect(bp).connect(g);
-          src.start();
-          sources.push(src);
-        }
-      });
-      const trigger: Voice['trigger'] = {};
-      for (const e of oneshotEvents) {
-        trigger[e] = (t, s) => {
-          const file = manifest?.oneshots?.[e as keyof typeof manifest.oneshots]?.[0];
-          const src = ctx.createBufferSource();
-          src.buffer = (file && buffers?.get(file)) || noise;
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0, t);
-          g.gain.linearRampToValueAtTime(0.25 * s, t + 0.4);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
-          src.connect(g).connect(out);
-          src.start(t);
-          src.stop(t + 2);
-        };
-      }
-      return { set, lost, trigger, stop: () => sources.forEach((s) => s.stop()) };
-    });
-  },
-};
-
-export const instruments: Record<InstrumentId, InstrumentDefinition> = {
+export const standInInstruments: Partial<Record<InstrumentId, InstrumentDefinition>> = {
   'heart-breath': heartBreath,
   'band-choir': bandChoir,
-  'mood-pad': moodPad,
-  'drone-pack': dronePack,
 };

@@ -14,7 +14,7 @@ npm run dev:player     # http://localhost:5173, also on the Wi-Fi (vite --host)
 - `src/main.ts` mounts the page; `src/player.ts` holds the state (Bio, AudioKit, the running instrument and the Scene being edited) and tells the UI about changes.
 - `src/ui/` one module per panel: connection bar and volume, instrument picker, signals, mappings, Scene, SimData controls.
 - `src/logic/` pure, tested helpers: status words, Scene edits, mapping preview, remembered settings.
-- `src/toolkit.ts` the only import of `blueprint-sound` for runtime code. While a ticket's piece is still a stub on `main`, it falls back to a stand-in in `src/dev/`. When T02–T05 are all on `main`, delete `src/dev/` and the fallbacks.
+- `src/toolkit.ts` the only import of `blueprint-sound` for runtime code. Heart & Breath and Band Choir (T03) are still stubs on `main`, so it uses the stand-ins in `src/dev/` for those two. When T03 lands, delete `src/dev/` and the fallback in `toolkit.ts`.
 - `build/starter-pack.ts` a Vite plugin that serves (dev) and copies (build) the starter pack from `packs/drone-starter/` to `./packs/drone-starter/`: `pack.json`, its licence and the files it names, nothing else. The player passes that URL to the Drone Pack.
 
 The build uses relative URLs (`base: './'`), so the same `dist/` runs on GitHub Pages, from `npx blueprint-sound serve` and from any static server.

@@ -343,19 +343,6 @@ input[type='checkbox'], input[type='radio'] {
 
 .foot { margin-top: 20px; font-size: 0.9rem; color: var(--muted); }
 
-/* ---- Dev stand-in for T02's "Tap to start sound" overlay (removed with src/dev/) ---- */
-
-.dev-tap-overlay {
-  position: fixed; inset: 0; z-index: 100;
-  display: grid; place-items: center;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-}
-.dev-tap-overlay button {
-  font-size: 1.4rem; padding: 28px 40px; min-height: 96px;
-  background: var(--accent); color: var(--accent-text); border-color: var(--accent);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .pulse.on .dot { animation-duration: 0.6s; }
   @keyframes pulse { 0% { background: var(--pulse); } 100% { background: transparent; } }
