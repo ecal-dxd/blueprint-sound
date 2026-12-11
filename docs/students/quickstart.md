@@ -48,27 +48,25 @@ No Terminal? Try to open SimData once and click **Done**. Then open System Setti
 
 ## 3. Build your first Scene
 
-The player opens on its **Simple** view. A Scene is your set of mappings: each mapping connects one part of the body to one part of the sound.
+A Scene is your set of mappings: each mapping connects one part of the body to one part of the sound. At the top right: the four body states and a circle that opens the menu. At the bottom: your Scene's name and **Save Scene**.
 
 1. Click **New Scene**. This also starts the sound: browsers only play sound after a click or a tap. Made a Scene before? Click **Upload a Scene** instead, or **Continue**.
 2. Choose **Mood Pad**. Your Scene starts empty, so you hear nothing yet.
-3. The dot at the top says **Live**. If it says **No SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Click **Use the demo body** to use a fake body for now.
+3. The circle at the top right is black: SimData is live. If it stays grey and the player says **Can't reach SimData**, see [Troubleshooting](troubleshooting.md#cant-reach-simdata). No SimData at all? Click **Use the demo body** to use a fake body for now.
 4. Click **New mapping**. Choose **Breath** (a part of the body), then **Swell** (what it changes in the sound), and click **Create mapping**. **Breath → Swell** joins your **Scene** and plays at once: the pad swells as the lungs fill. The **Visualizer** on the right draws the breath and what the sound gets.
 5. Under **Suggested for Mood Pad**, click **Add** next to **Calm → Mood**. Now calm turns the harmony from minor and tense to major and open.
-6. In **Body**, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
+6. At the top right, press **Baseline**, **Meditation**, **Stress** and **Drowsiness**. The body glides to the new state over 3 seconds, and the background shading changes with it. Stress has a fast heart and short breaths. Meditation is slow and deep.
 7. Change a mapping: click its name to open it. Change **Body** to another signal. Drag the two ends of **Part of the signal to use** to use only part of it, set its **Smoothing**, or try **Flip** and another **Shape**.
 8. Press the speaker on a mapping's line to mute it (it stays in your Scene, silent), or the cross to remove it.
-9. Save your Scene: click **Save Scene**. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload**, then **Upload a Scene**.
+9. Save your Scene: click **Save Scene** at the bottom right. Your browser downloads a file that ends in `.scene.json`. To get it back, click **New or upload** at the bottom left, then **Upload a Scene**.
 
 The **Body** buttons change SimData for everyone connected to it: your other tabs, your phone and the bridge page.
 
 <!-- screenshot: the player on a laptop, Mood Pad with Breath → Swell and Calm → Mood in the Scene -->
 
-### The Advanced view
+### Hear a signal get lost
 
-Click **Advanced** at the top to see every control on one page: all signals as live bars, ranges and curves for each mapping, the SimData address, the **Demo** switch and buttons to test Signal lost. Try it: in **SimData controls**, press **Pause SimData**. The sound fades out over about 2 seconds and the heartbeat stops. Press **Play SimData** and it comes back. Try **Detach sensor** too (the brain waves and the skin go quiet), then **Normalize** to fix it.
-
-A Scene file opens in both views. Each view keeps its own Scene in the browser.
+Pause SimData in its own window. The player says **SimData is paused**: the sound fades out over about 2 seconds and the heartbeat stops. Press **Play** in the player and it comes back. Then make a sensor detach in SimData: the brain waves and the skin go quiet, breath and heart keep going. Press **Reattach sensor** in the player to fix it. See [Signal lost](glossary.md#signal-lost).
 
 ### The four instruments
 

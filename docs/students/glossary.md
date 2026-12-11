@@ -7,7 +7,7 @@ The words used in the player, the bridge page and these pages. Each one comes wi
 ### SimData
 
 The app on your laptop that simulates a body and streams it 30 times per second. It is the only data source of the toolkit: there are no real sensors this semester.
-Example: when SimData is closed, the player's status says **No SimData**.
+Example: when SimData is closed, the player says **Can't reach SimData** and its circle at the top right turns grey.
 
 ### Preset
 
@@ -17,7 +17,7 @@ Example: press **Stress** in the player. Within 3 seconds the heart speeds up an
 ### Signal
 
 A value in SimData's stream that changes all the time, such as breath, bpm, alpha or calm. The full list is [below](#the-signals).
-Example: the meter on each mapping in the player, or the bars in the Advanced view's **Signals** panel, one per signal.
+Example: the meter on each mapping in the player, one per signal it reads.
 
 ### Focus
 
@@ -33,17 +33,17 @@ A signal is lost when it no longer carries a live body. There are three reasons,
 - "Can't reach SimData": SimData is closed or the connection dropped. Every signal is lost.
 
 What it sounds like: the voices driven by a lost signal fade out over about 2 seconds. Nothing cuts to silence and no pitch drops to zero. While SimData is paused, the heartbeat stops. When the signal comes back, the voices fade back in. A lost signal is not a signal at zero: it keeps its last value.
-Example: press **Pause SimData** in the player's Advanced view and listen to the fade.
+Example: pause SimData in its own window and listen to the fade. Press **Play** in the player to bring it back.
 
 ### Event
 
 A moment found in the signals, such as a heartbeat, the turn of a breath, an EDA burst or a change of state. SimData sends no events itself: the toolkit finds them. The full list is [below](#the-events).
-Example: the dot that flashes on an event mapping in the player, such as **Breath out → Next chord**, or the pulses in the Advanced view's **Signals** panel.
+Example: the dot that flashes on an event mapping in the player, such as **Breath out → Next chord**.
 
 ### Artifact
 
-A sensor problem, not a feeling. SimData can fake three: a **blink**, a **clench** (of the jaw) and a **detach** (a sensor falls off). A detach lasts until someone presses **Normalize**.
-Example: press **Detach sensor** in the player's Advanced view, then **Normalize**.
+A sensor problem, not a feeling. SimData can fake three: a **blink**, a **clench** (of the jaw) and a **detach** (a sensor falls off). A detach lasts until someone presses **Reattach sensor** in the player, or **Normalize signals** in SimData.
+Example: make a sensor detach in SimData, then press **Reattach sensor** in the player.
 
 ### State and stage
 
@@ -81,7 +81,7 @@ Example: in Mood Pad, the mapping **Calm → Mood**. Open it, change **Body** to
 ### Scene
 
 A saved set of mappings for one instrument. You save it as a file that ends in `.scene.json`, hand it in and share it, and load it back later.
-Example: click **Save Scene** in the player, then **New or upload** and **Upload a Scene** with the same file.
+Example: click **Save Scene** at the bottom right of the player, then **New or upload** at the bottom left and **Upload a Scene** with the same file.
 
 ### Pack
 
@@ -103,7 +103,7 @@ Example: https://ecal-dxd.github.io/blueprint-sound/bridge/
 ### Demo
 
 A fake SimData built into the toolkit. Use it when SimData is not running. The body is made up, but it moves like SimData's.
-Example: click **Use the demo body** in the player when SimData is missing, or switch on **Demo** in the Advanced view.
+Example: click **Use the demo body** in the player when SimData is missing. **Use SimData instead**, behind the circle at the top right, brings SimData back.
 
 ### Toolkit, package, kit and recipe
 

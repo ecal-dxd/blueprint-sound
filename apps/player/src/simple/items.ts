@@ -2,8 +2,8 @@
 // one plays straight away. A mapping can be muted (kept, but silent) or removed.
 //
 // It is stored as a normal Scene: a muted mapping is saved with
-// `enabled: false`, so the same file opens in the Advanced view, where it
-// shows as a mapping that is off.
+// `enabled: false`, so the same file plays with loadScene() and play() in a
+// student's own page, where that mapping stays off.
 import type {
   EventMapping,
   EventName,
