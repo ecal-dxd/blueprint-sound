@@ -388,15 +388,20 @@
 
   .scene-bar-left {
     flex: 1 1 auto;
-    padding-left: var(--space-4, 1rem);
+    gap: var(--space-1, 0.25rem);
+    padding-left: var(--space-3, 0.75rem);
+  }
+
+  .scene-bar input.scene-name {
+    font-size: var(--fs-sm, 0.875rem);
   }
 
   .scene-bar-link {
-    padding: 0 var(--space-3, 0.75rem);
+    padding: 0 var(--space-2, 0.5rem);
   }
 
   .scene-save {
-    padding: 0 var(--space-4, 1rem);
+    padding: 0 var(--space-3, 0.75rem);
   }
 
   .scene-instrument {
