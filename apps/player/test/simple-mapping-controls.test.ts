@@ -1,0 +1,57 @@
+// The simpler mapping controls: the thin note slider's stops, and the sounds
+// a new layer can use (built-in tones and the student's own, not the starter pack).
+import { describe, expect, it } from 'vitest';
+import { layerSuggestions, pickableChoices } from '../src/simple/layers.js';
+import type { LayerSuggestion, SoundChoice, SoundLibrary } from '../src/simple/layers-kit.js';
+import { NOTE_HIGH, NOTE_LOW, noteLabel, noteSteps } from '../src/simple/ui/note-slider.js';
+
+describe('note slider', () => {
+  it('starts with the sound’s own note, then the scale from low to high', () => {
+    const steps = noteSteps('D', 'pentatonic');
+    expect(steps[0]).toBeUndefined();
+    const notes = steps.slice(1) as number[];
+    expect(notes.length).toBeGreaterThan(10);
+    expect(Math.min(...notes)).toBeGreaterThanOrEqual(NOTE_LOW);
+    expect(Math.max(...notes)).toBeLessThanOrEqual(NOTE_HIGH);
+    expect([...notes].sort((a, b) => a - b)).toEqual(notes);
+    // D pentatonic: D E F# A B.
+    expect(notes).toContain(62);
+    expect(notes).toContain(64);
+    expect(notes).not.toContain(63);
+  });
+
+  it('keeps a note set before that is off the scale', () => {
+    const steps = noteSteps('D', 'pentatonic', 63);
+    expect(steps).toContain(63);
+    const notes = steps.slice(1) as number[];
+    expect([...notes].sort((a, b) => a - b)).toEqual(notes);
+  });
+
+  it('reads as a note name, or as the sound’s own note', () => {
+    expect(noteLabel(62, 'Default')).toBe('D4');
+    expect(noteLabel(undefined, 'As recorded')).toBe('As recorded');
+  });
+});
+
+describe('sounds for a new layer', () => {
+  const tone: SoundChoice = { sound: { tone: 'bell' }, name: 'Bell', kind: 'tone', group: 'Built-in tones', suits: 'once', builtIn: true };
+  const starter: SoundChoice = { sound: { file: 'starter/sub.wav' }, name: 'Sub', kind: 'file', group: 'Starter Drones (built in)', suits: 'hold', builtIn: true };
+  const own: SoundChoice = { sound: { file: 'rain.wav' }, name: 'rain', kind: 'file', group: 'Your sounds' };
+  const starterSuggestion: LayerSuggestion = { kind: 'signal', mapping: { from: 'theta' }, layer: { name: 'Sub', sound: { file: 'starter/sub.wav' }, play: 'hold' } };
+  const ownSuggestion: LayerSuggestion = { kind: 'signal', mapping: { from: 'calm' }, layer: { name: 'rain', sound: { file: 'rain.wav' }, play: 'hold' } };
+  const library = {
+    choices: () => [starter, own, tone],
+    suggestions: () => [starterSuggestion, ownSuggestion],
+  } as unknown as SoundLibrary;
+
+  it('offers the built-in tones and the student’s own sounds, not the starter pack', () => {
+    expect(pickableChoices(library)).toEqual([own, tone]);
+  });
+
+  it('suggests no starter pack sound', () => {
+    const list = layerSuggestions([], [], library);
+    expect(list).toContain(ownSuggestion);
+    expect(list).not.toContain(starterSuggestion);
+    expect(list.some((s) => 'tone' in s.layer.sound)).toBe(true);
+  });
+});

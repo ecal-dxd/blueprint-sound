@@ -1,33 +1,46 @@
-// "New mapping": a short guided form. 1 choose a part of the body, 2 choose
-// what it changes in the sound, then create. Suggestions come from the
-// instrument's own default Scene. The new mapping joins the Scene and plays.
-// In a Layers Scene, step 2 chooses the sound the mapping adds instead.
+// "New mapping": choose a signal or an event, a part of the body, then the
+// sound. Each choice is one plain chip; only the chosen one says a few words
+// about itself. The note, preset and melody wait for later: open the mapping
+// in the Scene to change them.
+//
+// In a Layers Scene (every new Scene) the sound is one of the built-in tones
+// or a sound the student added. In a Scene made with an example instrument,
+// it is the part of the instrument the mapping moves; parts another signal
+// already moves are left out.
 import type { Item, Kind } from '../items.js';
-import { BODY_EVENTS, BODY_SIGNALS, FAMILY_LABELS, FAMILIES, itemName, suggestedBody, suggestedSound } from '../items.js';
+import { BODY_EVENTS, BODY_SIGNALS, bodyChoice, itemName } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { byId, h } from '../../ui/dom.js';
+import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { soundLabels } from './labels.js';
-import { layerOfPick, pickOptions, renderSoundPicker, type SoundPick } from './sound-picker.js';
+import { hintOf, layerOfPick, renderSoundPicker, type SoundPick } from './sound-picker.js';
 import type { Sounds } from './sounds.js';
 
 export interface Creator {
   open(): void;
 }
 
+const KIND_HINT: Record<Kind, string> = {
+  signal: 'Changes all the time, like your breath.',
+  event: 'A moment, like a heartbeat.',
+};
+
+/** "beats per minute" → "Beats per minute". */
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (item: Item) => void): Creator {
   const dialog = byId<HTMLDialogElement>('creator');
   const kindButtons = [...dialog.querySelectorAll<HTMLButtonElement>('.kind-option')];
+  const kindHint = byId('kind-hint');
   const bodyBox = byId('body-choices');
+  const bodyHint = byId('body-hint');
   const soundBox = byId('sound-choices');
+  const soundHint = byId('sound-hint');
   const moreBody = byId<HTMLButtonElement>('more-body');
-  const bodyStep = byId('body-step');
-  const soundStep = byId('sound-step');
-  const focusWarning = byId('focus-warning');
   const preview = byId('creator-preview');
   const create = byId<HTMLButtonElement>('create');
-  const foot = dialog.querySelector<HTMLElement>('.creator-foot')!;
-  const optionsBox = h('div', { class: 'sound-options', hidden: true });
-  foot.before(optionsBox);
 
   let kind: Kind = 'signal';
   let from: string | null = null;
@@ -35,156 +48,107 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   /** Layers mode: the sound chosen. */
   let pick: SoundPick | null = null;
   let showMore = false;
-  let meters: { name: string; fill: HTMLElement }[] = [];
 
-  const items = () => player.items;
-  const recommended = () => player.recommended;
-
-  function soundOptions() {
-    const inst = player.instrument;
-    if (!inst) return [];
-    return kind === 'signal'
-      ? inst.inputs.map((i) => ({ name: i.name, label: i.label || i.name, text: i.description ?? '' }))
-      : inst.triggers.map((t) => ({ name: t.name, label: t.label || t.name, text: t.description ?? '' }));
+  function chip(label: string, chosen: boolean, onClick: () => void): HTMLButtonElement {
+    const b = h('button', { type: 'button', class: 'chip', textContent: label, attrs: { 'aria-pressed': String(chosen) } });
+    b.addEventListener('click', onClick);
+    return b;
   }
 
   function renderBody() {
-    bodyBox.replaceChildren();
-    meters = [];
-    const rec = recommended();
-    const suggested = rec ? suggestedBody(rec, items(), kind) : new Set<string>();
     const list = kind === 'signal' ? BODY_SIGNALS : BODY_EVENTS;
-    let hidden = 0;
-    for (const family of FAMILIES) {
-      const choices = list.filter((c) => c.family === family && (showMore || !c.more || c.name === from || suggested.has(c.name)));
-      hidden += list.filter((c) => c.family === family).length - choices.length;
-      if (!choices.length) continue;
-      const group = h('div', { class: 'choice-group' }, h('p', { class: 'group-label', textContent: FAMILY_LABELS[family] }));
-      for (const c of choices) {
-        const fill = h('span', { class: 'fill' });
-        const b = h(
-          'button',
-          {
-            type: 'button',
-            class: 'pick',
-            attrs: { 'aria-pressed': String(c.name === from), 'data-family': c.family },
-          },
-          h('span', { class: 'pick-title' }, c.label, suggested.has(c.name) ? h('span', { class: 'badge', textContent: 'Suggested' }) : null),
-          h('span', { class: 'pick-text', textContent: c.hint }),
-          kind === 'signal' ? h('span', { class: 'mini-meter', attrs: { 'aria-hidden': 'true' } }, fill) : null,
-        );
-        if (kind === 'signal') meters.push({ name: c.name, fill });
-        b.addEventListener('click', () => {
+    const shown = list.filter((c) => showMore || !c.more || c.name === from);
+    bodyBox.replaceChildren(
+      ...shown.map((c) =>
+        chip(c.label, c.name === from, () => {
           from = c.name;
-          // Keep the sound part only if it is still a good fit.
-          to = null;
           renderBody();
           renderSound();
           renderFoot();
-        });
-        group.append(b);
-      }
-      bodyBox.append(group);
-    }
+        }),
+      ),
+    );
+    const hidden = list.length - shown.length;
     moreBody.hidden = !showMore && hidden === 0;
-    moreBody.textContent = showMore ? 'Show fewer' : `Show more (${hidden})`;
-    focusWarning.hidden = from !== 'focus';
+    moreBody.textContent = showMore ? 'Fewer' : 'More';
+    // "More" sits at the end of the chips, so it takes no line of its own.
+    bodyBox.append(moreBody);
+    // The chosen part says what it is. Focus always says what it measures.
+    const chosen = from ? bodyChoice(from) : undefined;
+    bodyHint.textContent = from === 'focus' ? FOCUS_WARNING : capital(chosen?.hint ?? '');
+    bodyHint.classList.toggle('warn', from === 'focus');
   }
 
-  function renderPick() {
-    optionsBox.hidden = !player.isLayers || !pick;
-    optionsBox.replaceChildren();
-    if (pick && player.isLayers) {
-      optionsBox.append(
-        pickOptions(player, kind, pick, (next) => {
-          pick = next;
-          renderPick();
-          renderFoot();
-        }),
-      );
-    }
+  /** Example instruments: the parts of the sound a mapping can move. */
+  function instrumentOptions() {
+    const inst = player.instrument;
+    if (!inst) return [];
+    if (kind === 'event') return inst.triggers.map((t) => ({ name: t.name, label: t.label || t.name, text: t.description ?? '' }));
+    // Two signals on one part of the sound fight each other: leave out the parts already moved.
+    const moved = new Set(player.items.filter((i) => i.kind === 'signal').map((i) => i.mapping.to));
+    return inst.inputs.filter((i) => !moved.has(i.name)).map((i) => ({ name: i.name, label: i.label || i.name, text: i.description ?? '' }));
   }
 
   function renderSound() {
-    soundBox.classList.toggle('layered', player.isLayers);
     if (player.isLayers) {
       renderSoundPicker(soundBox, player, sounds, kind, pick, (next) => {
         pick = next;
         renderSound();
         renderFoot();
       });
-      renderPick();
+      soundHint.replaceChildren();
+      if (pick) {
+        const listen = h('button', { type: 'button', class: 'text-button', textContent: 'Listen' });
+        listen.addEventListener('click', () => {
+          if (!pick) return;
+          listen.disabled = true;
+          player
+            .preview(layerOfPick(pick, kind))
+            .catch(() => (listen.textContent = 'Could not play'))
+            .finally(() => setTimeout(() => (listen.disabled = false), 300));
+        });
+        soundHint.append(h('span', { textContent: capital(hintOf(pick.choice)) }), listen);
+      }
       return;
     }
-    optionsBox.hidden = true;
-    soundBox.replaceChildren();
-    const options = soundOptions();
-    if (!from) {
-      soundBox.append(h('p', { class: 'muted', textContent: 'First choose a part of the body.' }));
+    const options = instrumentOptions();
+    soundHint.textContent = '';
+    if (!player.instrument) {
+      soundBox.replaceChildren(h('p', { class: 'creator-hint', textContent: 'The instrument is still loading…' }));
       return;
     }
     if (!options.length) {
-      soundBox.append(
+      soundBox.replaceChildren(
         h('p', {
-          class: 'muted',
-          textContent: player.instrument ? `This instrument has no ${kind === 'signal' ? 'inputs' : 'events to play'}.` : 'The instrument is still loading…',
+          class: 'creator-hint',
+          textContent: kind === 'signal' ? 'Every part of this sound already moves. Remove a mapping to use its part again.' : 'This instrument has no events to play.',
         }),
       );
       return;
     }
-    const rec = recommended();
-    const suggested = rec
-      ? suggestedSound(rec, items(), kind, from, options.map((o) => o.name))
-      : new Set<string>();
-    const labels = soundLabels(player);
-    for (const o of options) {
-      const users = items().filter((i) => i.kind === kind && i.mapping.to === o.name);
-      const used = users.length ? `Already moved by ${users.map((u) => itemName(u, labels).split(' → ')[0]).join(', ')}` : '';
-      const b = h(
-        'button',
-        { type: 'button', class: 'pick', attrs: { 'aria-pressed': String(o.name === to) } },
-        h('span', { class: 'pick-title' }, o.label, suggested.has(o.name) ? h('span', { class: 'badge', textContent: 'Suggested' }) : null),
-        o.text ? h('span', { class: 'pick-text', textContent: o.text }) : null,
-        used ? h('span', { class: 'pick-used', textContent: used }) : null,
-      );
-      b.addEventListener('click', () => {
-        to = o.name;
-        renderSound();
-        renderFoot();
-      });
-      soundBox.append(b);
-    }
+    if (to && !options.some((o) => o.name === to)) to = null;
+    soundBox.replaceChildren(
+      ...options.map((o) =>
+        chip(o.label, o.name === to, () => {
+          to = o.name;
+          renderSound();
+          renderFoot();
+        }),
+      ),
+    );
+    soundHint.textContent = capital(options.find((o) => o.name === to)?.text ?? '');
   }
 
   function renderFoot() {
+    let name = '';
     if (player.isLayers) {
-      const body = from ? (BODY_SIGNALS.find((c) => c.name === from) ?? BODY_EVENTS.find((c) => c.name === from))?.label ?? from : null;
-      if (!from) preview.textContent = 'Choose a part of the body.';
-      else if (!pick) preview.textContent = 'Now choose the sound it adds.';
-      else {
-        const layer = layerOfPick(pick, kind);
-        preview.replaceChildren(
-          h('span', { class: 'preview-name', textContent: `${body} → ${layer.name}` }),
-          h('span', {
-            class: 'preview-text',
-            textContent: kind === 'signal' ? 'The sound holds; the signal sets its volume.' : 'The sound plays on each event.',
-          }),
-        );
-      }
+      if (from && pick) name = `${bodyChoice(from)?.label ?? from} → ${layerOfPick(pick, kind).name}`;
       create.disabled = !from || !pick;
-      return;
-    }
-    if (!from) {
-      preview.textContent = 'Choose a part of the body.';
-    } else if (!to) {
-      preview.textContent = kind === 'signal' ? 'Now choose what it changes in the sound.' : 'Now choose what it plays.';
     } else {
-      preview.replaceChildren(
-        h('span', { class: 'preview-name', textContent: itemName({ kind, mapping: { from, to } as Item['mapping'] }, soundLabels(player)) }),
-        h('span', { class: 'preview-text', textContent: 'It plays as soon as you create it. You can mute or remove it in your Scene.' }),
-      );
+      if (from && to) name = itemName({ kind, mapping: { from, to } as Item['mapping'] }, soundLabels(player));
+      create.disabled = !from || !to;
     }
-    create.disabled = !from || !to;
+    preview.textContent = name;
   }
 
   function setKind(next: Kind) {
@@ -193,8 +157,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     to = null;
     showMore = false;
     for (const b of kindButtons) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
-    bodyStep.textContent = 'Choose a part of the body';
-    soundStep.textContent = player.isLayers ? 'Choose the sound it adds' : kind === 'signal' ? 'Choose what it changes in the sound' : 'Choose what it plays';
+    kindHint.textContent = KIND_HINT[kind];
     if (pick) pick = { ...pick, melody: kind === 'event' && pick.choice.kind !== 'file' ? 'up' : 'same' };
     renderBody();
     renderSound();
@@ -231,19 +194,6 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     onCreated(item);
   });
 
-  // Live meters on the body choices, so students see what each signal does now.
-  let raf = 0;
-  const draw = () => {
-    if (!dialog.open) return;
-    const bio = player.bio;
-    for (const m of meters) {
-      const n = bio.frame ? bio.n(m.name as Parameters<typeof bio.n>[0]) : 0;
-      m.fill.style.transform = `scaleX(${Number.isFinite(n) ? n : 0})`;
-    }
-    raf = requestAnimationFrame(draw);
-  };
-  dialog.addEventListener('close', () => cancelAnimationFrame(raf));
-
   // Re-render when the instrument finishes loading, or sounds are added, while the form is open.
   player.on('instrument', () => {
     if (dialog.open) renderSound();
@@ -257,7 +207,6 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
       pick = null;
       setKind('signal');
       dialog.showModal();
-      raf = requestAnimationFrame(draw);
     },
   };
 }

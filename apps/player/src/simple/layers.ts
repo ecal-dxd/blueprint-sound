@@ -66,9 +66,19 @@ export function sameSource(a: LayerSound, b: LayerSound): boolean {
   return a.file === b.file;
 }
 
-/** The suggestions not made yet: the same body part with the same sound. */
+/**
+ * The sounds a student can choose for a new layer: the built-in tones and the
+ * sounds they added. The starter pack still loads, so a Scene made with it
+ * plays, but it is not offered any more.
+ */
+export function pickableChoices(library: SoundLibrary): SoundChoice[] {
+  return library.choices().filter((c) => c.kind === 'tone' || !c.builtIn);
+}
+
+/** The suggestions not made yet: the same body part with the same sound. Only for sounds a student can choose. */
 export function layerSuggestions(items: readonly Item[], layers: readonly Layer[], library: SoundLibrary): LayerSuggestion[] {
-  const all = [...library.suggestions(), ...TONE_SUGGESTIONS];
+  const hidden = new Set(library.choices().filter((c) => c.builtIn && c.kind !== 'tone').map((c) => soundKey(c.sound)));
+  const all = [...library.suggestions().filter((s) => !hidden.has(soundKey(s.layer.sound))), ...TONE_SUGGESTIONS];
   return all.filter(
     (s) =>
       !items.some((i) => {

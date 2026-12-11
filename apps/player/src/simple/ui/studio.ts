@@ -2,32 +2,36 @@
 // columns. Left, the Scene: create a mapping, and the list of mappings, each
 // one line with its name that can be muted or removed right there, or opened
 // to change it. Right, the visualizer.
-import type { BioStatus, Curve, EventName, Mapping, ReadableName } from 'blueprint-sound';
-import { CURVES } from '../../logic/scene-edit.js';
+import '../mapping.css';
+import type { BioStatus, Mapping } from 'blueprint-sound';
 import { mapValue } from '../../logic/mapping-preview.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
-import { byId, h, nextId, select } from '../../ui/dom.js';
-import { BODY_EVENTS, BODY_SIGNALS, familyOf, itemName, suggestions, type Item } from '../items.js';
+import { byId, h, nextId } from '../../ui/dom.js';
+import { BODY_EVENTS, bodyChoice, itemName, suggestions, type Item } from '../items.js';
 import { simpleStatus } from '../mood.js';
 import type { SimplePlayer, Snapshot } from '../simple-player.js';
 import type { Creator } from './creator.js';
 import { soundLabels } from './labels.js';
-import { layerFields } from './layer-detail.js';
+import { layerOptions, listenButton } from './layer-detail.js';
 import { partSlider, type PartSlider } from './part-slider.js';
 import { mountVisualizer } from './visualizer.js';
 import { layerSuggestions } from '../layers.js';
 
-const SIGNAL_OPTIONS = BODY_SIGNALS.map((c) => ({ value: c.name, label: `${c.label} · ${c.hint}` }));
-const EVENT_OPTIONS = BODY_EVENTS.map((c) => ({ value: c.name, label: `${c.label} · ${c.hint}` }));
+/** How many suggestions show at once. */
+const MAX_SUGGESTIONS = 4;
+
+/** "1.0 s"; "Off" at 0. */
+function seconds(n: number): string {
+  return n > 0 ? `${n.toFixed(1)} s` : 'Off';
+}
 
 interface LineView {
   item: Item;
   el: HTMLLIElement;
-  fill: HTMLElement;
-  /** "signal · smoothing 1.0 s", "event · muted". */
-  sub: HTMLElement;
-  /** The open line's "Part of the signal to use". */
+  /** A soft fill behind the line's name: how much the sound gets now, or a flash on each event. */
+  level: HTMLElement;
+  /** The open line's "Part of the signal". */
   part: PartSlider | null;
 }
 
@@ -95,39 +99,16 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
 
   // ---------------------------------------------------------------- lines
 
-  function subText(item: Item): string {
-    const parts: string[] = [item.kind];
-    if (item.kind === 'signal' && item.mapping.smoothing) parts.push(`smoothing ${item.mapping.smoothing.toFixed(1)} s`);
-    if (!item.on) parts.push('muted');
-    return parts.join(' · ');
-  }
-
-  function detail(item: Item, view: Pick<LineView, 'part'>): HTMLElement {
+  /** What an open line shows: the sliders of a signal, the sound of a layer. Null when there is nothing to change. */
+  function detail(item: Item, view: Pick<LineView, 'part'>): HTMLElement | null {
     const box = h('div', { class: 'line-detail' });
-    const labels = soundLabels(player);
-    const inst = player.instrument;
-    const fromId = nextId('d-from');
-    const toId = nextId('d-to');
+    const layer = player.isLayers ? layerOptions(player, item) : null;
 
     if (item.kind === 'signal') {
       const m = item.mapping;
-      const from = select(SIGNAL_OPTIONS, m.from, { id: fromId });
-      from.addEventListener('change', () => player.update(item.id, { from: from.value as ReadableName }));
-      const layer = player.isLayers ? layerFields(player, item, toId) : null;
-      let toField: HTMLElement;
-      if (layer) {
-        toField = layer.sound;
-      } else {
-        const inputs = (inst?.inputs ?? []).map((i) => ({ value: i.name, label: labels.inputs.get(i.name) ?? i.name }));
-        if (!inputs.some((i) => i.value === m.to)) inputs.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
-        const to = select(inputs, m.to, { id: toId });
-        to.addEventListener('change', () => player.update(item.id, { to: to.value }));
-        toField = h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Sound' }), to);
-      }
-
       // One slider, two ends: the part of the signal this mapping uses.
       const partLabelId = nextId('d-part');
-      const part = partSlider(m.inRange ?? [0, 1], 'Part of the signal to use', (inRange) =>
+      const part = partSlider(m.inRange ?? [0, 1], 'Part of the signal', (inRange) =>
         player.update(item.id, { inRange } as Partial<Mapping>, false),
       );
       part.el.setAttribute('aria-labelledby', partLabelId);
@@ -135,69 +116,31 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
 
       const smoothId = nextId('d-smooth');
       const smooth = h('input', { type: 'range', min: '0', max: '3', step: '0.1', value: String(m.smoothing ?? 0), id: smoothId });
-      const smoothOut = h('output', { class: 'value', attrs: { for: smoothId }, textContent: `${(m.smoothing ?? 0).toFixed(1)} s` });
+      const smoothOut = h('output', { class: 'value', attrs: { for: smoothId }, textContent: seconds(m.smoothing ?? 0) });
       smooth.addEventListener('input', () => {
-        smoothOut.textContent = `${Number(smooth.value).toFixed(1)} s`;
+        smoothOut.textContent = seconds(Number(smooth.value));
         player.update(item.id, { smoothing: Number(smooth.value) } as Partial<Mapping>, false);
       });
 
-      const curveId = nextId('d-curve');
-      const curve = select(CURVES.map((c) => ({ value: c.value, label: c.label })), m.curve ?? 'linear', { id: curveId });
-      curve.addEventListener('change', () => player.update(item.id, { curve: curve.value as Curve } as Partial<Mapping>, false));
-
       const flipId = nextId('d-flip');
-      const flip = h('input', { type: 'checkbox', id: flipId, checked: !!m.invert });
+      const flip = h('input', { type: 'checkbox', class: 'toggle', id: flipId, checked: !!m.invert, attrs: { role: 'switch' } });
       flip.addEventListener('change', () => player.update(item.id, { invert: flip.checked } as Partial<Mapping>, false));
 
       box.append(
-        h('div', { class: 'detail-pair' },
-          h('div', { class: 'field' }, h('label', { htmlFor: fromId, textContent: 'Body' }), from),
-          h('span', { class: 'arrow', attrs: { 'aria-hidden': 'true' }, textContent: '→' }),
-          toField,
+        m.from === 'focus' ? h('p', { class: 'line-note warn', textContent: FOCUS_WARNING }) : '',
+        h('div', { class: 'field' },
+          // The part's value ("20% to 90%") sits beside its label, like the other sliders.
+          h('div', { class: 'slider-head' }, h('span', { class: 'field-label', id: partLabelId, textContent: 'Part of the signal' }), part.el.querySelector('output')),
+          part.el,
         ),
-        layer?.options ?? '',
-        h('p', { class: 'note warn', textContent: FOCUS_WARNING, hidden: m.from !== 'focus' }),
-        h('div', { class: 'follow' },
-          h('div', { class: 'field' },
-            h('span', { class: 'field-label', id: partLabelId, textContent: 'Part of the signal to use' }),
-            part.el,
-            h('p', { class: 'field-hint', textContent: 'Drag the two ends. Below the first, the sound stays at its lowest; above the second, at its highest. The dot is the body now.' }),
-          ),
-          h('div', { class: 'field' },
-            h('span', { class: 'field-label' }, h('label', { htmlFor: smoothId, textContent: 'Smoothing of this mapping ' }), smoothOut),
-            smooth,
-            h('p', { class: 'field-hint', textContent: '0 s follows every change at once. More seconds: slower, softer changes.' }),
-          ),
-          h('div', { class: 'detail-row' },
-            h('div', { class: 'field' }, h('label', { htmlFor: curveId, textContent: 'Shape' }), curve),
-            h('div', { class: 'field check' }, flip, h('label', { htmlFor: flipId, textContent: 'Flip (high becomes low)' })),
-          ),
-        ),
-      );
-    } else {
-      const m = item.mapping;
-      const from = select(EVENT_OPTIONS, m.from, { id: fromId });
-      from.addEventListener('change', () => player.update(item.id, { from: from.value as EventName }));
-      const layer = player.isLayers ? layerFields(player, item, toId) : null;
-      let toField: HTMLElement;
-      if (layer) {
-        toField = layer.sound;
-      } else {
-        const triggers = (inst?.triggers ?? []).map((t) => ({ value: t.name, label: labels.triggers.get(t.name) ?? t.name }));
-        if (!triggers.some((t) => t.value === m.to)) triggers.unshift({ value: m.to, label: `${m.to} (not on this instrument)` });
-        const to = select(triggers, m.to, { id: toId });
-        to.addEventListener('change', () => player.update(item.id, { to: to.value }));
-        toField = h('div', { class: 'field' }, h('label', { htmlFor: toId, textContent: 'Plays' }), to);
-      }
-      box.append(
-        h('div', { class: 'detail-pair' },
-          h('div', { class: 'field' }, h('label', { htmlFor: fromId, textContent: 'Body event' }), from),
-          h('span', { class: 'arrow', attrs: { 'aria-hidden': 'true' }, textContent: '→' }),
-          toField,
-        ),
-        layer?.options ?? '',
+        h('div', { class: 'field' }, h('div', { class: 'slider-head' }, h('label', { htmlFor: smoothId, textContent: 'Smoothing' }), smoothOut), smooth),
+        h('div', { class: 'field field-inline' }, h('label', { htmlFor: flipId, textContent: 'Flip: high becomes low' }), flip),
       );
     }
+    if (layer) box.append(layer);
+    if (!box.childElementCount) return null;
+    const listen = player.isLayers ? listenButton(player, item) : null;
+    if (listen) box.append(h('div', { class: 'line-foot' }, listen));
     return box;
   }
 
@@ -205,14 +148,15 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const name = itemName(item, soundLabels(player));
     const isOpen = open.has(item.id);
     const detailId = nextId('detail');
-    const fill = h('span', { class: 'fill' });
-    const sub = h('span', { class: 'line-kind', textContent: subText(item) });
-    const toggle = h(
-      'button',
-      { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } },
-      h('span', { class: 'line-title', textContent: name }),
-      sub,
-    );
+    const level = h('span', { class: 'line-level', attrs: { 'aria-hidden': 'true' } });
+    const view: LineView = { item, el: h('li'), level, part: null };
+    const body = isOpen ? detail(item, view) : null;
+    // A line opens only when it has something to change (an example instrument's event has nothing).
+    const canOpen = item.kind === 'signal' || player.isLayers;
+    const title = h('span', { class: 'line-title', textContent: name });
+    const toggle = canOpen
+      ? h('button', { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } }, title)
+      : h('span', { class: 'line-name' }, title);
     const mute = h(
       'button',
       {
@@ -226,29 +170,21 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const remove = h(
       'button',
       { type: 'button', class: 'icon-button line-action remove', title: 'Remove', attrs: { 'aria-label': `Remove ${name}` } },
-      svg('M6 6l12 12M18 6L6 18'),
+      svg('M7 7l10 10M17 7L7 17'),
     );
-    const meter = h('span', { class: `meter ${item.kind === 'event' ? 'meter-event' : ''}`, attrs: { 'aria-hidden': 'true' } }, fill);
-    const row = h(
-      'div',
-      { class: 'line-row' },
-      h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(item.mapping.from) } }),
-      toggle,
-      meter,
-      h('span', { class: 'line-actions' }, mute, remove),
-    );
-    const view: LineView = { item, el: h('li'), fill, sub, part: null };
-    const body = isOpen ? detail(item, view) : null;
+    const row = h('div', { class: 'line-row' }, level, toggle, h('span', { class: 'line-actions' }, mute, remove));
     if (body) body.id = detailId;
     view.el = h('li', { class: `line${item.on ? '' : ' muted'}${isOpen ? ' open' : ''}`, attrs: { 'data-id': item.id } }, row, body);
 
-    toggle.addEventListener('click', () => {
-      if (open.has(item.id)) open.delete(item.id);
-      else open.add(item.id);
-      render();
-      // The line was drawn again: keep keyboard focus on its name.
-      focusLine(item.id, '.line-name');
-    });
+    if (toggle instanceof HTMLButtonElement) {
+      toggle.addEventListener('click', () => {
+        if (open.has(item.id)) open.delete(item.id);
+        else open.add(item.id);
+        render();
+        // The line was drawn again: keep keyboard focus on its name.
+        focusLine(item.id, '.line-name');
+      });
+    }
     mute.addEventListener('click', () => {
       player.setOn(item.id, !item.on);
       focusLine(item.id, '.mute');
@@ -267,7 +203,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const before = player.remove(item.id);
     // Keep keyboard focus in the list: the next line, or New mapping.
     const next = player.items[Math.min(at, player.items.length - 1)];
-    if (next) focusLine(next.id, '.line-name');
+    if (next) focusLine(next.id, '.mute');
     else newMapping.focus({ preventScroll: true });
     if (before) showUndo(`Removed “${name}”.`, before);
   }
@@ -297,57 +233,29 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
 
   // ---------------------------------------------------------------- suggestions
 
-  function renderLayerSuggestions() {
-    const list = layerSuggestions(player.items, player.layers, player.library).slice(0, 6);
-    suggestionsBox.hidden = !list.length || !player.instrument;
-    if (suggestionsBox.hidden) return;
-    suggestionsH.textContent = 'Suggested layers';
-    suggestionList.replaceChildren();
-    for (const s of list) {
-      const from = BODY_SIGNALS.find((c) => c.name === s.mapping.from) ?? BODY_EVENTS.find((c) => c.name === s.mapping.from);
-      const name = `${from?.label ?? s.mapping.from} → ${s.layer.name}`;
-      const why = s.layer.play === 'hold' ? `${from?.label ?? s.mapping.from} sets how loud it is.` : `Plays on each ${(from?.label ?? s.mapping.from).toLowerCase()}.`;
-      const add = h('button', { type: 'button', class: 'button small', textContent: 'Add', attrs: { 'aria-label': `Add ${name}` } });
-      add.addEventListener('click', () => {
-        const item = player.createLayer(s.kind, s.mapping.from, s.layer, s.mapping as Partial<Mapping>);
-        welcomeItem(item);
-      });
-      suggestionList.append(
-        h('li', { class: 'suggestion' },
-          h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(s.mapping.from) } }),
-          h('span', { class: 'suggestion-text' }, h('span', { class: 'suggestion-name', textContent: name }), h('span', { class: 'suggestion-why', textContent: why })),
-          add,
-        ),
-      );
-    }
+  /** Suggestions: a name and Add. At most four, so the list stays short. */
+  function suggestionRow(name: string, onAdd: () => void): HTMLLIElement {
+    const add = h('button', { type: 'button', class: 'text-button', textContent: 'Add', attrs: { 'aria-label': `Add ${name}` } });
+    add.addEventListener('click', onAdd);
+    return h('li', { class: 'suggestion' }, h('span', { class: 'suggestion-name', textContent: name }), add);
   }
 
   function renderSuggestions() {
-    if (player.isLayers) return renderLayerSuggestions();
-    const rec = player.recommended;
-    const list = rec ? suggestions(rec, player.items) : [];
-    suggestionsBox.hidden = !list.length || !player.instrument;
-    if (suggestionsBox.hidden) return;
-    suggestionsH.textContent = `Suggested for ${player.definition?.label ?? 'this instrument'}`;
     suggestionList.replaceChildren();
-    const labels = soundLabels(player);
-    const inst = player.instrument;
-    for (const s of list) {
-      const name = itemName(s, labels);
-      const target = s.kind === 'signal' ? inst?.inputs.find((i) => i.name === s.mapping.to) : inst?.triggers.find((t) => t.name === s.mapping.to);
-      const add = h('button', { type: 'button', class: 'button small', textContent: 'Add', attrs: { 'aria-label': `Add ${name}` } });
-      add.addEventListener('click', () => {
-        const item = player.create(s.kind, s.mapping.from, s.mapping.to);
-        welcomeItem(item);
-      });
-      suggestionList.append(
-        h('li', { class: 'suggestion' },
-          h('span', { class: 'dot', attrs: { 'aria-hidden': 'true', 'data-family': familyOf(s.mapping.from) } }),
-          h('span', { class: 'suggestion-text' }, h('span', { class: 'suggestion-name', textContent: name }), target?.description ? h('span', { class: 'suggestion-why', textContent: target.description }) : null),
-          add,
-        ),
-      );
+    if (player.isLayers) {
+      for (const s of layerSuggestions(player.items, player.layers, player.library).slice(0, MAX_SUGGESTIONS)) {
+        const name = `${bodyChoice(s.mapping.from)?.label ?? s.mapping.from} → ${s.layer.name}`;
+        suggestionList.append(suggestionRow(name, () => welcomeItem(player.createLayer(s.kind, s.mapping.from, s.layer, s.mapping as Partial<Mapping>))));
+      }
+    } else {
+      const rec = player.recommended;
+      const labels = soundLabels(player);
+      for (const s of (rec ? suggestions(rec, player.items) : []).slice(0, MAX_SUGGESTIONS)) {
+        suggestionList.append(suggestionRow(itemName(s, labels), () => welcomeItem(player.create(s.kind, s.mapping.from, s.mapping.to))));
+      }
     }
+    suggestionsH.textContent = 'Suggestions';
+    suggestionsBox.hidden = !suggestionList.childElementCount || !player.instrument;
   }
 
   // ---------------------------------------------------------------- render
@@ -368,10 +276,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   player.on('items', ({ items, structural }) => {
     if (structural) return render();
     // A slider moved: keep the lines (and the slider under the finger), just follow the new values.
-    for (const v of views) {
-      v.item = items.find((i) => i.id === v.item.id) ?? v.item;
-      v.sub.textContent = subText(v.item);
-    }
+    for (const v of views) v.item = items.find((i) => i.id === v.item.id) ?? v.item;
   });
   player.on('instrument', (s) => {
     instrumentStatus.dataset.tone = s.error ? 'error' : '';
@@ -386,7 +291,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const el = document.querySelector<HTMLElement>(`.line[data-id="${item.id}"]`);
     el?.classList.add('fresh');
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    el?.querySelector<HTMLElement>('.line-name')?.focus({ preventScroll: true });
+    el?.querySelector<HTMLElement>('button.line-name, .mute')?.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- meters
@@ -402,9 +307,9 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
         setTimeout(() => {
           for (const v of views) {
             if (v.item.kind !== 'event' || v.item.mapping.from !== name) continue;
-            v.fill.classList.remove('on');
-            void v.fill.offsetWidth;
-            v.fill.classList.add('on');
+            v.level.classList.remove('on');
+            void v.level.offsetWidth;
+            v.level.classList.add('on');
           }
         }, delay);
       }),
@@ -425,7 +330,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
       const m = v.item.mapping;
       const raw = bio.n(m.from);
       const sent = mapValue(raw, m);
-      v.fill.style.transform = `scaleX(${Number.isFinite(sent) ? Math.min(1, Math.max(0, sent)) : 0})`;
+      v.level.style.transform = `scaleX(${Number.isFinite(sent) ? Math.min(1, Math.max(0, sent)) : 0})`;
       v.el.classList.toggle('lost', !!bio.lost(sourceOf(m.from)));
       v.part?.setNow(raw);
     }

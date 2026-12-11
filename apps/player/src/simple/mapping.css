@@ -1,0 +1,494 @@
+/*
+ * The mappings in the left column: each line of the Scene, its open detail,
+ * the suggestions under it and the New mapping form. Light grey tiles on
+ * white, no strokes, thin sliders. Built only on the tokens (tokens.css) and
+ * the base components (components.css: .chip, .segmented, .toggle, .button,
+ * .text-button, .icon-button, the thin range input).
+ */
+
+/* ------------------------------------------------------------ the lines */
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lines:empty {
+  display: none;
+}
+
+.line {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  corner-shape: squircle;
+  background: var(--surface);
+}
+
+.line-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 56px;
+  padding: 0 var(--space-1) 0 var(--space-4);
+}
+
+/* How much the sound gets now: a soft fill behind the name. An event flashes it. */
+.line-level {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--surface-2) 60%, transparent);
+  pointer-events: none;
+}
+
+.line-level.on {
+  animation: line-flash 0.7s var(--ease) both;
+}
+
+@keyframes line-flash {
+  from {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.line.lost .line-level,
+.line.muted .line-level {
+  opacity: 0;
+}
+
+.line-name {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.line-name {
+  cursor: pointer;
+}
+
+.line-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-regular);
+}
+
+.line.muted .line-title {
+  color: var(--text-faint);
+}
+
+.line-actions {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.line-action {
+  color: var(--text-faint);
+  background: transparent;
+}
+
+.line-action:hover,
+.line-action:focus-visible,
+.mute[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.line-action svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line.fresh {
+  animation: line-fresh 1.2s var(--ease);
+}
+
+@keyframes line-fresh {
+  from {
+    background: var(--surface-2);
+  }
+}
+
+/* ------------------------------------------------------- an open line */
+
+.line-detail {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.line-detail .field,
+.layer-options .field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.line-detail .field-label,
+.line-detail label,
+.slider-head label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.line-detail .value,
+.slider-head .value {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.line-detail input[type='range'] {
+  width: 100%;
+}
+
+.field-inline {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.layer-options {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.layer-options select {
+  border: 0;
+  background-color: var(--surface-2);
+}
+
+.line-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  line-height: var(--lh);
+  color: var(--text-soft);
+}
+
+.line-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-2));
+}
+
+/* "Part of the signal": one thin track, two ends, the body now as a dot. */
+
+.part {
+  display: block;
+}
+
+.part-slider {
+  position: relative;
+  height: var(--tap);
+  touch-action: none;
+}
+
+.part-track {
+  position: absolute;
+  left: calc(var(--slider-thumb) / 2);
+  right: calc(var(--slider-thumb) / 2);
+  top: 50%;
+  height: var(--slider-track);
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.part-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+}
+
+.part-now {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  pointer-events: none;
+}
+
+.part-now.inside {
+  background: var(--live);
+}
+
+.part-slider input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.part-slider input.top {
+  z-index: 1;
+}
+
+.part-slider input[type='range']::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.part-slider input[type='range']::-moz-range-track {
+  background: transparent;
+}
+
+.part-slider input[type='range']::-moz-range-progress {
+  background: transparent;
+}
+
+.part-slider input[type='range']::-webkit-slider-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.part-slider input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+/* ---------------------------------------------------------- suggestions */
+
+.suggestions {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
+.suggestions h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.suggestion-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+
+.suggestion-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+/* ------------------------------------------------------- New mapping */
+
+.creator {
+  width: min(560px, calc(100% - 2 * var(--space-4)));
+  max-height: min(820px, calc(100dvh - 2 * var(--space-4)));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-squircle);
+  corner-shape: squircle;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 80px rgba(24, 29, 37, 0.12);
+}
+
+.creator::backdrop {
+  background: rgba(24, 29, 37, 0.18);
+}
+
+.creator-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-5) 0;
+}
+
+.creator-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.creator-head h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-regular);
+}
+
+.creator-head .icon-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.creator-step {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.step-h {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.sound-choices {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.chip-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.chip-group-label {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-light);
+  color: var(--text-faint);
+}
+
+.creator-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-height: 1.4em;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  line-height: var(--lh);
+  color: var(--text-soft);
+}
+
+.creator-hint.warn {
+  color: var(--text);
+}
+
+.creator-hint .text-button {
+  font-size: inherit;
+}
+
+/* "More", "Add your sounds": quiet words at the end of a row of chips. */
+.chips .more {
+  align-self: center;
+  margin-left: var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.creator-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  background: var(--bg);
+}
+
+.preview {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-light);
+}
+
+/* Phones: the form takes the whole screen. */
+@media (max-width: 560px) {
+  .creator {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .creator-inner {
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-4) 0;
+    min-height: 100%;
+  }
+
+  .creator-foot {
+    margin: auto calc(-1 * var(--space-4)) 0;
+    padding: var(--space-3) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  }
+
+  .line-row {
+    padding-left: var(--space-3);
+  }
+
+  .line-detail {
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+}
