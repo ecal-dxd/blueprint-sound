@@ -1,11 +1,11 @@
 // "Part of the signal" as a window: in a Layers Scene a signal mapping fades
 // out when the signal leaves its part, instead of holding the nearest end.
 import { describe, expect, it } from 'vitest';
-import { OUTSIDE_FADE, outsideGain, type Mapping } from 'blueprint-sound';
+import { contrastValue, OUTSIDE_FADE, outsideGain, type Mapping } from 'blueprint-sound';
 import { parseLayersScene } from '../src/simple/layers-kit.js';
 import { baseOf, itemsFromScene, sceneFromItems } from '../src/simple/items.js';
 import { addLayer, newLayersScene } from '../src/simple/layers.js';
-import { contrastValue, OUTSIDE_OFF, SentPreview, sentValue } from '../src/simple/outside.js';
+import { OUTSIDE_OFF, SentPreview, sentValue } from '../src/simple/outside.js';
 
 const windowed = { from: 'breath', to: 'rain', inRange: [0.2, 0.6], ...OUTSIDE_OFF } as Mapping;
 const holding = { from: 'breath', to: 'rain', inRange: [0.2, 0.6] } as Mapping;
