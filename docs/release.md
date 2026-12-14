@@ -90,7 +90,13 @@ Students load major version `@1`: they get fixes automatically, so 1.x must neve
 2. `npm version patch -w blueprint-sound --no-git-tag-version` (`minor` for new features), add a line to `packages/blueprint-sound/CHANGELOG.md`, commit, tag (`v1.0.1`), push.
 3. `npm run build && npm run release:check`, then `npm publish` from `packages/blueprint-sound`.
    `npm login --auth-type=web` and `npm publish --auth-type=web` print links to open in the browser (sign in, then confirm with 2FA) instead of asking for a code in the terminal. After a publish, npm lists a `0.0.0-stage` placeholder and the new version appears a few minutes later: wait and check https://www.npmjs.com/package/blueprint-sound, don't publish again.
-4. jsDelivr caches `@1` for up to 7 days. To update it now, purge `https://cdn.jsdelivr.net/npm/blueprint-sound@1` at https://www.jsdelivr.com/tools/purge.
+4. jsDelivr caches `@1` for up to 7 days, URL by URL. To update it now, purge these at https://www.jsdelivr.com/tools/purge (one per line). Without it, a file new in this version (like the Tone.js add-on in 1.1.0) stays missing on `@1`:
+   ```
+   https://cdn.jsdelivr.net/npm/blueprint-sound@1
+   https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/tonejs.iife.js
+   https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/tonejs.js
+   https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/index.js
+   ```
 5. A student who still gets the old `serve` command can run `npx blueprint-sound@latest serve`.
 
 Later, publishing could move to GitHub Actions with npm trusted publishing (no tokens on laptops, signed provenance). Not needed for v1.

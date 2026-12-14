@@ -66,11 +66,17 @@
 
   <script>
     const { connect, startAudio } = BlueprintSound;
-    const { useTone, mapSignal, mapEvent } = BlueprintSoundToneJs;
+    // Tone.js and the add-on come from the internet. If one did not load, the page says so.
+    const { useTone, mapSignal, mapEvent } = window.BlueprintSoundToneJs ?? {};
+    const missing = !window.Tone ? 'Tone.js' : !useTone ? "The toolkit's Tone.js add-on (blueprint-sound 1.1 or later)" : '';
 
     // 1. Connect to SimData. No SimData? Write connect({ demo: true }) to use a fake body.
     const bio = connect();
     const $ = (id) => document.getElementById(id);
+    if (missing) {
+      $('error').textContent = `${missing} did not load. Check your internet, or see "No internet?" in the guide.`;
+      $('start').hidden = true;
+    }
     bio.onFrame((frame) => {
       $('state').textContent = frame.state;
     });
