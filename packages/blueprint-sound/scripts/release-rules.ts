@@ -201,6 +201,38 @@ export function nonAscii(text: string): string[] {
   return [...found];
 }
 
+/** Relative module paths a declaration file imports or re-exports ('./packs/index.js'). */
+export function relativeImports(text: string): string[] {
+  const found = new Set<string>();
+  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm;
+  for (const match of text.matchAll(pattern)) found.add(match[1]!);
+  return [...found];
+}
+
+/** Join a relative module path to the folder of the file that imports it. */
+function joinPath(fromFile: string, spec: string): string | null {
+  const parts = dirOf(fromFile).split('/').filter(Boolean);
+  for (const part of spec.split('/')) {
+    if (part === '.' || part === '') continue;
+    if (part === '..') {
+      if (parts.length === 0) return null;
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
+  }
+  return parts.join('/');
+}
+
+/** Tarball paths where TypeScript looks for the declarations of `spec`, imported from `fromFile`. */
+export function declarationCandidates(fromFile: string, spec: string): string[] {
+  const path = joinPath(fromFile, spec);
+  if (path === null) return [];
+  if (/\.json$/.test(path)) return [path];
+  if (/\.(m|c)?js$/.test(path)) return [path.replace(/\.(m|c)?js$/, (ext) => `.d.${ext.slice(1, -2)}ts`)];
+  return [`${path}.d.ts`, `${path}/index.d.ts`];
+}
+
 export function checkRelease(input: ReleaseInput): Finding[] {
   const out: Finding[] = [];
   const ok = (message: string) => out.push({ level: 'ok', message });
@@ -233,6 +265,29 @@ export function checkRelease(input: ReleaseInput): Finding[] {
     const bad = nonAscii(input.readFile(CDN_SCRIPT));
     if (bad.length > 0) fail(`${CDN_SCRIPT} has non-ASCII text (${bad.join(', ')}). Write it as \\u escapes in the source.`);
     else ok(`${CDN_SCRIPT} is plain ASCII.`);
+  }
+
+  // 1c. Type declarations: every relative import in a .d.ts must reach a file
+  // in the tarball. When one does not (a build step deleted dist/packs/*.d.ts),
+  // TypeScript drops those exports without a word and students get
+  // "has no exported member 'loadPack'".
+  const declarations = input.files.filter((f) => /\.d\.(m|c)?ts$/.test(f.path));
+  if (declarations.length > 0) {
+    const broken: string[] = [];
+    let imports = 0;
+    for (const file of declarations) {
+      for (const spec of relativeImports(input.readFile(file.path))) {
+        imports++;
+        const candidates = declarationCandidates(file.path, spec);
+        if (!candidates.some((c) => inTarball.has(c))) broken.push(`${file.path} imports ${spec}, but ${candidates[0] ?? spec} is not in the tarball`);
+      }
+    }
+    if (broken.length > 0) {
+      const more = broken.length > 3 ? ` (and ${broken.length - 3} more)` : '';
+      fail(`Type declarations point to missing files, so TypeScript users would miss exports: ${broken.slice(0, 3).join('; ')}${more}. Check that the build does not delete them.`);
+    } else {
+      ok(`Type declarations are complete: ${declarations.length} files, ${imports} imports between them.`);
+    }
   }
 
   // 2. Packs in the tarball: licence, readable manifest, every file present.

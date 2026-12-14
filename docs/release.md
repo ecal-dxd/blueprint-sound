@@ -39,16 +39,14 @@ The repository has been public since 11 December, so everyone can see the code, 
 
 GitHub Pages has been on since 11 December (Settings → Pages → Source: GitHub Actions), and every push to `main` redeploys the site, independently of npm. Open https://ecal-dxd.github.io/blueprint-sound/ and check the landing page, the Player, the Bridge page and the docs, on a laptop and on a phone (live data on phones needs `serve`, see the landing page). If the last deploy failed, **Actions → Pages → Run workflow** on `main`.
 
-## 3. Set the version to 1.0.0
+## 3. Tag the version
+
+`main` already says **1.0.0** (`packages/blueprint-sound/package.json`) and `packages/blueprint-sound/CHANGELOG.md` lists what it contains. Tag the commit you publish:
 
 ```sh
-npm version 1.0.0 -w blueprint-sound     # updates package.json and package-lock.json
-git commit -am "Release blueprint-sound 1.0.0"
 git tag v1.0.0
-git push origin main --tags
+git push origin v1.0.0
 ```
-
-If `main` is protected, push the commit on a branch, merge its pull request, then tag the merge commit.
 
 ## 4. Publish to npm
 
@@ -59,7 +57,7 @@ npm publish --dry-run             # runs the release check and lists the files; 
 npm publish                       # asks for 2FA, then uploads
 ```
 
-`npm publish` runs the release check again by itself and stops if anything is wrong, for example a version still at 0.x, a missing README or a missing player. Then check https://www.npmjs.com/package/blueprint-sound.
+`npm publish` runs the release check again by itself and stops if anything is wrong, for example a version still at 0.x, a missing README, a missing player or type declarations that point to missing files. Then check https://www.npmjs.com/package/blueprint-sound.
 
 ## 5. Add your colleague as co-owner
 
@@ -89,7 +87,7 @@ That is why `npm run release:check` comes first.
 Students load major version `@1`: they get fixes automatically, so 1.x must never break their code (ADR 0002). A breaking change waits for 2.0.0, after the semester.
 
 1. Merge the fix into `main` with CI green.
-2. `npm version patch -w blueprint-sound`, commit, tag (`v1.0.1`), push.
+2. `npm version patch -w blueprint-sound --no-git-tag-version`, add a line to `packages/blueprint-sound/CHANGELOG.md`, commit, tag (`v1.0.1`), push.
 3. `npm run build && npm run release:check`, then `npm publish` from `packages/blueprint-sound`.
 4. jsDelivr caches `@1` for up to 7 days. To update it now, purge `https://cdn.jsdelivr.net/npm/blueprint-sound@1` at https://www.jsdelivr.com/tools/purge.
 5. A student who still gets the old `serve` command can run `npx blueprint-sound@latest serve`.
@@ -101,7 +99,7 @@ Later, publishing could move to GitHub Actions with npm trusted publishing (no t
 | Command | Where | What |
 |---|---|---|
 | `npm run build` | root | Package (ESM, CDN script, types, Node code of `serve`), then the player and the bridge page, then copies the player into `dist/player/` and the starter pack's web files into `dist/packs/drone-starter/`. |
-| `npm run release:check` | root or package | Runs `npm pack --dry-run` and fails if the tarball misses a required file, if a pack names a file that is missing, if a sound file sits outside a pack, or if any pack (shipped or in `packs/`) has a licence other than CC0 or CC-BY. Prints the size and warns above 10 MB. |
+| `npm run release:check` | root or package | Runs `npm pack --dry-run` and fails if the tarball misses a required file, if a type declaration imports a file that is not in the tarball, if a pack names a file that is missing, if a sound file sits outside a pack, or if any pack (shipped or in `packs/`) has a licence other than CC0 or CC-BY. Prints the size and warns above 10 MB. |
 | `npm run release:check -- --allow-pending` | CI | Same, but files whose ticket has not landed yet are warnings. |
 | `npm run build:site` | root | Builds `site/dist/`: landing page, `player/`, `bridge/`, and `docs/students/*.md` as HTML in `docs/`, then checks every link. `--strict` turns broken links into errors. |
 | `prepublishOnly` | package | `npm publish` runs the release check with `--publish`: version 1.0.0 or more and a README are required too. |

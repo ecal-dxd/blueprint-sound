@@ -41,9 +41,10 @@ if (existsSync(join(playerSrc, 'index.html'))) {
   problems.push('apps/player/dist/index.html is missing: build the player first (npm run build at the repository root).');
 }
 
-// The packs.
-rmSync(join(dist, 'packs'), { recursive: true, force: true });
+// The packs. Only each shipped pack's own folder is replaced: dist/packs/ also
+// holds the type declarations of src/packs/ (index.d.ts, load.d.ts…).
 for (const id of SHIPPED_PACKS) {
+  rmSync(join(dist, 'packs', id), { recursive: true, force: true });
   const src = join(repoDir, 'packs', id);
   if (!existsSync(join(src, 'pack.json'))) {
     console.warn(`assets: packs/${id}/pack.json is not in the repository yet, so dist/packs/${id}/ is skipped.`);
