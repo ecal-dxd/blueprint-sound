@@ -10,6 +10,7 @@ import { SimplePlayer } from './simple-player.js';
 import { trackedFamilies } from './items.js';
 import { simpleStatus } from './mood.js';
 import { mountBackground } from './shader.js';
+import { mountCopyCode } from './ui/copy-code.js';
 import { mountCreator } from './ui/creator.js';
 import { mountMenu } from './ui/menu.js';
 import { mountStudio } from './ui/studio.js';
@@ -49,6 +50,8 @@ function boot() {
   });
   const creator = mountCreator(player, sounds, (item) => studio.welcomeItem(item));
   const studio = mountStudio(player, creator);
+  // Copy code (next to Save Scene): the code that plays this Scene in a student's own page.
+  mountCopyCode(player, byId<HTMLButtonElement>('copy-code'));
   welcome.show();
 
   // Pause sound (in the menu, next to the volume): shown once an instrument plays.

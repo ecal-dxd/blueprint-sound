@@ -13,6 +13,7 @@ import {
   parsePack,
 } from '../src/packs/index.js';
 import { dronePack } from '../src/instruments/drone-pack.js';
+import { starterPackNextTo } from '../src/packs/default-pack.js';
 import { PACK_URL, mockFetch, tinyPackFiles, tinyPackManifest } from './instruments-t04-fixtures.js';
 
 afterEach(() => {
@@ -151,6 +152,20 @@ describe('the default pack', () => {
     expect(STARTER_PACK_CDN_URL).toBe('https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/packs/drone-starter/');
     expect(DEFAULT_PACK_URL).toBe(STARTER_PACK_CDN_URL);
     expect(defaultPackUrls()).toEqual([STARTER_PACK_CDN_URL]);
+  });
+
+  it('looks next to the script only when the address names a script file', () => {
+    // The CDN script by its full address, and serve's local copy: the pack sits next to it.
+    expect(starterPackNextTo('https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/blueprint-sound.iife.js')).toBe(STARTER_PACK_CDN_URL);
+    expect(starterPackNextTo('http://192.168.1.20:8080/blueprint-sound/blueprint-sound.iife.js?v=1')).toBe(
+      'http://192.168.1.20:8080/blueprint-sound/packs/drone-starter/',
+    );
+    expect(starterPackNextTo('https://example.org/lib/index.mjs')).toBe('https://example.org/lib/packs/drone-starter/');
+    // The short CDN addresses name the package: no guess (it was /npm/packs/drone-starter/, a 404), the CDN copy is used.
+    expect(starterPackNextTo('https://cdn.jsdelivr.net/npm/blueprint-sound@1')).toBeNull();
+    expect(starterPackNextTo('https://unpkg.com/blueprint-sound@1')).toBeNull();
+    expect(starterPackNextTo(null)).toBeNull();
+    expect(starterPackNextTo('not a url')).toBeNull();
   });
 
   it('loads the starter pack once and shares it, and retries after a failure', async () => {

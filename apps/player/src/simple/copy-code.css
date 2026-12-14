@@ -1,0 +1,148 @@
+/* The button in the bottom bar: "Copy code", or "Code" on phones (with Save
+   Scene, it has to fit beside the Scene's name). */
+#copy-code .narrow-label {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  #copy-code .wide-label {
+    display: none;
+  }
+
+  #copy-code .narrow-label {
+    display: inline;
+  }
+
+  .scene-bar-right {
+    max-width: none;
+  }
+}
+
+/* "Copy code": a window like New mapping (.creator, .creator-head,
+   .creator-foot), with a drop-down, one line on where the code goes, and the
+   code itself on a grey tile. */
+
+.creator.copy-code {
+  width: min(900px, calc(100% - 2 * var(--space-5)));
+  height: min(780px, calc(100dvh - 2 * var(--space-5)));
+}
+
+.copy-code-body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-6);
+}
+
+.copy-code-top {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.copy-code select.copy-code-kind {
+  width: auto;
+  max-width: 100%;
+}
+
+.copy-code-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  line-height: var(--lh);
+  color: var(--text);
+}
+
+.copy-code-note[hidden] {
+  display: none;
+}
+
+.copy-code-note .text-button {
+  min-height: 0;
+  font-size: inherit;
+}
+
+.copy-code-note .text-button[hidden] {
+  display: none;
+}
+
+/* The code: dark on light grey, comments in grey, scrolls both ways. */
+.copy-code-preview {
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  overflow: auto;
+  border-radius: var(--radius-lg);
+  corner-shape: squircle;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 2;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.copy-code-preview:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.copy-code-preview code {
+  font: inherit;
+}
+
+.copy-code-preview .code-comment {
+  color: var(--text-soft);
+}
+
+.copy-code-status {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.copy-code .creator-foot .button.primary {
+  margin-left: auto;
+  min-width: 9rem;
+}
+
+/* The textarea the old copy command reads: there, but never seen. */
+.copy-code-hidden {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Phones: the whole screen, like New mapping. */
+@media (max-width: 560px) {
+  .creator.copy-code {
+    width: 100%;
+    height: 100dvh;
+  }
+
+  .copy-code-body {
+    padding: 0 var(--space-4);
+  }
+
+  .copy-code-preview {
+    padding: var(--space-3) var(--space-4);
+    font-size: 11.5px;
+  }
+}

@@ -39,6 +39,8 @@ Plays a Scene you saved in the [player](https://ecal-dxd.github.io/blueprint-sou
 
 Change first: press **Save Scene** in the player, put the file in the folder and write its name in `MY_SCENE`. A `.zip` works too, when your Scene has its own sounds.
 
+No file at all: **Copy code**, next to **Save Scene** in the player, gives you a whole page with your Scene written in it, ready to paste.
+
 ## Crossing
 
 A bell when calm rises past 60%, a pluck when it falls back. The page shows calm as a bar with the level as a line, and flashes yellow on each [crossing](glossary.md#crossing). The crossing runs your own code, so it can change anything on the page, with or without sound.
