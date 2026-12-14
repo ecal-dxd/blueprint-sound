@@ -237,7 +237,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     const plotH = EVENT_H - LABEL - PAD;
     lane(y, EVENT_H, names.get(item.id) ?? '', !item.on, item.on ? '' : 'muted');
 
-    const times = fired.get(item.mapping.from) ?? [];
+    const times = fired.get(item.mapping.from as EventName) ?? [];
     for (const at of times) {
       const age = (now - at) / 1000;
       if (age < 0 || age > SECONDS) continue;

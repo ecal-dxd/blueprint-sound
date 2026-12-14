@@ -1,6 +1,6 @@
 // Ticket T05: run a scene's mappings live against a Bio and an Instrument.
-import type { Bio, EventMapping, HeartbeatEvent, Instrument, Mapping, Scene, SceneRunner, Unsubscribe } from '../contracts.js';
-import { CONTRAST_AVERAGE, contrastValue, glide, mapValue, sourceOf } from './mapping.js';
+import type { Bio, EventMapping, EventName, HeartbeatEvent, Instrument, Mapping, Scene, SceneRunner, Unsubscribe } from '../contracts.js';
+import { CONTRAST_AVERAGE, contrastValue, crossOf, glide, mapValue, sourceOf } from './mapping.js';
 import { parseScene } from './parse.js';
 
 const PREFIX = 'blueprint-sound:';
@@ -26,7 +26,8 @@ const listOrNone = (names: string[], what: string): string =>
  *
  * On every frame each enabled mapping reads `bio.n(from)`, shapes it (inRange,
  * curve, invert, outRange, smoothing) and sets the instrument input. Event
- * mappings fire triggers at the event's own time. When a mapping's signal is
+ * mappings fire triggers at the event's own time; an event mapping from a
+ * signal fires each time that signal crosses its level (bio.onCross). When a mapping's signal is
  * lost, its input fades out (instrument.setLost) and holds its last value until
  * the signal returns. Inputs no mapping drives stay at their default.
  *
@@ -180,17 +181,23 @@ export function createRunner(
 
   function subscribeEvents(): void {
     for (const off of eventSubs) off();
-    eventSubs = plan.events.map((e) =>
-      bio.on(e.from, (event) => {
+    eventSubs = plan.events.map((e) => {
+      const fire = (time: number, raw: number) => {
         try {
-          const raw = e.from === 'heartbeat' ? (event as HeartbeatEvent).strength : 1;
           const strength = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), 1) : 1;
-          instrument.trigger(e.to, toAudio(event.time), strength);
+          instrument.trigger(e.to, toAudio(time), strength);
         } catch (err) {
           report(err);
         }
-      }),
-    );
+      };
+      // A signal in `from`: the trigger fires each time it crosses the level.
+      const cross = crossOf(e);
+      if (cross) {
+        const { signal, ...options } = cross;
+        return bio.onCross(signal, options, (event) => fire(event.time, 1));
+      }
+      return bio.on(e.from as EventName, (event) => fire(event.time, e.from === 'heartbeat' ? (event as HeartbeatEvent).strength : 1));
+    });
   }
 
   /** Give the Scene to an instrument that reads it (Layers), then read its inputs and triggers. */

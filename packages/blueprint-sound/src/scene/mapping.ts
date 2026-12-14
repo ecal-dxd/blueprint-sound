@@ -1,5 +1,6 @@
 // Ticket T05: what one mapping does to one value. Pure functions, no audio.
-import type { Curve, Mapping, Outside, ReadableName, SignalName } from '../contracts.js';
+import type { CrossOptions, Curve, EventMapping, Mapping, Outside, ReadableName, SignalName } from '../contracts.js';
+import { EVENTS } from '../contracts.js';
 
 /** The curves a mapping can use, in the order a menu shows them. */
 export const CURVES: readonly Curve[] = ['linear', 'exp', 'log', 'smooth'];
@@ -99,4 +100,17 @@ export function glide(current: number, target: number, tau: number, dt: number):
   if (!(tau > 0) || !Number.isFinite(current)) return target;
   if (!(dt > 0)) return current;
   return current + (target - current) * (1 - Math.exp(-dt / tau));
+}
+
+/**
+ * The crossing an event mapping listens to, or null when it listens to an
+ * event. A mapping whose `from` is a signal fires each time that signal
+ * crosses its `level` (CONTEXT.md: Crossing).
+ */
+export function crossOf(mapping: Pick<EventMapping, 'from' | 'level' | 'direction' | 'margin'>): (CrossOptions & { signal: ReadableName }) | null {
+  if ((EVENTS as readonly string[]).includes(mapping.from)) return null;
+  const cross: CrossOptions & { signal: ReadableName } = { signal: mapping.from as ReadableName, level: mapping.level ?? 0.5 };
+  if (mapping.direction !== undefined) cross.direction = mapping.direction;
+  if (mapping.margin !== undefined) cross.margin = mapping.margin;
+  return cross;
 }

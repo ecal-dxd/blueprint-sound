@@ -4,6 +4,8 @@ import type {
   BioEventMap,
   BioFrame,
   BioStatus,
+  CrossEvent,
+  CrossOptions,
   EventName,
   Instrument,
   InstrumentId,
@@ -14,6 +16,7 @@ import type {
   Unsubscribe,
 } from 'blueprint-sound';
 import { DERIVED, LOST_ON_DETACH, SIGNALS, normalise, schema } from 'blueprint-sound';
+import { watchCross } from '../src/core/cross.js';
 
 type Listener = (value: never) => void;
 
@@ -43,6 +46,9 @@ export class FakeBio implements Bio {
     this.events.set(event, set);
     set.add(callback as Listener);
     return () => set.delete(callback as Listener);
+  }
+  onCross(signal: ReadableName, level: number | CrossOptions, callback: (event: CrossEvent) => void): Unsubscribe {
+    return watchCross(this, signal, level, callback);
   }
   onFrame(callback: (frame: BioFrame) => void): Unsubscribe {
     this.frames.add(callback);

@@ -1,6 +1,7 @@
 // Ticket T05: check scene files and write them back as readable JSON.
 import { DERIVED, EVENTS, SIGNALS } from '../contracts.js';
-import type { Curve, EventMapping, EventName, InstrumentId, Mapping, Outside, ReadableName, ScaleName, Scene } from '../contracts.js';
+import type { CrossDirection, Curve, EventMapping, EventName, InstrumentId, Mapping, Outside, ReadableName, ScaleName, Scene } from '../contracts.js';
+import { CROSS_DIRECTIONS } from '../core/cross.js';
 import { INSTRUMENT_IDS } from '../instruments/index.js';
 import { parseLayers } from '../layers/layers.js';
 import { SCALE_NAMES } from '../layers/scale.js';
@@ -109,7 +110,10 @@ function checkName(value: unknown, where: string): string {
 }
 
 const MAPPING_KEYS = ['name', 'from', 'to', 'inRange', 'outside', 'outRange', 'curve', 'invert', 'contrast', 'smoothing', 'enabled'] as const;
-const EVENT_KEYS = ['name', 'from', 'to', 'enabled'] as const;
+const EVENT_KEYS = ['name', 'from', 'level', 'direction', 'margin', 'to', 'enabled'] as const;
+/** The fields only a crossing (an event mapping from a signal) has. */
+const CROSS_KEYS = ['level', 'direction', 'margin'] as const;
+const CROSS_EXAMPLE = '{ "from": "calm", "level": 0.7, "to": "bell" }';
 const SCENE_KEYS = ['format', 'version', 'name', 'instrument', 'volume', 'pack', 'key', 'scale', 'layers', 'mappings', 'events'] as const;
 
 function parseMapping(raw: unknown, index: number): Mapping {
@@ -159,16 +163,55 @@ function parseMapping(raw: unknown, index: number): Mapping {
 function parseEventMapping(raw: unknown, index: number): EventMapping {
   const where = `Event mapping ${index + 1}`;
   if (!isObject(raw)) throw new Error(`${where} must be an object, like { "from": "heartbeat", "to": "beat" }.`);
-  if (typeof raw.from !== 'string' || !(EVENTS as readonly string[]).includes(raw.from)) {
-    throw notOneOf(`${where} listens to`, raw.from, 'an event', EVENTS, `${where} has no "from": give the event it listens to.`);
+  const isEvent = typeof raw.from === 'string' && (EVENTS as readonly string[]).includes(raw.from);
+  const isSignal = typeof raw.from === 'string' && READABLE.includes(raw.from);
+  if (!isEvent && !isSignal) {
+    const err = notOneOf(`${where} listens to`, raw.from, 'an event', EVENTS, `${where} has no "from": give the event it listens to.`);
+    throw new Error(`${err.message} A signal works too, with the "level" it crosses: ${CROSS_EXAMPLE}.`);
   }
   if (typeof raw.to !== 'string' || raw.to.trim() === '') {
     throw new Error(`${where} has no "to": give the name of the instrument trigger it fires.`);
   }
-  const m: EventMapping = { from: raw.from as EventName, to: raw.to };
+  const m: EventMapping = { from: raw.from as EventName | ReadableName, to: raw.to };
   if (given(raw.name)) m.name = checkName(raw.name, where);
+  if (isSignal) Object.assign(m, parseCross(raw, where));
+  else {
+    const extra = CROSS_KEYS.find((key) => given(raw[key]));
+    if (extra) {
+      throw new Error(`${where} listens to ${quote(raw.from)}, an event: "${extra}" only goes with a signal, like ${CROSS_EXAMPLE}.`);
+    }
+  }
   if (given(raw.enabled)) m.enabled = checkBoolean(raw.enabled, where, 'enabled');
   return { ...m, ...extras(raw, EVENT_KEYS) };
+}
+
+/** A crossing: the level a signal crosses, which way, and the margin. */
+function parseCross(raw: Obj, where: string): Pick<EventMapping, 'level' | 'direction' | 'margin'> {
+  const signal = raw.from as string;
+  const level = raw.level;
+  if (!given(level)) {
+    throw new Error(
+      `${where} uses the signal ${quote(signal)}, so it needs a "level" from 0 to 1: the trigger fires when ${signal} crosses it, like ${CROSS_EXAMPLE}.`,
+    );
+  }
+  if (typeof level !== 'number' || !Number.isFinite(level) || level < 0 || level > 1) {
+    throw new Error(`${where}: "level" must be a number from 0 (the bottom of ${signal}'s range) to 1 (the top). It is ${quote(level)}.`);
+  }
+  const out: Pick<EventMapping, 'level' | 'direction' | 'margin'> = { level };
+  if (given(raw.direction)) {
+    if (typeof raw.direction !== 'string' || !CROSS_DIRECTIONS.includes(raw.direction as CrossDirection)) {
+      throw notOneOf(`${where}: "direction" is`, raw.direction, 'a direction', CROSS_DIRECTIONS, `${where} has an empty "direction".`);
+    }
+    out.direction = raw.direction as CrossDirection;
+  }
+  if (given(raw.margin)) {
+    const margin = raw.margin;
+    if (typeof margin !== 'number' || !Number.isFinite(margin) || margin < 0 || margin >= 0.5) {
+      throw new Error(`${where}: "margin" must be a number from 0 to just under 0.5, like 0.02. It is ${quote(margin)}.`);
+    }
+    out.margin = margin;
+  }
+  return out;
 }
 
 /**

@@ -5,6 +5,8 @@ import type {
   BioEventMap,
   BioFrame,
   BioStatus,
+  CrossEvent,
+  CrossOptions,
   EventName,
   LostReason,
   MidiSink,
@@ -14,6 +16,7 @@ import type {
   Unsubscribe,
 } from 'blueprint-sound';
 import { GM_STATES, gmChord } from '../src/midi/gm.js';
+import { watchCross } from '../src/core/cross.js';
 
 // ---------------------------------------------------------------- fakes
 
@@ -36,6 +39,9 @@ class FakeBio implements Bio {
   }
   on<E extends EventName>(event: E, callback: (event: BioEventMap[E]) => void): Unsubscribe {
     return this.listen(event, callback);
+  }
+  onCross(signal: ReadableName, level: number | CrossOptions, callback: (event: CrossEvent) => void): Unsubscribe {
+    return watchCross(this, signal, level, callback);
   }
   onFrame(callback: (frame: BioFrame) => void): Unsubscribe {
     return this.listen('frame', callback);
