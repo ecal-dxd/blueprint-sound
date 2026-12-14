@@ -201,7 +201,9 @@ export function mountStudio(player: SimplePlayer, creator: Creator, playlist: Pl
     const view: LineView = { item, el: h('li'), level, part: null, cross: null, title };
     const body = isOpen ? detail(item, view) : null;
     // A line opens only when it has something to change (an example instrument's event has nothing, its crossing has a level).
-    const canOpen = item.kind !== 'event' || player.isLayers || isCrossing(item);
+    // While a playlist plays, or once it names steps, every line has its steps to choose.
+    const canOpen =
+      item.kind !== 'event' || player.isLayers || isCrossing(item) || Boolean(playlist.snapshot.playlist) || stepsOf(item.mapping) !== null;
     const toggle = canOpen
       ? h('button', { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } }, title)
       : h('span', { class: 'line-name' }, title);
