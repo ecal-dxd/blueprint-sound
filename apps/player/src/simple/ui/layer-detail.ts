@@ -1,13 +1,15 @@
 // Layers mode: what an open mapping can change about its sound. The sound
-// itself stays (remove the mapping and create another to change it); its
+// itself stays (remove the mapping and create another to change it), except
+// a tone the student made ("Change this tone" opens Create a tone again); its
 // note, its SoundFont preset and, for an event, which note it plays each time.
 // Then what else a signal changes in it: pitch, brightness, pan, space.
 import type { ReadableName } from 'blueprint-sound';
-import { BODY_SIGNALS, type Item } from '../items.js';
+import { BODY_SIGNALS, bodyChoice, type Item } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { h, nextId, select } from '../../ui/dom.js';
 import { amountOf, amountRange, amountText, modulationOf, modulationsOf, type LayersBase } from '../layers.js';
-import { LAYER_PARAM_LABELS, LAYER_PARAMS, MELODIES, type Layer, type LayerParam, type Melody } from '../layers-kit.js';
+import { describeRecipe, LAYER_PARAM_LABELS, LAYER_PARAMS, MELODIES, recipeOf, type Layer, type LayerParam, type Melody } from '../layers-kit.js';
+import { openToneMaker } from './tone-maker.js';
 import { filledRange } from './range-fill.js';
 import { noteSlider } from './note-slider.js';
 
@@ -35,6 +37,9 @@ export function layerOptions(player: SimplePlayer, item: Item): HTMLElement | nu
     });
     box.append(h('div', { class: 'field' }, h('label', { htmlFor: id, textContent: 'Preset' }), presets));
   }
+
+  const recipe = recipeOf(layer.sound);
+  if (recipe) box.append(toneLine(player, item, layer));
 
   const base = player.base as LayersBase | null;
   box.append(
@@ -64,6 +69,47 @@ export function layerOptions(player: SimplePlayer, item: Item): HTMLElement | nu
   const problem = (player.instrument as { problems?: ReadonlyMap<string, string> } | null)?.problems?.get(layer.id);
   if (problem) box.append(h('p', { class: 'line-note warn', textContent: problem }));
   return box;
+}
+
+/**
+ * A tone the student made: a few words on it, and "Change this tone". The
+ * window plays the changes live in the Scene ("With Breath"); closing it
+ * without "Use this tone" puts the tone back as it was.
+ */
+function toneLine(player: SimplePlayer, item: Item, layer: Layer): HTMLElement {
+  const recipe = recipeOf(layer.sound)!;
+  const change = h('button', { type: 'button', class: 'text-button', textContent: 'Change this tone' });
+  change.addEventListener('click', () => {
+    const before = { sound: layer.sound, name: layer.name };
+    let changed = false;
+    const putBack = () => {
+      if (!changed) return;
+      changed = false;
+      player.updateLayer(layer.id, before);
+    };
+    openToneMaker(player, {
+      kind: layer.play === 'hold' ? 'signal' : 'event',
+      recipe,
+      name: layer.name,
+      note: layer.note,
+      follow: {
+        label: bodyChoice(item.mapping.from)?.label ?? item.mapping.from,
+        play: (sound) => {
+          changed = true;
+          player.updateLayer(layer.id, { sound });
+        },
+        stop: putBack,
+      },
+      onUse: (sound, name) => {
+        changed = false;
+        player.updateLayer(layer.id, { sound, name });
+      },
+      onClose: (used) => {
+        if (!used) putBack();
+      },
+    });
+  });
+  return h('p', { class: 'creator-hint tone-line' }, h('span', { textContent: `Your tone: ${describeRecipe(recipe).toLowerCase()}` }), change);
 }
 
 /** "Listen": plays the mapping's sound once. */

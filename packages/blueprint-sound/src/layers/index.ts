@@ -1,5 +1,6 @@
 // Layers: each mapping drives its own sound layer, with sounds the student
-// adds (sound files, packs, SoundFonts, SFZ) or built-in tones.
+// adds (sound files, packs, SoundFonts, SFZ), built-in tones or tones they
+// make (a recipe in the Scene, see made-tones.ts).
 //
 //   const library = new SoundLibrary();
 //   await library.add(files);
@@ -35,6 +36,24 @@ export { KEYS, SCALES, SCALE_LABELS, SCALE_NAMES, noteFromFileName, noteName, pa
 export type { ScaleName } from './scale.js';
 export { SUSTAINED_TONES, TONES, TONE_HINTS, TONE_LABELS, toneSampleSet } from './tones.js';
 export type { ToneName } from './tones.js';
+export {
+  builtInSampleSet,
+  closestTone,
+  DEFAULT_RECIPE,
+  describeRecipe,
+  madeToneSound,
+  parseToneRecipe,
+  RECIPE_LIMITS,
+  recipeKey,
+  recipeOf,
+  recipeSampleSet,
+  TONE_CHARACTER_HINTS,
+  TONE_CHARACTER_LABELS,
+  TONE_CHARACTERS,
+  TONE_STARTS,
+  toneRecipe,
+} from './made-tones.js';
+export type { MadeToneSound, ToneCharacter, ToneRecipe } from './made-tones.js';
 export { playNote } from './voice.js';
 export type { Voice } from './voice.js';
 export { readZip, writeZip } from './zip.js';
