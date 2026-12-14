@@ -1,6 +1,6 @@
 # Releasing v1 (Tuesday 15 December 2026)
 
-For Martial. The repository is already public and the site is already live at **https://ecal-dxd.github.io/blueprint-sound/** (both since 11 December). On Tuesday, version **1.0.0** of `blueprint-sound` goes to npm from your account. Allow about 20 minutes, and follow the steps in order: a published npm version can't really be taken back (see [If something goes wrong](#if-something-goes-wrong)).
+For Martial. The repository is public and the site is live at **https://ecal-dxd.github.io/blueprint-sound/** (both since 11 December). Version **1.0.0** of `blueprint-sound` went to npm from your account on 14 December, 1.1.0 the same day; the steps below are the first release, kept for reference, and [Fixes and new features during the semester](#fixes-and-new-features-during-the-semester-1x) covers the next ones. Allow about 20 minutes, and follow the steps in order: a published npm version can't really be taken back (see [If something goes wrong](#if-something-goes-wrong)).
 
 ## Before you start
 
@@ -82,13 +82,14 @@ With two owners, npm no longer lets anyone unpublish after 72 hours: you depreca
 
 That is why `npm run release:check` comes first.
 
-## Fixes during the semester (1.0.x)
+## Fixes and new features during the semester (1.x)
 
 Students load major version `@1`: they get fixes automatically, so 1.x must never break their code (ADR 0002). A breaking change waits for 2.0.0, after the semester.
 
 1. Merge the fix into `main` with CI green.
-2. `npm version patch -w blueprint-sound --no-git-tag-version`, add a line to `packages/blueprint-sound/CHANGELOG.md`, commit, tag (`v1.0.1`), push.
+2. `npm version patch -w blueprint-sound --no-git-tag-version` (`minor` for new features), add a line to `packages/blueprint-sound/CHANGELOG.md`, commit, tag (`v1.0.1`), push.
 3. `npm run build && npm run release:check`, then `npm publish` from `packages/blueprint-sound`.
+   `npm login --auth-type=web` and `npm publish --auth-type=web` print links to open in the browser (sign in, then confirm with 2FA) instead of asking for a code in the terminal. After a publish, npm lists a `0.0.0-stage` placeholder and the new version appears a few minutes later: wait and check https://www.npmjs.com/package/blueprint-sound, don't publish again.
 4. jsDelivr caches `@1` for up to 7 days. To update it now, purge `https://cdn.jsdelivr.net/npm/blueprint-sound@1` at https://www.jsdelivr.com/tools/purge.
 5. A student who still gets the old `serve` command can run `npx blueprint-sound@latest serve`.
 

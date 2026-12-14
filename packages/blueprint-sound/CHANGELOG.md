@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new features never break your code. Load `blueprint-sound@1` to get them automatically.
 
-## 1.1.0 (unreleased)
+## 1.1.0 (14 December 2026)
 
 ### With Tone.js (optional)
 
@@ -16,7 +16,7 @@ Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new
 
 - The Player: a playlist started in SimData's own window shows all its steps' names and lengths at once, not "Step 2" until each step has played.
 
-## 1.0.0 (15 December 2026)
+## 1.0.0 (14 December 2026)
 
 The first version, for the Master Digital Experience Design course at ECAL.
 
