@@ -247,6 +247,19 @@ describe('PlaylistControl', () => {
     ]);
   });
 
+  it("asks SimData's list for a playlist started in SimData's own window, once", async () => {
+    const bio = new PlaylistBio();
+    const control = new PlaylistControl(fakePlayer(bio) as unknown as SimplePlayer, () => 0);
+    const list = vi.spyOn(control, 'list');
+    const demo = DEMO_PLAYLISTS[1]!;
+    bio.deliver(info({ id: demo.id, steps: demo.steps.length, step: 1, stepName: demo.steps[1]!.name, stepDuration: 30 }));
+    expect(control.snapshot.steps[0]!.name).toBe('Step 1');
+    await list.mock.results[0]!.value;
+    expect(control.snapshot.steps.map((s) => [s.name, s.duration])).toEqual(demo.steps.map((s) => [s.name, s.durationSeconds]));
+    bio.deliver(info({ id: demo.id, steps: demo.steps.length, step: 2, stepName: demo.steps[2]!.name }));
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
   it('starts over with a new Bio (SimData or the demo body)', () => {
     const bio = new PlaylistBio();
     const player = fakePlayer(bio);

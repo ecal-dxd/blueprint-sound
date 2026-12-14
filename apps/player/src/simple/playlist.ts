@@ -43,6 +43,8 @@ export class PlaylistControl {
   /** What is known of each playlist's steps, by playlist id. */
   private readonly known = new Map<string, Map<number, { name: string; duration: number }>>();
   private listCache: Promise<SimDataPlaylist[]> | null = null;
+  /** Playlists whose steps were asked from SimData's list once already (on this connection). */
+  private readonly asked = new Set<string>();
   private offFrame: (() => void) | null = null;
   private readonly listeners = new Set<(s: PlaylistSnapshot) => void>();
   private lastKey = '';
@@ -122,6 +124,7 @@ export class PlaylistControl {
     this.offFrame?.();
     this.bio = bio;
     this.listCache = null;
+    this.asked.clear();
     this.loop.stop();
     this.info = playlistOfFrame(bio.frame?.raw);
     this.offFrame = bio.onFrame((frame) => this.onFrame(playlistOfFrame(frame.raw)));
@@ -130,11 +133,30 @@ export class PlaylistControl {
 
   private onFrame(info: PlaylistInfo | null) {
     this.info = info;
-    if (info) this.learnStep(info);
+    if (info) {
+      this.learnStep(info);
+      this.fillSteps(info);
+    }
     const action = this.loop.update(info);
     if (action && 'seek' in action) seekPlaylistStep(this.bio, action.seek);
     if (action && 'ended' in action) this.ended = action.ended;
     this.emit(false);
+  }
+
+  /**
+   * A playlist started in SimData's own window: frames name only the step
+   * playing, so ask SimData's list once for all its steps' names and lengths.
+   */
+  private fillSteps(p: PlaylistInfo) {
+    if ((this.known.get(p.id)?.size ?? 0) >= p.steps || this.asked.has(p.id)) return;
+    this.asked.add(p.id);
+    const bio = this.bio;
+    this.list(true).then(
+      () => {
+        if (this.bio === bio) this.emit(true);
+      },
+      () => undefined, // SimData can't list them: steps are learnt as they play.
+    );
   }
 
   private learnPlaylist(p: SimDataPlaylist) {
