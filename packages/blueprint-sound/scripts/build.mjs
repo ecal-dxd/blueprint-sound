@@ -1,6 +1,7 @@
 // Builds dist/: ESM (dist/index.js), the CDN script (dist/blueprint-sound.iife.js,
-// global BlueprintSound), type declarations, bio-schema.json and the Node code
-// of the `serve` command (dist/node/, ticket T08).
+// global BlueprintSound), the optional Tone.js add-on (dist/tonejs.js and
+// dist/tonejs.iife.js, global BlueprintSoundToneJs), type declarations,
+// bio-schema.json and the Node code of the `serve` command (dist/node/, ticket T08).
 //
 // The root `npm run build` then builds the apps and runs scripts/assets.ts,
 // which copies the player into dist/player/ and the starter pack into
@@ -15,6 +16,12 @@ mkdirSync('dist', { recursive: true });
 const common = { entryPoints: ['src/index.ts'], bundle: true, platform: 'browser', target: 'es2020', sourcemap: true, logLevel: 'info' };
 await build({ ...common, format: 'esm', outfile: 'dist/index.js' });
 await build({ ...common, format: 'iife', globalName: 'BlueprintSound', minify: true, outfile: 'dist/blueprint-sound.iife.js' });
+
+// The optional Tone.js add-on (blueprint-sound/tonejs): its own small bundles,
+// so pages that don't use it load nothing more. It never imports Tone.js.
+const tonejs = { ...common, entryPoints: ['src/tonejs/index.ts'] };
+await build({ ...tonejs, format: 'esm', outfile: 'dist/tonejs.js' });
+await build({ ...tonejs, format: 'iife', globalName: 'BlueprintSoundToneJs', minify: true, outfile: 'dist/tonejs.iife.js' });
 
 // Node-only code (never part of the browser bundles): each top-level
 // src/node/*.ts becomes dist/node/<name>.js. npm packages stay external, so

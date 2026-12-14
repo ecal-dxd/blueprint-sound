@@ -13,7 +13,7 @@ A toolkit that lets ECAL Master Digital Experience Design students turn the body
 ## Rules
 
 - **Stay inside the paths your ticket owns.** If you need a change elsewhere, above all in `contracts.ts`, `bio-schema.json`, `src/index.ts`, the instrument registry or root configs, do not make it. Write it under "Contract change request" in your pull request description, and work around it locally in your own files until it lands.
-- **Browser code has no runtime dependencies.** Plain Web Audio, no Tone.js inside the package.
+- **Browser code has no runtime dependencies.** Plain Web Audio, no Tone.js inside the package. One exception (ADR 0004): the optional add-on in `src/tonejs/` works with a Tone.js the student loads and passes in; it never imports Tone.js, and `tone` stays an optional peer dependency.
 - **Plain http on phones** (ADR 0003): no AudioWorklet, no reliance on Screen Wake Lock or service workers. Test assumptions against iPhone Safari and Android Chrome. Start audio only from a tap or click.
 - **SimData 1.3.0 stays unchanged** (ADR 0001). Never copy the schema in SimData's `examples/web-client/README.md`.
 - **Signal lost** never jumps to silence or to a zero pitch: fade the affected voices over about 2 seconds.

@@ -1,6 +1,6 @@
 // Ticket T05: run a scene's mappings live against a Bio and an Instrument.
 import type { Bio, EventMapping, EventName, HeartbeatEvent, Instrument, Mapping, Scene, SceneRunner, Unsubscribe } from '../contracts.js';
-import { CONTRAST_AVERAGE, contrastValue, crossOf, glide, mapValue, sourceOf } from './mapping.js';
+import { crossOf, glide, mapFrame, sourceOf } from './mapping.js';
 import { parseScene } from './parse.js';
 import { playsInStep, stepsOf, type HasSteps } from './steps.js';
 import { backgroundOf, type Background } from './background.js';
@@ -234,15 +234,12 @@ export function createRunner(
         const { mapping, key } = d;
         if (!mapping) continue;
         if (bio.lost(sourceOf(mapping.from)) !== null) continue; // hold the last value (and the average) while the signal is lost
-        const n = bio.n(mapping.from);
         const ofInput = averages.get(key) ?? new Map<string, number>();
         averages.set(key, ofInput);
-        const before = ofInput.get(mapping.from);
-        const avg = before === undefined || !Number.isFinite(before) ? n : glide(before, n, CONTRAST_AVERAGE, dt);
-        ofInput.set(mapping.from, avg);
+        const { average, value: target } = mapFrame(mapping, bio.n(mapping.from), ofInput.get(mapping.from), dt);
+        ofInput.set(mapping.from, average);
         // Out of its playlist step (or another mapping's step): the average follows, the sound holds and fades.
         if (active.get(mapping.to) !== d || quiet.has(mapping.to)) continue;
-        const target = mapValue(mapping, contrastValue(n, avg, mapping.contrast));
         const previous = smoothed.get(key);
         const value = previous === undefined ? target : glide(previous, target, mapping.smoothing ?? 0, dt);
         smoothed.set(key, value);

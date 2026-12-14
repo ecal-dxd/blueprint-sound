@@ -15,7 +15,8 @@ export const CROSS_DIRECTIONS: readonly CrossDirection[] = ['up', 'down', 'both'
  */
 export const CROSS_MARGIN = 0.02;
 
-const READABLE: readonly string[] = [...SIGNALS, ...DERIVED];
+/** Every name a mapping or a crossing can read: the signals and the derived values. */
+export const READABLE: readonly string[] = [...SIGNALS, ...DERIVED];
 
 /**
  * Finds the moments a stream of 0–1 values crosses a level. Pure: feed it

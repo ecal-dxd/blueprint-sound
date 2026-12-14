@@ -86,6 +86,14 @@ Two Scenes playing together, a pad for calm and a drone for tension, each with i
 
 [Download several-scenes.zip](examples/several-scenes.zip) · [Try it](examples/several-scenes/?simdata=demo:)
 
+## Tone.js
+
+Synths and effects from [Tone.js](https://tonejs.github.io/), moved by the body: a kick on every heartbeat, wind that breathes, a pad that opens up with calm and pulses with focus, bells when calm crosses 70% or falls under 30%, and a beat whose tempo is the heart rate (muted at first). (`focus` measures activation, not good concentration: it is highest under Stress.) The guide is [Tone.js in your sketch](tonejs.md).
+
+[Download tonejs.zip](examples/tonejs.zip) · [Try it](examples/tonejs/?simdata=demo:)
+
+Change first: in `calmPadAndBells`, change the pad's notes `['D3', 'A3', 'E4']` or the bell's `note`; in `heartTempo`, change the bass line `['D2', 'D2', 'A1', 'E2']`. Phones can't run a few Tone.js effects, such as `Freeverb`: keep `Tone.Reverb` (list in the [guide](tonejs.md#8-on-a-phone)).
+
 ## No internet?
 
 The examples load the toolkit from the internet. On a Wi-Fi without internet, open `index.html` and change
@@ -100,4 +108,4 @@ to
 <script src="/blueprint-sound/blueprint-sound.iife.js"></script>
 ```
 
-`serve` has its own copy at that address, so this works with no internet, but only through `serve`. The p5.js example loads p5.js from the internet too: save [p5.min.js](https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js) in the folder and change its line to `<script src="p5.min.js"></script>`. The Vite app needs the internet only for `npm install`.
+`serve` has its own copy at that address, so this works with no internet, but only through `serve`. The p5.js example loads p5.js from the internet too: save [p5.min.js](https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js) in the folder and change its line to `<script src="p5.min.js"></script>`. The Vite app needs the internet only for `npm install`. The Tone.js example needs Tone.js too: see [No internet?](tonejs.md#no-internet) in its guide.

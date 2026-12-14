@@ -47,6 +47,10 @@ export const REQUIRED_FILES: readonly RequiredFile[] = [
     ticket: 'T08',
   },
   { path: 'bin/blueprint-sound.js' },
+  // The optional Tone.js add-on (blueprint-sound/tonejs).
+  { path: 'dist/tonejs.js', hint: 'Run npm run build at the repository root: it builds src/tonejs/.' },
+  { path: 'dist/tonejs/index.d.ts', hint: 'Run npm run build at the repository root: it builds src/tonejs/.' },
+  { path: 'dist/tonejs.iife.js', hint: 'Run npm run build at the repository root: it builds src/tonejs/.' },
 ];
 
 /** Packs copied into dist/packs/ by the build. */
@@ -190,6 +194,9 @@ function parseJson(text: string): { value?: unknown; error?: string } {
 /** The script tag build (global `BlueprintSound`). */
 export const CDN_SCRIPT = 'dist/blueprint-sound.iife.js';
 
+/** Every script tag build: the package, and the Tone.js add-on (global `BlueprintSoundToneJs`). */
+export const CDN_SCRIPTS: readonly string[] = [CDN_SCRIPT, 'dist/tonejs.iife.js'];
+
 /** Up to five non-ASCII characters in `text`, as U+XXXX, each once. */
 export function nonAscii(text: string): string[] {
   const found = new Set<string>();
@@ -261,10 +268,11 @@ export function checkRelease(input: ReleaseInput): Finding[] {
   // 1b. The CDN script loads with a plain <script> tag, often on a page with no
   // charset, where the browser reads it as Latin-1: any non-ASCII byte (a raw ♯ or
   // a BOM in a regex) then changes meaning or breaks the global. Write \u escapes.
-  if (inTarball.has(CDN_SCRIPT)) {
-    const bad = nonAscii(input.readFile(CDN_SCRIPT));
-    if (bad.length > 0) fail(`${CDN_SCRIPT} has non-ASCII text (${bad.join(', ')}). Write it as \\u escapes in the source.`);
-    else ok(`${CDN_SCRIPT} is plain ASCII.`);
+  for (const script of CDN_SCRIPTS) {
+    if (!inTarball.has(script)) continue;
+    const bad = nonAscii(input.readFile(script));
+    if (bad.length > 0) fail(`${script} has non-ASCII text (${bad.join(', ')}). Write it as \\u escapes in the source.`);
+    else ok(`${script} is plain ASCII.`);
   }
 
   // 1c. Type declarations: every relative import in a .d.ts must reach a file
