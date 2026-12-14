@@ -4,10 +4,9 @@ Your app shows the body. Sound can tell its state too: one Scene for each thing 
 
 ## 1. Get the starter
 
-1. Make a folder called `my-sound`.
-2. Save these three files in it (right-click, **Save Link As…**): [index.html](starter/index.html), [calm.scene.json](starter/calm.scene.json) and [tension.scene.json](starter/tension.scene.json).
-3. Run it as in the first sketch: open SimData, type `npx blueprint-sound serve ` in Terminal, drag the `my-sound` folder onto the window, press Enter, and open the address it shows.
-4. Click **Start sound**. You hear both Scenes together: a pad for calm and breath, a drone for tension.
+1. Download [several-scenes.zip](examples/several-scenes.zip) and unzip it. You get a folder called `several-scenes` with the page (`index.html` and its `style.css`) and two Scenes (`calm.scene.json` and `tension.scene.json`).
+2. Run it as in the first sketch: open SimData, type `npx blueprint-sound serve ` in Terminal, drag the `several-scenes` folder onto the window, press Enter, and open the address it shows.
+3. Click **Start sound**. You hear both Scenes together: a pad for calm and breath, a drone for tension.
 
 The two `.scene.json` files are Scenes saved from the [player](https://ecal-dxd.github.io/blueprint-sound/player/). To use your own, save them from the player with **Save Scene**, put them in the folder, and change the file names at the top of `index.html`.
 
@@ -78,10 +77,10 @@ The starter writes the error under the button. "Could not load "calm.scene.json"
 
 ## No internet?
 
-Change the `import` line to:
+Change the first `<script>` line of `index.html` to:
 
-```js
-import { connect, startAudio, playScenes } from '/blueprint-sound/index.js';
+```html
+<script src="/blueprint-sound/blueprint-sound.iife.js"></script>
 ```
 
 `serve` has its own copy at that address.

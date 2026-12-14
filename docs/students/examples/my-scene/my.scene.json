@@ -1,0 +1,69 @@
+{
+  "format": "blueprint-sound/scene",
+  "version": 1,
+  "name": "My Scene",
+  "instrument": "layers",
+  "volume": 0.8,
+  "key": "D",
+  "scale": "pentatonic",
+  "layers": [
+    {
+      "id": "pad",
+      "name": "Warm pad",
+      "sound": {
+        "tone": "pad"
+      },
+      "play": "hold"
+    },
+    {
+      "id": "air",
+      "name": "Airy breath",
+      "sound": {
+        "tone": "air"
+      },
+      "play": "hold",
+      "note": 74
+    },
+    {
+      "id": "thump",
+      "name": "Soft thump",
+      "sound": {
+        "tone": "thump"
+      },
+      "play": "once"
+    },
+    {
+      "id": "bell",
+      "name": "Bell",
+      "sound": {
+        "tone": "bell"
+      },
+      "play": "once",
+      "note": 74,
+      "melody": "up"
+    }
+  ],
+  "mappings": [
+    {
+      "from": "calm",
+      "to": "pad",
+      "smoothing": 1
+    },
+    {
+      "from": "breath",
+      "to": "air"
+    }
+  ],
+  "events": [
+    {
+      "from": "heartbeat",
+      "to": "thump"
+    },
+    {
+      "from": "calm",
+      "level": 0.6,
+      "direction": "up",
+      "to": "bell"
+    }
+  ]
+}

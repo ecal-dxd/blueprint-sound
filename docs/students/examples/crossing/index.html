@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crossing</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>
+
+  <style>
+    /* The signal as a grey bar, the level as a dark line. */
+    .meter {
+      position: relative;
+      height: 3rem;
+      margin-top: 0.75rem;
+      overflow: hidden;
+      border-radius: 12px;
+      background: var(--page);
+    }
+
+    #bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      background: var(--track);
+    }
+
+    #line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--text);
+    }
+
+    /* The tile turns yellow for a moment when the signal crosses. */
+    .tile {
+      transition: background-color 0.8s;
+    }
+
+    .tile.crossed {
+      background: var(--sound);
+      transition: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Crossing</h1>
+
+    <div class="tile" id="meter-tile">
+      <p class="label" id="what"></p>
+      <div class="meter"><div id="bar"></div><div id="line"></div></div>
+    </div>
+
+    <div class="tile">
+      <p class="label">Last crossing</p>
+      <p class="big" id="last">None yet</p>
+    </div>
+
+    <button id="start">Start sound</button>
+    <p class="error" id="error" role="alert"></p>
+  </main>
+
+  <script>
+    const { connect, startAudio, play } = BlueprintSound;
+
+    // The signal to watch, and the level it crosses, from 0 to 1 (like bio.n()).
+    // Try 'breath', 'focus', 'alpha' or 'eda.phasic'. For a heart rate of 90
+    // beats per minute: SIGNAL = 'bpm' and LEVEL = BlueprintSound.normalise('bpm', 90).
+    const SIGNAL = 'calm';
+    const LEVEL = 0.6;
+
+    const bio = connect();
+    const $ = (id) => document.getElementById(id);
+    const percent = (n) => `${Math.round(n * 100)}%`;
+
+    // Two built-in tones, in a Layers Scene with no mappings: the code below
+    // plays them. 'once' means one note each time it is triggered.
+    const SOUNDS = {
+      format: 'blueprint-sound/scene',
+      version: 1,
+      name: 'Crossing sounds',
+      instrument: 'layers',
+      layers: [
+        { id: 'up', name: 'Up', sound: { tone: 'bell' }, play: 'once', note: 74 },
+        { id: 'down', name: 'Down', sound: { tone: 'pluck' }, play: 'once', note: 62 },
+      ],
+      mappings: [],
+      events: [],
+    };
+    let sounds = null; // set once the sound has started
+
+    // Runs each time the signal crosses the level, up or down. Nothing runs
+    // for where the signal starts: only when it crosses. It runs with or
+    // without sound, so anything can happen here: a sound, a colour, a drawing.
+    bio.onCross(SIGNAL, { level: LEVEL, direction: 'both' }, (crossing) => {
+      // crossing.direction is 'up' or 'down', the names of our two layers.
+      // crossing.time is when it happened: the note starts exactly then.
+      if (sounds) sounds.instrument.trigger(crossing.direction, crossing.time);
+
+      $('last').textContent = `${crossing.direction === 'up' ? 'Up' : 'Down'} past ${percent(LEVEL)}`;
+      $('meter-tile').classList.add('crossed');
+      setTimeout(() => $('meter-tile').classList.remove('crossed'), 150);
+    });
+
+    // A Scene can do the same with no code: put this in its "events",
+    //   { "from": "calm", "level": 0.6, "direction": "up", "to": "up" }
+
+    $('what').textContent = `${SIGNAL}, and the level at ${percent(LEVEL)}`;
+    $('line').style.left = percent(LEVEL);
+
+    function draw() {
+      $('bar').style.width = percent(bio.n(SIGNAL));
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    $('start').onclick = async () => {
+      $('start').disabled = true;
+      try {
+        const audio = await startAudio({ bio });
+        sounds = await play('layers', bio, audio, SOUNDS);
+        $('start').hidden = true;
+      } catch (error) {
+        $('error').textContent = error.message;
+        $('start').disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

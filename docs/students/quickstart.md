@@ -149,3 +149,4 @@ Keyboards differ. If one part is missing (for example the reverb doesn't change)
 - [Troubleshooting](troubleshooting.md): the common problems and their fixes.
 - [Glossary](glossary.md): every word, with an example from the player.
 - [Your first sketch](first-sketch.md): your own page, in week 2.
+- [Examples](examples.md): small projects to download and start from.
