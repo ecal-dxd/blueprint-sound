@@ -48,7 +48,7 @@ Scan the QR code with the phone. Laptop and phone must be on the same Wi-Fi.
 - `bio.onCross('calm', 0.7, callback)`: your own event, each time a signal passes a level (up, down or both).
 - `startAudio()`: sound that starts from one tap and keeps going on phones.
 - Four instruments: Heart & Breath, Band Choir, Mood Pad, Drone Pack. `play()` starts one with its default Scene.
-- Layers: your own sounds (audio files, SoundFonts, SFZ or built-in tones), one per mapping. Save a Layers Scene from the player as a `.zip` with its sounds, and play it in your page with `playScenes()` or `loadScene()`.
+- Layers: your own sounds (audio files, SoundFonts, SFZ, built-in tones or tones you make in the player), one per mapping. Save a Layers Scene from the player as a `.zip` with its sounds, and play it in your page with `playScenes()` or `loadScene()`.
 - Scenes: mappings from signals to instrument inputs, saved as `.scene.json` files. A mapping can use only part of a signal, bend it with a curve, smooth it, and add contrast so small changes become audible. `play()` returns `pause()`, `resume()` and `stop()`.
 - `playScenes()`: several Scenes together in your own page, with volume, mute, solo, pause, crossfades, and crossfades that follow SimData's state (`mix.follow({ stress: 'tension', default: 'calm' })`). `loadScene()` loads `.scene.json` files with errors that say what to fix.
 - `createMidiBridge()`: the stream as MIDI, for software or keyboards with built-in sounds (Chrome and Edge).

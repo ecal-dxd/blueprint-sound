@@ -18,7 +18,8 @@ The first version, for the Master Digital Experience Design course at ECAL.
 ### Sound
 
 - Four instruments: Heart & Breath, Band Choir, Mood Pad and Drone Pack (with the starter drone pack, CC0).
-- Layers: your own sounds, one per mapping: audio files, SoundFonts (`.sf2`), SFZ or built-in tones, with pitch, brightness, pan and space that signals can move.
+- Layers: your own sounds, one per mapping: audio files, SoundFonts (`.sf2`), SFZ, built-in tones or tones you make, with pitch, brightness, pan and space that signals can move.
+- Made tones: a tone built from a short recipe (character, brightness, thickness, movement, octave, fades), rendered in the browser with no sound file. `toneRecipe()`, `madeToneSound()` and `describeRecipe()` build and describe them.
 - Scenes: mappings from signals and events to an instrument, saved as `.scene.json` (or `.zip` with your own sounds). A mapping can use only part of a signal, bend it with a curve, flip it, smooth it, and add contrast so small changes become audible. An event mapping can play on a crossing.
 - `play()` plays one Scene, with `pause()`, `resume()` and `stop()`.
 - `playScenes()` plays several Scenes together (a Mix): volume, mute, solo, pause, crossfades, and crossfades that follow the body's state.
@@ -30,7 +31,7 @@ The first version, for the Master Digital Experience Design course at ECAL.
 
 ### Tools
 
-- The Player: build Scenes by ear, in the browser, on a laptop or a phone. In New mapping, a Crossing plays a sound each time a signal passes a level: drag the level on the live trace and pick Up, Down or Both.
+- The Player: build Scenes by ear, in the browser, on a laptop or a phone. In New mapping, a Crossing plays a sound each time a signal passes a level: drag the level on the live trace and pick Up, Down or Both. **Create a tone** opens its own window to make a tone by ear, with a live preview that follows the signal.
 - `npx blueprint-sound serve`: serves the Player or your own folder to phones on the same Wi-Fi, with a QR code and SimData's live data, and the toolkit itself so your pages work with no internet.
 - The CDN script: `<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>` gives `window.BlueprintSound`.
 - TypeScript types for everything above.
