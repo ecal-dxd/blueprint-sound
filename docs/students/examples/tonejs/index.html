@@ -52,6 +52,14 @@
       <button class="quiet" id="calm" hidden>Mute</button>
     </div>
 
+    <div class="tile recipe">
+      <div>
+        <p class="label">A beat at the speed of the heart, muted at first</p>
+        <p class="name">Heart tempo</p>
+      </div>
+      <button class="quiet" id="tempo" hidden>Unmute</button>
+    </div>
+
     <button id="start">Start sound</button>
     <p class="error" id="error" role="alert"></p>
   </main>
@@ -122,7 +130,40 @@
       mapEvent(bio, 'calm', bell, { level: 0.3, direction: 'down', note: 'D4', duration: '2n' });
     }
 
-    // 4. Start the sound on a click. Browsers only play sound after a click or a tap.
+    // 4. Recipe: Heart tempo.
+    //    Tone.js's own clock (the Transport) follows the heart rate, so this loop
+    //    speeds up under stress and slows down in meditation: one bass note per
+    //    heartbeat, two hi-hats in between. It follows the heart rate, smoothed,
+    //    not each heartbeat: for a sound exactly on each heartbeat, use
+    //    mapEvent(bio, 'heartbeat', ...) as Heart and breath does.
+    function heartTempo(out) {
+      const level = new Tone.Gain(0).connect(out);
+
+      const bass = new Tone.MonoSynth({
+        oscillator: { type: 'sawtooth' },
+        filter: { Q: 2 },
+        envelope: { attack: 0.005, decay: 0.3, sustain: 0.2, release: 0.3 },
+        filterEnvelope: { attack: 0.005, decay: 0.2, sustain: 0.2, baseFrequency: 120, octaves: 3 },
+        volume: -8,
+      }).connect(level);
+      const hiss = new Tone.Filter(7000, 'highpass').connect(level);
+      const hat = new Tone.NoiseSynth({ envelope: { attack: 0.001, decay: 0.05, sustain: 0 }, volume: -12 }).connect(hiss);
+
+      // One bass note per beat ('4n'), on D like the pad.
+      new Tone.Sequence((time, note) => bass.triggerAttackRelease(note, '8n', time), ['D2', 'D2', 'A1', 'E2'], '4n').start(0);
+      // Two hi-hats per beat ('8n'): a soft one, then a louder one.
+      new Tone.Sequence((time, velocity) => hat.triggerAttackRelease('32n', time, velocity), [0.3, 0.8], '8n').start(0);
+
+      // The tempo, in beats per minute, is the heart rate: give bpm's own range as outRange.
+      // smoothing: 2 makes the tempo glide over a few seconds instead of wobbling with each breath.
+      const transport = Tone.getTransport(); // not Tone.Transport: see the guide
+      mapSignal(bio, 'bpm', transport.bpm, { outRange: BlueprintSound.rangeOf('bpm'), smoothing: 2 });
+      // Louder when the heart is faster. A volume: it fades out when the signal is lost.
+      mapSignal(bio, 'bpm', level.gain, { outRange: [0.5, 1] });
+      transport.start();
+    }
+
+    // 5. Start the sound on a click. Browsers only play sound after a click or a tap.
     const button = $('start');
     button.onclick = async () => {
       button.disabled = true;
@@ -130,9 +171,15 @@
         const audio = await startAudio({ bio });
         useTone(Tone, audio); // Tone.js now plays through the toolkit's sound
         // Make Tone.js instruments only after useTone(). Each recipe gets its own volume.
-        const recipes = { heart: new Tone.Gain(1).toDestination(), calm: new Tone.Gain(1).toDestination() };
+        // Heart tempo starts muted (0): its beat drifts against the kick of Heart and breath.
+        const recipes = {
+          heart: new Tone.Gain(1).toDestination(),
+          calm: new Tone.Gain(1).toDestination(),
+          tempo: new Tone.Gain(0).toDestination(),
+        };
         heartAndBreath(recipes.heart);
         calmPadAndBells(recipes.calm);
+        heartTempo(recipes.tempo);
         for (const [id, volume] of Object.entries(recipes)) {
           const mute = $(id);
           mute.hidden = false;

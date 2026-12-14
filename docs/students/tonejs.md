@@ -9,7 +9,8 @@ Tone.js is optional: the toolkit works without it, and nothing changes for pages
 1. Download [tonejs.zip](examples/tonejs.zip) and unzip it. You get a folder called `tonejs`. Or first [try it](examples/tonejs/?simdata=demo:) with a fake body.
 2. Run it as in the [examples](examples.md): open SimData, type `npx blueprint-sound serve ` in Terminal, drag the `tonejs` folder onto the window, press Enter, and open the address it shows.
 3. Click **Start sound**. You hear two recipes together: **Heart and breath** (a soft kick on every heartbeat, wind that breathes) and **Calm pad and bells** (a pad that opens up with calm, and bells when calm crosses a level). **Mute** turns one off, to hear what the other does.
-4. In SimData, press **Deep Meditation**, then **Cognitive Stress**: the pad opens, then closes, and a bell rings at each crossing. Pause SimData: everything fades out in about 2 seconds.
+4. The third recipe, **Heart tempo**, starts muted: a beat that speeds up and slows down with the heart rate. Mute Heart and breath, then unmute Heart tempo (see [6. A beat at the speed of the heart](#6-a-beat-at-the-speed-of-the-heart) for why not both).
+5. In SimData, press **Deep Meditation**, then **Cognitive Stress**: the pad opens, then closes, a bell rings at each crossing, and Heart tempo speeds up from about 60 to about 100 beats per minute. Pause SimData: everything fades out in about 2 seconds.
 
 ## 2. The three lines that connect them
 
@@ -72,7 +73,7 @@ The parameter is a Tone.js parameter, like `filter.frequency`, `synth.volume`, `
 
 These are the options of a mapping in a Scene file, so what you try in the [player](https://ecal-dxd.github.io/blueprint-sound/player/) works here too.
 
-To follow the heart rate in beats per minute, give the signal's own range: `mapSignal(bio, 'bpm', Tone.getTransport().bpm, { outRange: BlueprintSound.rangeOf('bpm') })`.
+To follow a signal in its own unit, give the signal's own range as `outRange`: `{ outRange: BlueprintSound.rangeOf('bpm') }` gives the heart rate in beats per minute (see section 6).
 
 ## 4. An event plays a sound: mapEvent
 
@@ -111,7 +112,28 @@ mapEvent(bio, 'calm', bell, { level: 0.3, direction: 'down', note: 'D4' });   //
 
 `direction` is `'up'` (default), `'down'` or `'both'`. A signal that wobbles around the level plays once, not again and again.
 
-## 6. When a signal is lost
+## 6. A beat at the speed of the heart
+
+There are two ways, and they don't sound the same.
+
+**A sound on each heartbeat**: `mapEvent(bio, 'heartbeat', kick)`. It lands exactly on each heartbeat, with the small irregularities of a real heart, and it stops when the heart stops. Nothing plays between two beats. Heart and breath does this.
+
+**Music whose tempo is the heart rate**: Tone.js has its own clock, the Transport, that plays loops and sequences. Let the heart rate drive its tempo:
+
+```js
+const transport = Tone.getTransport();
+new Tone.Sequence((time, note) => bass.triggerAttackRelease(note, '8n', time), ['D2', 'D2', 'A1', 'E2'], '4n').start(0);
+mapSignal(bio, 'bpm', transport.bpm, { outRange: BlueprintSound.rangeOf('bpm'), smoothing: 2 });
+transport.start();
+```
+
+Each `'4n'` of the sequence is one beat, so the bass plays once per heartbeat on average, and `'8n'` or `'16n'` notes fill the space between. The music speeds up under stress and slows down in meditation. `smoothing: 2` makes the tempo glide over a few seconds, instead of wobbling with each breath (the heart rate rises a little as you breathe in). Heart tempo does this.
+
+Which one? The heartbeat is the more direct: it *is* the heart. The tempo is better for music with a groove, notes between the beats, or a sound that should change slowly. It follows the heart rate, not each heartbeat, so the two drift apart: don't play both on the same rhythm. That is why Heart tempo starts muted.
+
+Want the change to be bigger than the body's? Widen `outRange`, like `[30, 180]`. When the signal is lost, the tempo keeps its last value: give the music a volume that a signal drives (see below), so it fades out.
+
+## 7. When a signal is lost
 
 When SimData pauses, a sensor detaches or the connection drops, the signal is lost. Then:
 
@@ -119,9 +141,9 @@ When SimData pauses, a sensor detaches or the connection drops, the signal is lo
 - Anything else (a frequency, a tempo) keeps its last value. A pitch never drops to zero.
 - Events stop: no heartbeat while SimData is paused.
 
-So give every sound that plays all the time a volume that a signal drives, like `level.gain` above: it fades out when its signal is lost. The example does it for the wind and the pad. To choose yourself, write `lost: 'hold'` (keep the last value) or a number (glide to it), like `lost: 200` for a filter.
+So give every sound that plays all the time a volume that a signal drives, like `level.gain` above: it fades out when its signal is lost. The example does it for the wind, the pad and the beat. To choose yourself, write `lost: 'hold'` (keep the last value) or a number (glide to it), like `lost: 200` for a filter.
 
-## 7. On a phone
+## 8. On a phone
 
 Phones open your page over plain `http://` from your laptop. There, a few parts of Tone.js don't work: `Freeverb`, `JCReverb`, `PluckSynth`, `BitCrusher`, `FeedbackCombFilter` and `LowpassCombFilter` (the console says so). For space, use `Tone.Reverb` instead.
 

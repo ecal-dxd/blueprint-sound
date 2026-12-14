@@ -87,7 +87,7 @@ With a bundler: `npm install tone`, then `import * as Tone from 'tone'` and `imp
 - On plain http (phones), Tone.js nodes built on AudioWorklet don't run: Freeverb, JCReverb, PluckSynth, BitCrusher, FeedbackCombFilter, LowpassCombFilter. For space, use Tone.Reverb.
 - `Tone.Transport`, `Tone.Destination` and `Tone.context` keep Tone's first AudioContext. After `useTone()`, use `Tone.getTransport()`, `Tone.getDestination()` and `Tone.getContext()`.
 
-Guide and starter with two recipes: https://ecal-dxd.github.io/blueprint-sound/docs/tonejs.html
+Guide and starter with three recipes: https://ecal-dxd.github.io/blueprint-sound/docs/tonejs.html
 
 ## Versions
 
