@@ -1,0 +1,37 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new features never break your code. Load `blueprint-sound@1` to get them automatically.
+
+## 1.0.0 (15 December 2026)
+
+The first version, for the Master Digital Experience Design course at ECAL.
+
+### In your page
+
+- `connect()` reads SimData 1.3.0: every signal in its own unit (`bio.value('bpm')`) and from 0 to 1 (`bio.n('breath')`), lightly smoothed. `bio.send()` controls SimData (preset, pause, speed, artifacts).
+- Events the toolkit finds in the signals: `heartbeat`, `breath.in`, `breath.out`, `eda.burst`, `state.change`, `stage.change`, `artifact.on` and `artifact.off`.
+- Crossings: `bio.onCross('calm', 0.7, callback)` runs each time a signal passes a level, going up, down or both. A signal that wobbles around the level counts once.
+- Signal lost: when SimData pauses, a sensor detaches or the connection drops, sounds fade out over about 2 seconds, and come back with the signal.
+- `connect({ demo: true })`: a built-in fake SimData, for working without it.
+- `startAudio()`: sound starts from one tap or click, and keeps going on iPhone and Android.
+
+### Sound
+
+- Four instruments: Heart & Breath, Band Choir, Mood Pad and Drone Pack (with the starter drone pack, CC0).
+- Layers: your own sounds, one per mapping: audio files, SoundFonts (`.sf2`), SFZ, built-in tones or tones you make, with pitch, brightness, pan and space that signals can move.
+- Made tones: a tone built from a short recipe (character, brightness, thickness, movement, octave, fades), rendered in the browser with no sound file. `toneRecipe()`, `madeToneSound()` and `describeRecipe()` build and describe them.
+- Scenes: mappings from signals and events to an instrument, saved as `.scene.json` (or `.zip` with your own sounds). A mapping can use only part of a signal, bend it with a curve, flip it, smooth it, and add contrast so small changes become audible. An event mapping can play on a crossing.
+- `play()` plays one Scene, with `pause()`, `resume()` and `stop()`.
+- `playScenes()` plays several Scenes together (a Mix): volume, mute, solo, pause, crossfades, and crossfades that follow the body's state.
+- `loadScene()` loads Scene files, with errors that say what to fix.
+
+### MIDI
+
+- `createMidiBridge()` sends signals and events as MIDI to software or to keyboards with built-in sounds (General MIDI), in Chrome and Edge.
+
+### Tools
+
+- The Player: build Scenes by ear, in the browser, on a laptop or a phone. In New mapping, a Crossing plays a sound each time a signal passes a level: drag the level on the live trace and pick Up, Down or Both. **Create a tone** opens its own window to make a tone by ear, with a live preview that follows the signal.
+- `npx blueprint-sound serve`: serves the Player or your own folder to phones on the same Wi-Fi, with a QR code and SimData's live data, and the toolkit itself so your pages work with no internet.
+- The CDN script: `<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>` gives `window.BlueprintSound`.
+- TypeScript types for everything above.

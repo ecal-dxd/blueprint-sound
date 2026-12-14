@@ -2,9 +2,9 @@
 
 Turn the body simulated by [SimData](https://github.com/ecal-mid/datastreamer) (breath, heartbeat, EEG bands, skin conductance, calm and focus) into sound, in the browser on a laptop or a phone, or on a keyboard with built-in sounds. Made for ECAL's Master Digital Experience Design.
 
-> **Status:** v1 in progress for 15 December 2026. See `docs/v1-plan.md`.
+> **Status:** version 1.0.0 goes to npm on 15 December 2026. See `docs/v1-plan.md` and the [changelog](packages/blueprint-sound/CHANGELOG.md).
 
-## For students (when v1 is out)
+## For students
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>

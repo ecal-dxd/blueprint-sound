@@ -3,9 +3,11 @@ import {
   CDN_SCRIPT,
   REQUIRED_FILES,
   checkRelease,
+  declarationCandidates,
   duplicates,
   licenceKind,
   packFiles,
+  relativeImports,
   type Finding,
   type ReleaseInput,
 } from '../scripts/release-rules.js';
@@ -209,5 +211,56 @@ describe('the CDN script', () => {
   it('fails on a raw BOM or sharp sign, which a page with no charset misreads', () => {
     const findings = checkRelease(input({ contents: { [CDN_SCRIPT]: 'x.replace(/^\uFEFF/,"");/[#\u266f]/' } }));
     expect(errors(findings)).toEqual([expect.stringContaining('U+FEFF, U+266F')]);
+  });
+});
+
+describe('type declarations', () => {
+  const INDEX = [
+    "export * from './contracts.js';",
+    "export * from './packs/index.js';",
+    "export { schema, rangeOf } from './schema/index.js';",
+  ].join('\n');
+  const SCHEMA = "import schema from './bio-schema.json';\nimport type { SignalName } from '../contracts.js';\nexport { schema };";
+  const typed = (extra: string[]) =>
+    input({
+      files: [
+        ...REQUIRED_FILES.map((r) => ({ path: r.path, size: 100 })),
+        { path: 'README.md', size: 100 },
+        { path: `${PACK}sub.wav`, size: 50_000 },
+        { path: `${PACK}layers/air.wav`, size: 60_000 },
+        { path: `${PACK}gust-1.wav`, size: 20_000 },
+        { path: 'dist/contracts.d.ts', size: 100 },
+        { path: 'dist/schema/index.d.ts', size: 100 },
+        ...extra.map((path) => ({ path, size: 100 })),
+      ],
+      contents: { 'dist/index.d.ts': INDEX, 'dist/schema/index.d.ts': SCHEMA },
+    });
+
+  it('finds imports, re-exports and import() types, and only relative ones', () => {
+    const text = `${INDEX}\nimport type { X } from "../y.js";\nexport declare const a: import('./z.js').Z;\nimport { b } from 'uqr';`;
+    expect(relativeImports(text).sort()).toEqual(['../y.js', './contracts.js', './packs/index.js', './schema/index.js', './z.js']);
+  });
+
+  it('looks for .d.ts next to a .js path, the JSON itself, or an index', () => {
+    expect(declarationCandidates('dist/index.d.ts', './packs/index.js')).toEqual(['dist/packs/index.d.ts']);
+    expect(declarationCandidates('dist/schema/index.d.ts', '../contracts.js')).toEqual(['dist/contracts.d.ts']);
+    expect(declarationCandidates('dist/schema/index.d.ts', './bio-schema.json')).toEqual(['dist/schema/bio-schema.json']);
+    expect(declarationCandidates('dist/index.d.ts', './scene')).toEqual(['dist/scene.d.ts', 'dist/scene/index.d.ts']);
+  });
+
+  it('passes when every declaration file is in the tarball', () => {
+    const findings = checkRelease(typed(['dist/packs/index.d.ts', 'dist/schema/bio-schema.json']));
+    expect(errors(findings)).toEqual([]);
+    expect(findings.some((f) => f.level === 'ok' && f.message.includes('Type declarations are complete'))).toBe(true);
+  });
+
+  it('fails when a build step deleted dist/packs/index.d.ts next to the shipped pack', () => {
+    const errs = errors(checkRelease(typed(['dist/schema/bio-schema.json'])));
+    expect(errs).toEqual([expect.stringContaining('dist/index.d.ts imports ./packs/index.js, but dist/packs/index.d.ts is not in the tarball')]);
+  });
+
+  it('fails when the JSON behind the schema type is missing', () => {
+    const errs = errors(checkRelease(typed(['dist/packs/index.d.ts'])));
+    expect(errs).toEqual([expect.stringContaining('dist/schema/bio-schema.json')]);
   });
 });

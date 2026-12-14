@@ -45,12 +45,18 @@ Scan the QR code with the phone. Laptop and phone must be on the same Wi-Fi.
 ## What you get
 
 - `connect()`: every signal in its own unit (`bio.value('bpm')`) and 0–1 (`bio.n('breath')`), events (`heartbeat`, `breath.in`, `breath.out`, `eda.burst`, `state.change`…), and Signal lost when SimData pauses, a sensor detaches or the connection drops.
+- `bio.onCross('calm', 0.7, callback)`: your own event, each time a signal passes a level (up, down or both).
 - `startAudio()`: sound that starts from one tap and keeps going on phones.
 - Four instruments: Heart & Breath, Band Choir, Mood Pad, Drone Pack. `play()` starts one with its default Scene.
-- Scenes: mappings from signals to instrument inputs, saved as `.json` files. `play()` returns `pause()`, `resume()` and `stop()`.
+- Layers: your own sounds (audio files, SoundFonts, SFZ, built-in tones or tones you make in the player), one per mapping. Save a Layers Scene from the player as a `.zip` with its sounds, and play it in your page with `playScenes()` or `loadScene()`.
+- Scenes: mappings from signals to instrument inputs, saved as `.scene.json` files. A mapping can use only part of a signal, bend it with a curve, smooth it, and add contrast so small changes become audible. `play()` returns `pause()`, `resume()` and `stop()`.
 - `playScenes()`: several Scenes together in your own page, with volume, mute, solo, pause, crossfades, and crossfades that follow SimData's state (`mix.follow({ stress: 'tension', default: 'calm' })`). `loadScene()` loads `.scene.json` files with errors that say what to fix.
 - `createMidiBridge()`: the stream as MIDI, for software or keyboards with built-in sounds (Chrome and Edge).
 
 A note on `focus`: it measures activation, not good concentration. It is highest under Stress.
+
+## Versions
+
+Load major version `@1` (as above): you get fixes automatically, and nothing in 1.x breaks your code. What changed in each version: [CHANGELOG.md](https://github.com/ecal-dxd/blueprint-sound/blob/main/packages/blueprint-sound/CHANGELOG.md).
 
 Code: MIT. The starter drone pack: CC0.

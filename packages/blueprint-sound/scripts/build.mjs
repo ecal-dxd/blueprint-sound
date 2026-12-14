@@ -7,7 +7,7 @@
 // dist/packs/drone-starter/. Building this package alone clears those folders.
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
@@ -40,3 +40,12 @@ if (nodeEntries.length > 0) {
 
 execSync('npx tsc -p tsconfig.build.json', { stdio: 'inherit' });
 copyFileSync('src/schema/bio-schema.json', 'dist/bio-schema.json');
+// dist/schema/index.d.ts imports './bio-schema.json' for the type of `schema`.
+// tsc drops the source's `with { type: 'json' }` from that import; put it back,
+// or projects with "module": "NodeNext" and skipLibCheck off get error TS1543.
+copyFileSync('src/schema/bio-schema.json', 'dist/schema/bio-schema.json');
+const schemaTypes = 'dist/schema/index.d.ts';
+writeFileSync(
+  schemaTypes,
+  readFileSync(schemaTypes, 'utf8').replace(/from '\.\/bio-schema\.json';/, "from './bio-schema.json' with { type: 'json' };"),
+);
