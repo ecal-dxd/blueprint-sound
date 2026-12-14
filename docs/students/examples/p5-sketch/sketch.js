@@ -34,7 +34,8 @@ function setup() {
 function draw() {
   background(255);
 
-  // Signals from 0 to 1, smoothed. Try 'focus', 'alpha', 'eda.phasic'…
+  // Signals from 0 to 1, smoothed. Try 'alpha', 'eda.phasic' or 'focus'
+  // (focus measures activation, not good concentration: it is highest under Stress).
   const breath = bio.n('breath'); // 0 breathed out, 1 breathed in
   const calm = bio.n('calm');
 
