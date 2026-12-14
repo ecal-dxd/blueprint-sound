@@ -5,6 +5,7 @@
  *   apps/player/dist/  → /player/
  *   apps/bridge/dist/  → /bridge/
  *   docs/students/*.md → /docs/*.html (student docs, T11), plus /docs/index.html
+ *   docs/students/examples/<name>/ → /docs/examples/<name>/ and /docs/examples/<name>.zip
  *
  * Then checks every relative link and #anchor. Broken links are warnings (they
  * show on the pull request in CI), because pages from other tickets land
@@ -14,6 +15,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DOCS_SOURCE, type DocPage, docsIndex, orderDocs, renderDoc } from './site/docs.js';
+import { zipExamples } from './site/examples.js';
 import { checkLinks } from './site/links.js';
 
 const repoDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,6 +75,7 @@ else warnings.push(`${DOCS_SOURCE}/ is not in the repository yet (T11): docs/ on
 const order = orderDocs(topLevel.map((d) => d.path.replace(/\.html$/, '')));
 const ordered = order.map((name) => topLevel.find((d) => d.path === `${name}.html`)!);
 writeFileSync(join(docsOut, 'index.html'), docsIndex(ordered, readme));
+const zips = existsSync(docsSrc) ? zipExamples(docsSrc, docsOut) : [];
 
 // 4. Links.
 const broken = checkLinks(out);
@@ -81,7 +84,7 @@ const broken = checkLinks(out);
 // Report.
 const count = (dir: string): number =>
   readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(join(dir, e.name)) : 1), 0);
-console.log(`site: built site/dist/ (${count(out)} files; docs: ${ordered.map((d) => d.path).join(', ') || 'none yet'})`);
+console.log(`site: built site/dist/ (${count(out)} files; docs: ${ordered.map((d) => d.path).join(', ') || 'none yet'}; example downloads: ${zips.length})`);
 for (const w of warnings) {
   console.warn(`site: warning: ${w}`);
   if (inCi) console.log(`::warning title=Site build::${w}`);
