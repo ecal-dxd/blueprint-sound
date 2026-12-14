@@ -20,6 +20,8 @@ import {
   noteName,
   paramInput,
   parseParamInput,
+  recipeKey,
+  recipeOf,
   scaleNotes,
   type Layer,
   type LayerParam,
@@ -65,12 +67,15 @@ export const TONE_SUGGESTIONS: LayerSuggestion[] = [
 ];
 
 export function soundKey(sound: LayerSound): string {
-  return 'tone' in sound ? `tone:${sound.tone}` : `file:${sound.file}${sound.preset ? `#${sound.preset}` : ''}`;
+  if (!('tone' in sound)) return `file:${sound.file}${sound.preset ? `#${sound.preset}` : ''}`;
+  // A tone the student made is its recipe (its `tone` is only the closest built-in one).
+  const recipe = recipeOf(sound);
+  return recipe ? `made:${recipeKey(recipe)}` : `tone:${sound.tone}`;
 }
 
-/** Same sound file (a SoundFont counts as one whatever its preset). */
+/** Same sound file (a SoundFont counts as one whatever its preset), or the same tone. */
 export function sameSource(a: LayerSound, b: LayerSound): boolean {
-  if ('tone' in a || 'tone' in b) return 'tone' in a && 'tone' in b && a.tone === b.tone;
+  if ('tone' in a || 'tone' in b) return soundKey(a) === soundKey(b);
   return a.file === b.file;
 }
 

@@ -34,23 +34,26 @@ export const TONE_HINTS: Record<ToneName, string> = {
 /** Tones that hold their sound (good for signals); the others ring out (good for events). */
 export const SUSTAINED_TONES: readonly ToneName[] = ['soft', 'pad', 'air'];
 
+// The helpers below are shared with made-tones.ts (tones a student makes from a recipe).
+
 /** 32768 Hz, so the 2-second loop is exactly 2^16 samples: one inverse FFT makes it. */
-const RATE = 32768;
-const N = 65536;
+export const RATE = 32768;
+export const N = 65536;
 /** Seconds of the seamless loop (N / RATE): partials sit on multiples of 1 / LOOP Hz. */
-const LOOP = N / RATE;
+export const LOOP = N / RATE;
 const ATTACK = 0.05;
-const ROOTS = [38, 62, 86];
+/** Each tone is made at three notes (D2, D4, D6); each plays the notes nearest to it. */
+export const ROOTS = [38, 62, 86];
 
-const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
-const midiOf = (f: number) => 69 + 12 * Math.log2(f / 440);
+export const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+export const midiOf = (f: number) => 69 + 12 * Math.log2(f / 440);
 /** The nearest frequency that fits a whole number of cycles in the loop. */
-const fit = (f: number) => Math.max(1, Math.round(f * LOOP)) / LOOP;
+export const fit = (f: number) => Math.max(1, Math.round(f * LOOP)) / LOOP;
 
-type Partial = { f: number; a: number; decay?: number; phase?: number };
+export type Partial = { f: number; a: number; decay?: number; phase?: number };
 
 /** Small deterministic noise, so tones sound the same on every page load. */
-function random(seed: number) {
+export function random(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -98,7 +101,7 @@ function inverseFft(re: Float64Array, im: Float64Array): Float32Array {
 }
 
 /** One loop period (N samples) that repeats without a seam: partials on the 1/LOOP Hz grid. */
-function period(partials: Partial[]): Float32Array {
+export function period(partials: Partial[]): Float32Array {
   const re = new Float64Array(N);
   const im = new Float64Array(N);
   for (const p of partials) {
@@ -158,12 +161,16 @@ function sustained(ctx: BaseAudioContext, partials: Partial[], root: number): Sa
   return { buffer, keys: [0, 127], velocities: [1, 127], root, loop: [LOOP, LOOP * 2], attack: 0.08, release: 0.6 };
 }
 
+/** The notes each root plays: half way to the next root. */
+export function rootKeys(i: number): [number, number] {
+  const root = ROOTS[i]!;
+  const lo = i === 0 ? 0 : Math.floor((ROOTS[i - 1]! + root) / 2) + 1;
+  const hi = i === ROOTS.length - 1 ? 127 : Math.floor((root + ROOTS[i + 1]!) / 2);
+  return [lo, hi];
+}
+
 function zones(make: (root: number) => SampleZone): SampleZone[] {
-  return ROOTS.map((root, i) => {
-    const lo = i === 0 ? 0 : Math.floor((ROOTS[i - 1]! + root) / 2) + 1;
-    const hi = i === ROOTS.length - 1 ? 127 : Math.floor((root + ROOTS[i + 1]!) / 2);
-    return { ...make(root), keys: [lo, hi] as [number, number] };
-  });
+  return ROOTS.map((root, i) => ({ ...make(root), keys: rootKeys(i) }));
 }
 
 function soft(ctx: BaseAudioContext, root: number): SampleZone {

@@ -82,6 +82,19 @@ Pause SimData in its own window. The player says **SimData is paused**: the soun
 
 A signal holds its sound and sets how loud it is. An event plays its sound once each time it happens.
 
+### Make your own tone
+
+In **New mapping**, under **Sound**, click **Create a tone**. A second window opens, and you hear the tone straight away.
+
+1. Pick a starting point under **Start from**, like **Glow** or **Pluck**.
+2. Choose its **Character**: **Soft** (almost a pure note), **Round** (like a flute), **Bright** (like strings), **Buzzy** (like a reed) or **Airy** (noise with a pitch, like wind).
+3. Move **Brightness** (dark to bright), **Thickness** (one voice, or many slightly out of tune, spread left and right), **Movement** (a slow pulse) and **Octave**.
+4. For an event, choose whether it **Holds** or **Dies away**, and how long it takes to **Fade in** and **Fade out**.
+5. Press **With Breath** (or the part of the body you chose) to hear it as the mapping will play it, or **Steady** to hear it on its own.
+6. Give it a name and click **Use this tone**. It becomes the mapping's sound, and comes back under **Your tones** for your next mappings.
+
+Your tone is saved in your Scene as a short recipe, so it needs no sound file and plays in your own pages too. To change it later, open its mapping and click **Change this tone**.
+
 **About focus:** focus measures activation, not good concentration. It is highest under Stress and lowest in Drowsiness. So a sound driven by focus is loudest under Stress.
 
 ## 4. On your phone
