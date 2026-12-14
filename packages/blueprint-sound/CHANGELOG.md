@@ -4,10 +4,6 @@ Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new
 
 ## Unreleased
 
-### Tools
-
-- The Player's **Copy code**, next to Save Scene: the code that plays your Scene in your own page, to paste. A list picks a whole page, a page with a canvas for your visuals (`draw()` reads the Scene's signals, each event and crossing has its hook), or only the code for a page you already have. The code shows before you copy it. Sound files you added come from the Scene's `.zip` next to your page.
-
 ### With Tone.js (optional)
 
 - `blueprint-sound/tonejs` (CDN: `dist/tonejs.js`, or `dist/tonejs.iife.js` for a script tag, global `BlueprintSoundToneJs`): use [Tone.js](https://tonejs.github.io/) 14.7 or later with the toolkit. The package never loads Tone.js, so nothing changes for pages without it; `tone` is an optional peer dependency.
@@ -46,6 +42,7 @@ The first version, for the Master Digital Experience Design course at ECAL.
 ### Tools
 
 - The Player: build Scenes by ear, in the browser, on a laptop or a phone. In New mapping, a Crossing plays a sound each time a signal passes a level: drag the level on the live trace and pick Up, Down or Both. **Create a tone** opens its own window to make a tone by ear, with a live preview that follows the signal.
+- The Player's **Copy code**, next to Save Scene: the code that plays your Scene in your own page, to paste. A list picks a whole page, a page with a canvas for your visuals (`draw()` reads the Scene's signals, each event and crossing has its hook), or only the code for a page you already have. The code shows before you copy it. Sound files you added come from the Scene's `.zip` next to your page.
 - `npx blueprint-sound serve`: serves the Player or your own folder to phones on the same Wi-Fi, with a QR code and SimData's live data, and the toolkit itself so your pages work with no internet.
 - The CDN script: `<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>` gives `window.BlueprintSound`.
 - TypeScript types for everything above.

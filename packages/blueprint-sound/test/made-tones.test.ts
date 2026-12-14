@@ -202,3 +202,19 @@ describe('made tones in Scenes', () => {
     expect(measure(out, 1, 1.5).peak).toBeLessThan(hit.peak * 0.05);
   });
 });
+
+describe('made tones in the Layer type', () => {
+  it('lets a typed layer carry a recipe (what a Layers Scene with Create a tone holds)', () => {
+    // A literal, as a student writes it or as parseLayersScene returns it: the type
+    // check (npm run check) fails here if LayerSound has no `recipe`.
+    const layer: Layer = {
+      id: 'glow',
+      name: 'Glow',
+      sound: { tone: 'pad', recipe: { ...DEFAULT_RECIPE, character: 'round', brightness: 0.3 } },
+      play: 'hold',
+    };
+    expect(recipeOf(layer.sound)?.character).toBe('round');
+    const made: Layer['sound'] = madeToneSound({ character: 'bright' });
+    expect(recipeOf(made)?.character).toBe('bright');
+  });
+});

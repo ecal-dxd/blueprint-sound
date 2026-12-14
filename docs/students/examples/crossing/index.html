@@ -67,7 +67,8 @@
     const { connect, startAudio, play } = BlueprintSound;
 
     // The signal to watch, and the level it crosses, from 0 to 1 (like bio.n()).
-    // Try 'breath', 'focus', 'alpha' or 'eda.phasic'. For a heart rate of 90
+    // Try 'breath', 'alpha', 'eda.phasic' or 'focus' (focus measures activation,
+    // not good concentration: it is highest under Stress). For a heart rate of 90
     // beats per minute: SIGNAL = 'bpm' and LEVEL = BlueprintSound.normalise('bpm', 90).
     const SIGNAL = 'calm';
     const LEVEL = 0.6;
