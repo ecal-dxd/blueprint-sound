@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new features never break your code. Load `blueprint-sound@1` to get them automatically.
 
+## Unreleased
+
+### Tools
+
+- The Player's **Copy code**, next to Save Scene: the code that plays your Scene in your own page, to paste. A list picks a whole page, a page with a canvas for your visuals (`draw()` reads the Scene's signals, each event and crossing has its hook), or only the code for a page you already have. The code shows before you copy it. Sound files you added come from the Scene's `.zip` next to your page.
+
 ## 1.0.0 (15 December 2026)
 
 The first version, for the Master Digital Experience Design course at ECAL.
