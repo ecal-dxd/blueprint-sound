@@ -6,6 +6,7 @@
  *   /packs/…           the served folder's packs/, or else the package's dist/packs/
  *   /qr                a page with QR codes for phones
  *   /simdata           WebSocket proxy to SimData (the core finds it on its own)
+ *   /simdata/api/playlists  SimData's list of playlists, for phones
  *
  * Plain http on every network interface, so phones on the same Wi-Fi can open
  * it and still get live data (an iPhone blocks ws:// from https pages).
@@ -17,12 +18,15 @@ import type { Duplex } from 'node:stream';
 import { lanAddresses, type LanAddress } from './network.js';
 import { qrPage } from './qr-page.js';
 import { createSimDataProxy, refuse, type ProxyHooks, type SimDataProxy } from './simdata-proxy.js';
+import { fetchSimDataPlaylists } from './simdata-playlists.js';
 import type { SimDataState } from './simdata-status.js';
 import { existsInside, NO_STORE, sendHtml, sendText, serveStatic } from './static-files.js';
 
 /** Where the package's dist/ is served, for pages that load the toolkit with no internet. */
 export const TOOLKIT_PREFIX = '/blueprint-sound';
 export const SIMDATA_PATH = '/simdata';
+/** SimData's playlist list, read through the laptop (listPlaylists() asks here on a phone). */
+export const SIMDATA_PLAYLISTS_PATH = SIMDATA_PATH + '/api/playlists';
 export const QR_PATH = '/qr';
 /**
  * Packs (the starter drone pack) live once, in the package's dist/packs/. A
@@ -101,6 +105,12 @@ export async function startServer(opts: ServeOptions): Promise<ServeHandle> {
       const params = new URLSearchParams(search);
       const html = qrPage({ addresses: addresses(), port, path: params.get('path'), simdata: opts.simdataState?.() });
       sendHtml(res, 200, html, method === 'HEAD');
+      return;
+    }
+    if (path === SIMDATA_PLAYLISTS_PATH) {
+      const { status, body } = await fetchSimDataPlaylists(opts.simdata);
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': NO_STORE });
+      res.end(method === 'HEAD' ? undefined : body);
       return;
     }
     if (path === SIMDATA_PATH || path === SIMDATA_PATH + '/') {

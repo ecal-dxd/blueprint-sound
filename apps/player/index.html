@@ -11,16 +11,28 @@
 <body class="simple">
   <canvas id="bg" class="bg" aria-hidden="true"></canvas>
 
-  <!-- Floats at the top right: the four body Presets, always in view, and a black
-       circle (SimData is live) that opens the rest: the connection, the volume, and
-       the key and scale of a Layers Scene. -->
+  <!-- Floats at the top right: the four body Presets, always in view, Playlist
+       (SimData's playlists), and a black circle (SimData is live) that opens the
+       rest: the connection, the volume, and the key and scale of a Layers Scene. -->
   <div id="menu" class="menu" data-open="false" data-connection="connecting">
     <div class="menu-bar">
       <div id="presets" class="menu-presets" role="group" aria-label="Body"></div>
+      <button id="playlist-button" type="button" class="menu-preset menu-playlist" aria-pressed="false" aria-expanded="false" aria-controls="playlist-panel">
+        <svg class="menu-playlist-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h10M4 17h6M17 13.5v5l4-2.5z"/></svg>
+        <span class="menu-playlist-text">Playlist</span>
+      </button>
       <button id="menu-button" type="button" class="menu-button" aria-expanded="false" aria-controls="menu-panel">
         <span class="visually-hidden">Menu, SimData: </span>
         <span id="pill" class="visually-hidden">Connecting</span>
       </button>
+    </div>
+    <div id="playlist-panel" class="menu-panel playlist-panel" hidden>
+      <div class="menu-group">
+        <h2 class="menu-label">Playlists</h2>
+        <p id="playlist-panel-note" class="menu-note">SimData plays recordings one after the other.</p>
+        <ul id="playlist-choices" class="playlist-choices"></ul>
+        <p id="playlist-panel-error" class="menu-note playlist-panel-error" role="alert" hidden></p>
+      </div>
     </div>
     <div id="menu-panel" class="menu-panel" hidden>
       <div class="menu-group">
@@ -87,6 +99,20 @@
       <span id="status-text"></span>
       <button id="status-action" type="button" class="button small"></button>
     </div>
+
+    <!-- While SimData plays a playlist: its steps, the one playing, and the loop. -->
+    <section id="playlist" class="tile playlist" aria-labelledby="playlist-name" hidden>
+      <div class="playlist-head">
+        <h2 id="playlist-name" class="playlist-name"></h2>
+        <p id="playlist-time" class="playlist-time" aria-live="off"></p>
+        <button id="playlist-loop" type="button" class="chip playlist-loop" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7H8.5a4.5 4.5 0 0 0 0 9H9M7 17h8.5a4.5 4.5 0 0 0 0-9H15M15 4.5 17.5 7 15 9.5M9 19.5 6.5 17 9 14.5"/></svg>
+          <span>Loop</span>
+        </button>
+      </div>
+      <ol id="playlist-steps" class="playlist-steps" aria-label="Steps"></ol>
+      <p id="playlist-hint" class="playlist-hint" aria-live="polite"></p>
+    </section>
 
     <div class="studio-grid">
       <section id="scene" class="card scene" aria-labelledby="scene-h">

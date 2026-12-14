@@ -70,6 +70,16 @@ The **Body** buttons change SimData for everyone connected to it: your other tab
 
 Pause SimData in its own window. The player says **SimData is paused**: the sound fades out over about 2 seconds and the heartbeat stops. Press **Play** in the player and it comes back. Then make a sensor detach in SimData: the brain waves and the skin go quiet, breath and heart keep going. Press **Reattach sensor** in the player to fix it. See [Signal lost](glossary.md#signal-lost).
 
+### Loop a part of a playlist
+
+SimData can play a playlist: recordings one after the other, each for a while (a step), like rest, then stress, then recovery. At the top right, click **Playlist** (on a phone, the list icon) and choose one. Its steps appear above your Scene, as wide as they last, and a thin line shows how far the step playing has gone.
+
+- Tap a step to go there.
+- Click **Loop** to hear the step playing again and again while you change your Scene. To loop several steps, drag across them, for example the stress and the recovery after it. Each time, SimData goes back to the first one with the same 3-second fade as between any two steps.
+- Click **Loop** again to stop. A body button at the top right leaves the playlist.
+
+The loop runs in the player: it stops when you close the page. Like the body buttons, a playlist changes SimData for everyone connected to it.
+
 ### The built-in sounds
 
 | Sound | What you hear | Good for |

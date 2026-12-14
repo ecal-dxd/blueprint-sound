@@ -14,8 +14,12 @@ import type {
   SimDataControlState,
   SimDataFrame,
   SimDataInit,
+  SimDataMode,
 } from '../contracts.js';
+import type { PlaylistCommand, SimDataPlaylist, SimDataPlaylistState } from '../core/playlist.js';
+import { parsePlaylist } from '../core/playlist.js';
 import schema from '../schema/bio-schema.json' with { type: 'json' };
+import { presetOfStep } from './playlists.js';
 
 interface PresetTargets {
   bpm: number;
@@ -76,6 +80,9 @@ export interface SimulatorOptions {
   seed?: number;
 }
 
+/** Every command the fake understands: SimData's control commands and its playlist commands. */
+export type FakeCommand = SimDataCommand | PlaylistCommand;
+
 export class SimDataSimulator {
   preset: PresetKey;
   paused = false;
@@ -92,6 +99,18 @@ export class SimDataSimulator {
   private artifact: ArtifactKind = 'none';
   private artifactUntil = 0;
   private lastFrame: SimDataFrame | null = null;
+
+  // Playlists, as SimData plays them: steps advance on simulated time; each
+  // step glides toward the Preset its recording sounds like (presetOfStep).
+  private mode: SimDataMode = 'preset';
+  private playlist: SimDataPlaylist | null = null;
+  private stepIndex = 0;
+  private stepElapsed = 0;
+  private playlistElapsed = 0;
+  /** Seconds into the crossfade into the current step, or -1 when there is none. */
+  private transitionElapsed = -1;
+  /** The current step detached the sensor (a dropout recording): put it back when it ends. */
+  private stepDetached = false;
 
   constructor(options: SimulatorOptions = {}) {
     this.preset = options.preset ?? 'baseline';
@@ -113,7 +132,7 @@ export class SimDataSimulator {
       ports: { ws: 8081, osc: 9000 },
       isPaused: this.paused,
       speed: this.speed,
-      mode: 'preset',
+      mode: this.mode,
       datasetName: 'fake',
     };
   }
@@ -126,10 +145,46 @@ export class SimDataSimulator {
    * Apply a control command. Returns a CONTROL_STATE message when SimData would
    * broadcast one (pause and speed changes), otherwise null.
    */
-  command(cmd: SimDataCommand): SimDataControlState | null {
+  command(cmd: FakeCommand): SimDataControlState | null {
     switch (cmd.type) {
       case 'SET_PRESET':
-        if (cmd.preset in PRESET_TARGETS) this.preset = cmd.preset;
+        if (cmd.preset in PRESET_TARGETS) {
+          this.preset = cmd.preset;
+          this.mode = 'preset';
+          this.leaveStep();
+        }
+        return null;
+      case 'SET_MODE':
+        if (cmd.mode === 'playlist') {
+          // SimData goes on with its last playlist, where it was.
+          if (this.playlist) {
+            this.mode = 'playlist';
+            this.applyStep();
+          }
+        } else {
+          this.mode = cmd.mode;
+          this.leaveStep();
+        }
+        return null;
+      case 'SET_PLAYLIST': {
+        const playlist = parsePlaylist(cmd.playlist);
+        if (!playlist) return null;
+        this.playlist = playlist;
+        this.mode = 'playlist';
+        this.playlistElapsed = 0;
+        this.goToStep(0, false);
+        return null;
+      }
+      case 'PLAYLIST_NEXT':
+        if (this.playlist) this.goToStep((this.stepIndex + 1) % this.playlist.steps.length, true);
+        return null;
+      case 'PLAYLIST_PREV':
+        if (this.playlist) this.goToStep((this.stepIndex - 1 + this.playlist.steps.length) % this.playlist.steps.length, true);
+        return null;
+      case 'PLAYLIST_SEEK':
+        if (this.playlist && Number.isFinite(cmd.stepIndex)) {
+          this.goToStep(Math.max(0, Math.min(this.playlist.steps.length - 1, Math.round(cmd.stepIndex))), true);
+        }
         return null;
       case 'SET_PAUSED':
         this.paused = cmd.paused;
@@ -142,13 +197,88 @@ export class SimDataSimulator {
         return this.controlState();
       case 'TRIGGER_ARTIFACT':
         this.artifact = cmd.artifact;
+        this.stepDetached = false;
         if (cmd.artifact === 'blink') this.artifactUntil = this.t + 0.2;
         if (cmd.artifact === 'clench') {
           this.artifactUntil = this.t + 1.5;
           this.startBurst(1.8);
         }
         return null;
+      default:
+        return null; // SimData ignores what it does not know
     }
+  }
+
+  /** Start a step of the playlist, as SimData does: from 0 s, with a crossfade when `fade` and the playlist is smooth. */
+  private goToStep(index: number, fade: boolean) {
+    const playlist = this.playlist;
+    const step = playlist?.steps[index];
+    if (!playlist || !step) return;
+    this.mode = 'playlist';
+    this.stepIndex = index;
+    this.stepElapsed = 0;
+    this.transitionElapsed = fade && playlist.transitionType === 'smooth' && playlist.transitionDuration > 0 ? 0 : -1;
+    this.applyStep();
+  }
+
+  /** Move toward what the current step plays. */
+  private applyStep() {
+    const step = this.playlist?.steps[this.stepIndex];
+    if (!step) return;
+    const { preset, artifact } = presetOfStep(step);
+    this.preset = preset;
+    if (artifact === 'detach') {
+      this.artifact = 'detach';
+      this.stepDetached = true;
+    } else {
+      this.leaveStep();
+    }
+  }
+
+  /** A step that detached the sensor ends: put it back. */
+  private leaveStep() {
+    if (!this.stepDetached) return;
+    this.stepDetached = false;
+    if (this.artifact === 'detach') this.artifact = 'none';
+  }
+
+  /** Advance the playlist by `sdt` simulated seconds: the next step starts when this one is over. */
+  private advancePlaylist(sdt: number) {
+    const playlist = this.playlist;
+    if (this.mode !== 'playlist' || !playlist) return;
+    this.stepElapsed += sdt;
+    this.playlistElapsed += sdt;
+    if (this.transitionElapsed >= 0) {
+      this.transitionElapsed += sdt;
+      if (this.transitionElapsed >= playlist.transitionDuration) this.transitionElapsed = -1;
+    }
+    const duration = playlist.steps[this.stepIndex]?.durationSeconds ?? 30;
+    if (this.stepElapsed >= duration) {
+      const hasNext = this.stepIndex + 1 < playlist.steps.length || playlist.loop;
+      if (hasNext) this.goToStep((this.stepIndex + 1) % playlist.steps.length, true);
+    }
+  }
+
+  /** `playlist_state`, as SimData adds it to each frame in playlist mode. */
+  private playlistState(): SimDataPlaylistState | null {
+    const playlist = this.playlist;
+    if (this.mode !== 'playlist' || !playlist) return null;
+    const step = playlist.steps[this.stepIndex]!;
+    return {
+      isActive: true,
+      playlistId: playlist.id,
+      playlistName: playlist.name,
+      currentStepIndex: this.stepIndex,
+      totalSteps: playlist.steps.length,
+      currentStepName: step.name,
+      recordingFile: step.recordingFile,
+      stepElapsedSeconds: round(this.stepElapsed, 1),
+      stepDurationSeconds: step.durationSeconds,
+      playlistElapsedSeconds: round(this.playlistElapsed, 1),
+      totalPlaylistSeconds: playlist.steps.reduce((sum, s) => sum + s.durationSeconds, 0),
+      isTransitioning: this.transitionElapsed >= 0,
+      transitionProgress: this.transitionElapsed >= 0 ? round(this.transitionElapsed / playlist.transitionDuration, 2) : 0,
+    };
   }
 
   /** Advance by `dt` real seconds and return the next frame. */
@@ -160,6 +290,7 @@ export class SimDataSimulator {
     const sdt = dt * this.speed;
     this.t += sdt;
     const t = this.t;
+    this.advancePlaylist(sdt);
 
     // Glide toward the preset over about 3 s.
     const target = PRESET_TARGETS[this.preset];
@@ -232,9 +363,14 @@ export class SimDataSimulator {
     }
 
     const name = schema.presets[this.preset];
+    const playlist = this.playlistState();
+    const stateName = playlist ? playlist.currentStepName : name;
+    const stageName = playlist
+      ? `Stage ${playlist.currentStepIndex + 1}/${playlist.totalSteps}: ${playlist.currentStepName}`
+      : `Preset: ${name}`;
     const frame: SimDataFrame = {
       timestamp: now,
-      mode: 'preset',
+      mode: playlist ? 'playlist' : this.mode === 'playlist' ? 'preset' : this.mode,
       biometrics: {
         eeg: {
           alpha: round(eeg.alpha, 3),
@@ -249,12 +385,13 @@ export class SimDataSimulator {
         eda: { tonic: round(tonic, 2), phasic: round(phasic, 3) },
       },
       states: {
-        state_name: name,
-        stage_name: `Preset: ${name}`,
+        state_name: stateName,
+        stage_name: stageName,
         calm_index: round(detached ? 0.3 * coherence + 0.25 : calm, 2),
         focus_index: round(detached ? 0.15 * coherence + 0.15 : focus, 2),
         artifact_flag: this.artifact !== 'none',
       },
+      ...(playlist ? { playlist_state: playlist } : {}),
     };
     this.lastFrame = frame;
     return frame;

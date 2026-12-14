@@ -12,7 +12,8 @@ export function sourceOf(name: ReadableName): SignalName {
 /** The Preset SimData is in now, from its state name, or null (playback, playlists…). */
 export function currentPreset(bio: Bio) {
   const frame = bio.frame;
-  if (!frame) return null;
+  // A playlist step is named freely ("Cognitive Stress Surge"): it is not a Preset.
+  if (!frame || frame.raw.mode === 'playlist') return null;
   const id = stateIdOf(frame.state);
   return id <= 3 ? PRESETS[id]! : null;
 }
