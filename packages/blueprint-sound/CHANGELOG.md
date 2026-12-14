@@ -30,7 +30,7 @@ The first version, for the Master Digital Experience Design course at ECAL.
 
 ### Tools
 
-- The Player: build Scenes by ear, in the browser, on a laptop or a phone.
+- The Player: build Scenes by ear, in the browser, on a laptop or a phone. In New mapping, a Crossing plays a sound each time a signal passes a level: drag the level on the live trace and pick Up, Down or Both.
 - `npx blueprint-sound serve`: serves the Player or your own folder to phones on the same Wi-Fi, with a QR code and SimData's live data, and the toolkit itself so your pages work with no internet.
 - The CDN script: `<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>` gives `window.BlueprintSound`.
 - TypeScript types for everything above.
