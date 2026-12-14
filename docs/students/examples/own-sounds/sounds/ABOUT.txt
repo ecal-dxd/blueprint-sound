@@ -1,0 +1,5 @@
+rain.wav and drop.wav were synthesised for Blueprint Sound (ECAL).
+They are CC0: use them for anything, no credit needed.
+
+Swap them for your own sounds. Only use sounds you made yourself or whose
+licence lets you share them (CC0, CC BY), above all if your project is public.

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Own sounds</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>
+</head>
+<body>
+  <main>
+    <h1>Own sounds</h1>
+
+    <div class="tile">
+      <p class="label">Rain</p>
+      <p>Louder as you breathe in, clearer as you get calm.</p>
+    </div>
+
+    <div class="tile">
+      <p class="label">Drop</p>
+      <p>One drop on every heartbeat, on a different note each time.</p>
+    </div>
+
+    <button id="start">Start sound</button>
+    <p class="error" id="error" role="alert"></p>
+  </main>
+
+  <script>
+    const { connect, startAudio, play, SoundLibrary } = BlueprintSound;
+
+    // Your sound files, in the sounds/ folder: WAV, MP3, M4A, OGG or FLAC.
+    // Swap them for your own and change the names here and in SCENE below.
+    const FILES = ['sounds/rain.wav', 'sounds/drop.wav'];
+
+    // What each sound does: a Layers Scene, one layer per sound.
+    //   play: 'hold'  the sound loops all the time, a signal sets its volume
+    //   play: 'once'  the sound plays once on an event
+    const SCENE = {
+      format: 'blueprint-sound/scene',
+      version: 1,
+      name: 'Own sounds',
+      instrument: 'layers',
+      key: 'D', // the notes 'once' layers play: D pentatonic
+      scale: 'pentatonic',
+      layers: [
+        { id: 'rain', name: 'Rain', sound: { file: 'sounds/rain.wav' }, play: 'hold' },
+        { id: 'drop', name: 'Drop', sound: { file: 'sounds/drop.wav' }, play: 'once', melody: 'random' },
+      ],
+      mappings: [
+        { from: 'breath', to: 'rain', inRange: [0.2, 1] }, // breathe in: louder rain
+        { from: 'calm', to: 'rain.brightness', outRange: [0.5, 1] }, // calmer: clearer rain (also .pitch, .pan, .space)
+      ],
+      events: [
+        { from: 'heartbeat', to: 'drop' }, // a drop on every heartbeat
+      ],
+    };
+
+    const bio = connect();
+    const button = document.getElementById('start');
+
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const audio = await startAudio({ bio }); // first, right inside the click
+
+        // Load each file into a library of sounds.
+        const library = new SoundLibrary();
+        for (const file of FILES) {
+          const response = await fetch(file);
+          if (!response.ok) throw new Error(`Could not load "${file}" (${response.status}). Is it in the folder?`);
+          await library.add([[file, await response.blob()]]);
+        }
+
+        await play('layers', bio, audio, SCENE, { sounds: library });
+        button.hidden = true;
+      } catch (error) {
+        document.getElementById('error').textContent = error.message;
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

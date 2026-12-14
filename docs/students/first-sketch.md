@@ -94,6 +94,10 @@ To play a sound on it, put the crossing in your Scene's `"events"`, with the sou
 { "from": "calm", "level": 0.7, "direction": "up", "to": "bell" }
 ```
 
+## More to start from
+
+[Examples](examples.md) has small projects like this one, ready to download: a phone page, your own sounds, a crossing, a p5.js sketch, a Scene from the player and a Vite app.
+
 ## No internet?
 
 The page loads the toolkit from the internet. On a Wi-Fi without internet, change the first `<script>` line to:
