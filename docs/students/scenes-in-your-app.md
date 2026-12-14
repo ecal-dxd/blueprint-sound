@@ -72,6 +72,20 @@ onPlaylistStep(bio, (step) => console.log('Now:', step.name, step.step + 1));
 
 `playlistOf(bio)` is `null` when SimData plays no playlist. Steps count from 0. A real body has no playlist, so keep the sound following the signals too: the playlist only helps you test.
 
+A Scene can follow the playlist on its own. A mapping, an event mapping or a background with `"steps"` plays only in those steps, by their name in SimData's playlist (capitals don't matter). Without `"steps"` it plays in every step, and with no playlist playing everything plays. A background (`"background"`, next to `"mappings"` and `"events"`) holds a sound at a volume from 0 to 1, with no data:
+
+```json
+"mappings": [
+  { "from": "calm", "to": "warm-pad", "steps": ["Stress"] }
+],
+"background": [
+  { "to": "rain", "volume": 0.6 },
+  { "to": "choir", "volume": 0.4, "steps": ["Recovery"] }
+]
+```
+
+In a Layers Scene, a background's `"to"` is a layer that holds its sound (`"play": "hold"`). Out of its steps a sound fades out over about 2 seconds. A mapping for the same sound in the step playing takes over from the background. The player writes all this for you: make the Scene there, then **Save Scene** or **Copy code**.
+
 ## 7. One Scene only
 
 `play` gives you pause and resume too:

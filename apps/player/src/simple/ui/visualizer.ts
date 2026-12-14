@@ -11,7 +11,7 @@
 // instrument's spectrum, before the volume, as one yellow shape. Muted
 // mappings and lost signals turn grey and say so.
 import type { Bio, EventMapping, EventName, ReadableName } from 'blueprint-sound';
-import { crossOf } from 'blueprint-sound';
+import { crossOf, playlistOf, playsInStep } from 'blueprint-sound';
 import { CrossWatch } from '../crossing.js';
 import { SentPreview } from '../outside.js';
 import { sourceOf } from '../../ui/signals.js';
@@ -152,10 +152,12 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
         }
         continue;
       }
+      if (item.kind === 'background') continue; // no data to record
       const t = traceOf(item.id);
       const raw = bio.frame ? bio.n(item.mapping.from) : Number.NaN;
       t.raw[t.head] = raw;
-      t.sent[t.head] = sent.value(item.id, raw, item.mapping);
+      // Not in the playlist step playing: its sound is faded out, nothing is sent.
+      t.sent[t.head] = playsInStep(item.mapping, playlistOf(bio)) ? sent.value(item.id, raw, item.mapping) : 0;
       t.head = (t.head + 1) % SAMPLES;
     }
   }
@@ -187,10 +189,15 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     if (right) label(right, width - PAD, y + LABEL / 2 + 2, colors.soft, 'right');
   }
 
-  function signalLane(item: Extract<Item, { kind: 'signal' }>, y: number, lost: boolean) {
+  /** The word on a lane's right when it is silent: muted, signal lost, or not in this playlist step. */
+  function silentTag(item: Item, lost: boolean, offStep: boolean): string {
+    return !item.on ? 'muted' : lost ? 'signal lost' : offStep ? 'other step' : '';
+  }
+
+  function signalLane(item: Extract<Item, { kind: 'signal' }>, y: number, lost: boolean, offStep: boolean) {
     if (!ctx) return;
     const t = traces.get(item.id);
-    const grey = !item.on || lost;
+    const grey = !item.on || lost || offStep;
     const x0 = PAD;
     const w = width - PAD * 2;
     const top = y + LABEL;
@@ -198,7 +205,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     const yOf = (v: number) => top + (1 - Math.min(1, Math.max(0, v))) * plotH;
 
     const sentNow = t ? t.sent[(t.head + SAMPLES - 1) % SAMPLES]! : Number.NaN;
-    const tag = !item.on ? 'muted' : lost ? 'signal lost' : Number.isFinite(sentNow) ? `${Math.round(Math.min(1, Math.max(0, sentNow)) * 100)}%` : '';
+    const tag = silentTag(item, lost, offStep) || (Number.isFinite(sentNow) ? `${Math.round(Math.min(1, Math.max(0, sentNow)) * 100)}%` : '');
     lane(y, SIGNAL_H, names.get(item.id) ?? '', grey, tag);
 
     // The part of the signal used: a light band across the lane.
@@ -259,25 +266,25 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
   }
 
   /** A crossing: its signal, the level across, a yellow mark each time it crossed. */
-  function crossLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number, lost: boolean) {
+  function crossLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number, lost: boolean, offStep: boolean) {
     if (!ctx) return;
     const cross = crossOf(item.mapping);
     if (!cross) return;
     const t = traces.get(item.id);
-    const grey = !item.on || lost;
+    const grey = !item.on || lost || offStep;
     const x0 = PAD;
     const w = width - PAD * 2;
     const top = y + LABEL;
     const plotH = SIGNAL_H - LABEL - PAD;
     const yOf = (v: number) => top + (1 - Math.min(1, Math.max(0, v))) * plotH;
-    lane(y, SIGNAL_H, names.get(item.id) ?? '', grey, !item.on ? 'muted' : lost ? 'signal lost' : '');
+    lane(y, SIGNAL_H, names.get(item.id) ?? '', grey, silentTag(item, lost, offStep));
 
     // Each time it crossed: a yellow mark, bright while it sounds.
     for (const at of crossed.get(item.id) ?? []) {
       const age = (now - at) / 1000;
       if (age < 0 || age > SECONDS) continue;
       const x = x0 + (1 - age / SECONDS) * w;
-      ctx.globalAlpha = item.on && age < FRESH ? 1 : 0.55;
+      ctx.globalAlpha = item.on && !offStep && age < FRESH ? 1 : 0.55;
       roundRect(x - 6, top, 12, plotH, 6);
       ctx.fillStyle = grey ? colors.off : colors.level;
       ctx.fill();
@@ -319,13 +326,15 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     }
   }
 
-  function eventLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number) {
+  function eventLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number, offStep: boolean) {
     if (!ctx) return;
     const x0 = PAD;
     const w = width - PAD * 2;
     const top = y + LABEL;
     const plotH = EVENT_H - LABEL - PAD;
-    lane(y, EVENT_H, names.get(item.id) ?? '', !item.on, item.on ? '' : 'muted');
+    // Muted, or not in this playlist step: the moments show, grey, and nothing sounds.
+    const plays = item.on && !offStep;
+    lane(y, EVENT_H, names.get(item.id) ?? '', !plays, silentTag(item, false, offStep));
 
     const times = fired.get(item.mapping.from as EventName) ?? [];
     for (const at of times) {
@@ -333,7 +342,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
       if (age < 0 || age > SECONDS) continue;
       const x = x0 + (1 - age / SECONDS) * w;
       // While it sounds, a yellow mark behind the tick, like the flash on the left.
-      if (item.on && age < FRESH) {
+      if (plays && age < FRESH) {
         ctx.globalAlpha = 1 - age / FRESH;
         roundRect(x - 6, top, 12, plotH, 6);
         ctx.fillStyle = colors.level;
@@ -341,10 +350,26 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
       }
       ctx.globalAlpha = 0.25 + 0.75 * (1 - age / SECONDS);
       roundRect(x - 1.25, top, 2.5, plotH, 1.25);
-      ctx.fillStyle = item.on ? colors.text : colors.faint;
+      ctx.fillStyle = plays ? colors.text : colors.faint;
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** A background: no data, a yellow bar as long as its volume while it plays. */
+  function backgroundLane(item: Extract<Item, { kind: 'background' }>, y: number, offStep: boolean) {
+    if (!ctx) return;
+    const plays = item.on && !offStep;
+    const volume = Math.min(1, Math.max(0, item.mapping.volume));
+    lane(y, EVENT_H, names.get(item.id) ?? '', !plays, silentTag(item, false, offStep) || `${Math.round(volume * 100)}%`);
+    const x0 = PAD;
+    const w = width - PAD * 2;
+    const top = y + LABEL;
+    const plotH = EVENT_H - LABEL - PAD;
+    const barH = Math.min(8, plotH);
+    roundRect(x0, top + (plotH - barH) / 2, Math.max(barH, w * volume), barH, barH / 2);
+    ctx.fillStyle = plays ? colors.level : colors.off;
+    ctx.fill();
   }
 
   function soundLane(y: number) {
@@ -428,16 +453,21 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     let y = 0;
+    const playing = playlistOf(bio);
     for (const item of player.items) {
+      const offStep = !playsInStep(item.mapping, playing);
       if (item.kind === 'signal') {
-        signalLane(item, y, !!bio.lost(sourceOf(item.mapping.from as ReadableName)));
+        signalLane(item, y, !!bio.lost(sourceOf(item.mapping.from as ReadableName)), offStep);
         y += SIGNAL_H + GAP;
+      } else if (item.kind === 'background') {
+        backgroundLane(item, y, offStep);
+        y += EVENT_H + GAP;
       } else if (tall(item)) {
         const signal = crossOf(item.mapping)!.signal;
-        crossLane(item, y, now, !!bio.lost(sourceOf(signal)));
+        crossLane(item, y, now, !!bio.lost(sourceOf(signal)), offStep);
         y += SIGNAL_H + GAP;
       } else {
-        eventLane(item, y, now);
+        eventLane(item, y, now, offStep);
         y += EVENT_H + GAP;
       }
     }
@@ -455,7 +485,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
 
 /** Signals and crossings get a tall lane (a trace); events a short one (ticks). */
 function tall(item: Item): boolean {
-  return item.kind === 'signal' || crossOf(item.mapping as EventMapping) !== null;
+  return item.kind === 'signal' || (item.kind === 'event' && crossOf(item.mapping) !== null);
 }
 
 /** The light identity's colours, read from tokens.css. */

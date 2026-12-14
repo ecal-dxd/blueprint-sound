@@ -15,6 +15,7 @@ import { crossControls } from '../src/simple/ui/cross-controls.js';
 import { mountCreator } from '../src/simple/ui/creator.js';
 import type { SimplePlayer } from '../src/simple/simple-player.js';
 import type { Sounds } from '../src/simple/ui/sounds.js';
+import type { PlaylistControl } from '../src/simple/playlist.js';
 
 const labels = { inputs: new Map<string, string>(), triggers: new Map([['beat', 'Beat']]) };
 
@@ -145,10 +146,12 @@ describe('New mapping: Crossing', () => {
       bio: { frame: null, n: () => 0.5, lost: () => null, on: () => () => undefined },
       on: () => () => undefined,
       setTrial: vi.fn(),
-      create: vi.fn((kind: Item['kind'], from: string, to: string, tuning?: object) => createItem(kind, from, to, undefined, tuning)),
+      create: vi.fn((kind: 'signal' | 'event', from: string, to: string, tuning?: object) => createItem(kind, from, to, undefined, tuning)),
     };
     return { player, asPlayer: player as unknown as SimplePlayer };
   }
+  /** No playlist plays: New mapping shows no "Plays in". */
+  const noPlaylist = { snapshot: { playlist: null, steps: [], loop: null, ended: null }, onChange: () => () => true } as unknown as PlaylistControl;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -165,7 +168,7 @@ describe('New mapping: Crossing', () => {
   it('makes an event mapping from a signal, with its level and direction', () => {
     const { player, asPlayer } = fakePlayer();
     const created = vi.fn();
-    const creator = mountCreator(asPlayer, {} as Sounds, created);
+    const creator = mountCreator(asPlayer, {} as Sounds, noPlaylist, created);
     creator.open();
     chip('Crossing').click();
     expect(document.getElementById('kind-hint')!.textContent).toBe('A moment you choose: when a signal crosses a level.');
@@ -186,7 +189,7 @@ describe('New mapping: Crossing', () => {
 
   it('a signal or an event mapping gets no crossing fields', () => {
     const { player, asPlayer } = fakePlayer();
-    mountCreator(asPlayer, {} as Sounds, () => undefined).open();
+    mountCreator(asPlayer, {} as Sounds, noPlaylist, () => undefined).open();
     chip('Event').click();
     chip('Heartbeat').click();
     expect(document.getElementById('body-options')!.hidden).toBe(true);

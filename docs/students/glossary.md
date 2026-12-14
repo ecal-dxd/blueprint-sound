@@ -81,6 +81,7 @@ A rule that connects one signal to one input of an instrument, or one event to o
 - **invert** ("Flip" in the player): flips it, so high becomes low;
 - **contrast** ("Contrast" in the player, 0 is off): makes small changes of the signal bigger, around where it has been lately;
 - **smoothing**: how slowly it follows the signal.
+- **steps** ("Plays in" in the player): while SimData plays a playlist, the steps it plays in. Without them it plays in every step.
 
 Example: in Mood Pad, the mapping **Calm → Mood**: the calmer the body, the more open the harmony.
 
@@ -88,6 +89,11 @@ Example: in Mood Pad, the mapping **Calm → Mood**: the calmer the body, the mo
 
 A saved set of mappings for one instrument. You save it as a file that ends in `.scene.json`, hand it in and share it, and load it back later.
 Example: click **Save Scene** at the bottom right of the player, then **New or upload** at the bottom left and **Upload a Scene** with the same file.
+
+### Background
+
+A sound in a Scene that plays on its own, at a volume you set, whatever the body does: music, rain, a drone under the rest. It keeps playing when a signal is lost. Like a mapping, it can play in every step of a playlist or only in some.
+Example: in the player, **New mapping** → **Background** → **Airy breath** at 40%, in the **Recovery** step only.
 
 ### Pack
 

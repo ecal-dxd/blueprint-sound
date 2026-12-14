@@ -11,7 +11,7 @@
 // but the page shows them inside their layer's line, not as lines.
 import type { EventMapping, EventName, InstrumentId, Mapping, ReadableName, Scene } from 'blueprint-sound';
 import type { Item, Kind, SceneBase, Tuning } from './items.js';
-import { crossTuning, itemId } from './items.js';
+import { createBackground, crossTuning, itemId } from './items.js';
 import { OUTSIDE_OFF } from './outside.js';
 import {
   KEYS,
@@ -125,6 +125,19 @@ export function addLayer(
     item = { id: itemId(), kind, mapping: { from: from as EventName, ...crossTuning(from, tuning), to: id } as EventMapping, on: true };
   }
   return { layers: [...layers, full], item };
+}
+
+/** A background: a layer that holds its sound, and the item that plays it at a volume, with no data. */
+export function addBackgroundLayer(
+  layers: readonly Layer[],
+  layer: Omit<Layer, 'id'>,
+  volume: number,
+  steps?: readonly string[] | null,
+): { layers: Layer[]; item: Item } {
+  const id = layerId(layer.name, layers.map((l) => l.id));
+  const full: Layer = { ...layer, id, play: 'hold' };
+  delete full.melody;
+  return { layers: [...layers, full], item: createBackground(id, volume, steps) };
 }
 
 /** Drop the layers no mapping drives any more (modulations alone do not keep a layer). */
