@@ -10,7 +10,7 @@ import '../copy-code.css';
 import type { Scene } from 'blueprint-sound';
 import { h } from '../../ui/dom.js';
 import { CODE_KIND_HINTS, CODE_KIND_LABELS, CODE_KINDS, codeTokens, sceneCode, type CodeInput, type CodeKind } from '../code.js';
-import { hasSound, itemName } from '../items.js';
+import { hasSound, itemName, type Item } from '../items.js';
 import { sceneFileName, type LayersScene, type SoundLibrary } from '../layers-kit.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { soundLabels } from './labels.js';
@@ -38,9 +38,9 @@ export function codeInputOf(player: SimplePlayer): (CodeInput & { missing: boole
   const scene = player.scene;
   if (!scene) return null;
   const labels = soundLabels(player);
-  const named = (kind: 'signal' | 'event') => player.items.filter((i) => i.kind === kind).map((i) => itemName(i, labels));
+  const named = (kind: Item['kind']) => player.items.filter((i) => i.kind === kind).map((i) => itemName(i, labels));
   const sounds = soundsOf(scene, player.library);
-  return { scene, names: { mappings: named('signal'), events: named('event') }, ...sounds };
+  return { scene, names: { mappings: named('signal'), events: named('event'), background: named('background') }, ...sounds };
 }
 
 interface Built {

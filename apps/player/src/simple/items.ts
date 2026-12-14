@@ -5,6 +5,7 @@
 // `enabled: false`, so the same file plays with loadScene() and play() in a
 // student's own page, where that mapping stays off.
 import type {
+  Background,
   EventMapping,
   EventName,
   InstrumentDefinition,
@@ -13,7 +14,7 @@ import type {
   ReadableName,
   Scene,
 } from 'blueprint-sound';
-import { crossOf, EVENTS } from 'blueprint-sound';
+import { backgroundOf, crossOf, EVENTS, withBackground } from 'blueprint-sound';
 import { crossWords } from './crossing.js';
 
 /** Which part of the body a signal or an event comes from. The background shader draws one touch per family. */
@@ -100,12 +101,22 @@ export function crossTuning(from: string, tuning: Tuning | undefined): Pick<Even
   return out;
 }
 
-/** A mapping in the Simple view. `on` false = muted: kept in the Scene, silent. */
+/**
+ * A mapping in the Simple view. `on` false = muted: kept in the Scene, silent.
+ * A background is a sound that plays with no data (the Scene's `background`).
+ */
 export type Item =
   | { id: string; kind: 'signal'; mapping: Mapping; on: boolean }
-  | { id: string; kind: 'event'; mapping: EventMapping; on: boolean };
+  | { id: string; kind: 'event'; mapping: EventMapping; on: boolean }
+  | { id: string; kind: 'background'; mapping: Background; on: boolean };
 
-export type Kind = Item['kind'];
+/** The kinds of mapping New mapping makes from the body (a background is made apart). */
+export type Kind = 'signal' | 'event';
+
+/** A mapping from the body: a signal or an event (not a background). */
+export type MappingItem = Extract<Item, { kind: Kind }>;
+
+export const isMappingItem = (item: Pick<Item, 'kind'>): item is MappingItem => item.kind !== 'background';
 
 let uid = 0;
 export function itemId(): string {
@@ -122,7 +133,8 @@ export function newScene(instrument: InstrumentId, name: string, pack?: string):
 }
 
 export function baseOf(scene: Scene): SceneBase {
-  const { mappings: _m, events: _e, ...base } = scene;
+  // Background sounds are items too, so they are not part of the base.
+  const { mappings: _m, events: _e, ...base } = withBackground(scene, []);
   return base;
 }
 
@@ -136,18 +148,24 @@ export function itemsFromScene(scene: Scene): Item[] {
     const { enabled, ...mapping } = e;
     return { id: itemId(), kind: 'event', mapping, on: enabled !== false };
   });
-  return [...signals, ...events];
+  const background: Item[] = backgroundOf(scene).map((b) => {
+    const { enabled, ...mapping } = b;
+    return { id: itemId(), kind: 'background', mapping, on: enabled !== false };
+  });
+  return [...signals, ...events, ...background];
 }
 
 /** The Scene the engine runs and the file saves: every item, the muted ones switched off. */
 export function sceneFromItems(base: SceneBase, items: readonly Item[]): Scene {
   const mappings: Mapping[] = [];
   const events: EventMapping[] = [];
+  const background: Background[] = [];
   for (const item of items) {
     if (item.kind === 'signal') mappings.push(item.on ? { ...item.mapping } : { ...item.mapping, enabled: false });
-    else events.push(item.on ? { ...item.mapping } : { ...item.mapping, enabled: false });
+    else if (item.kind === 'event') events.push(item.on ? { ...item.mapping } : { ...item.mapping, enabled: false });
+    else background.push(item.on ? { ...item.mapping } : { ...item.mapping, enabled: false });
   }
-  return { ...base, mappings, events };
+  return withBackground({ ...base, mappings, events }, background);
 }
 
 /** True when at least one mapping plays: an empty (or all muted) Scene is silent. */
@@ -157,7 +175,7 @@ export function hasSound(items: readonly Item[]): boolean {
 
 /** The body families the Scene tracks now (muted mappings left out), for the background. */
 export function trackedFamilies(items: readonly Item[]): Set<Family> {
-  return new Set(items.filter((i) => i.on).map((i) => familyOf(i.mapping.from)));
+  return new Set(items.filter((i) => i.on && isMappingItem(i)).map((i) => familyOf((i as MappingItem).mapping.from)));
 }
 
 export interface SoundLabels {
@@ -186,13 +204,17 @@ export function itemName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabe
  * sound. A crossing says its level: "Calm over 70% → Bell".
  */
 export function madeName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
-  const map = item.kind === 'signal' ? labels.inputs : labels.triggers;
+  const map = item.kind === 'event' ? labels.triggers : labels.inputs;
   const to = map.get(item.mapping.to) ?? item.mapping.to;
-  return `${bodyName(item)} → ${to}`;
+  return item.kind === 'background' ? `${BACKGROUND_LABEL}: ${to}` : `${bodyName(item)} → ${to}`;
 }
 
-/** The body side of a mapping's name: "Calm", "Heartbeat", "Calm over 70%". */
+/** What a background is called, in names and in New mapping. */
+export const BACKGROUND_LABEL = 'Background';
+
+/** The body side of a mapping's name: "Calm", "Heartbeat", "Calm over 70%". A background has none. */
 export function bodyName(item: Pick<Item, 'kind' | 'mapping'>): string {
+  if (!('from' in item.mapping)) return BACKGROUND_LABEL;
   const from = bodyChoice(item.mapping.from)?.label ?? item.mapping.from;
   const crossing = item.kind === 'event' && crossOf(item.mapping as EventMapping);
   return crossing ? `${from} ${crossWords(item.mapping as EventMapping)}` : from;
@@ -200,14 +222,16 @@ export function bodyName(item: Pick<Item, 'kind' | 'mapping'>): string {
 
 /** Two mappings are the same when they connect the same body part (and level) to the same sound part. */
 export function samePair(a: Pick<Item, 'kind' | 'mapping'>, b: Pick<Item, 'kind' | 'mapping'>): boolean {
-  if (a.kind !== b.kind || a.mapping.from !== b.mapping.from || a.mapping.to !== b.mapping.to) return false;
+  if (a.kind !== b.kind || a.mapping.to !== b.mapping.to) return false;
+  if (!('from' in a.mapping) || !('from' in b.mapping)) return true;
+  if (a.mapping.from !== b.mapping.from) return false;
   if (a.kind !== 'event') return true;
   const x = a.mapping as EventMapping;
   const y = b.mapping as EventMapping;
   return x.level === y.level && (x.direction ?? 'up') === (y.direction ?? 'up');
 }
 
-export type Suggestion = Pick<Item, 'kind' | 'mapping'>;
+export type Suggestion = Pick<MappingItem, 'kind' | 'mapping'>;
 
 /**
  * Recommendations for this instrument: the mappings of its own default Scene,
@@ -248,7 +272,8 @@ export function suggestedSound(
     .map((s) => s.mapping.to)
     .filter((to) => available.includes(to));
   if (paired.length) return new Set(paired);
-  const used = new Set(items.filter((i) => i.kind === kind).map((i) => i.mapping.to));
+  // A background plays an input too, so it is not free for a new signal.
+  const used = new Set(items.filter((i) => i.kind === kind || (kind === 'signal' && i.kind === 'background')).map((i) => i.mapping.to));
   return new Set(available.filter((to) => !used.has(to)));
 }
 
@@ -263,7 +288,12 @@ export function createItem(kind: Kind, from: string, to: string, defaultScene?: 
     return { id: itemId(), kind, mapping: { ...rest, from: from as ReadableName, to }, on: true };
   }
   // A crossing keeps its level and direction.
-  return { id: itemId(), kind, mapping: { from: from as EventName, ...crossTuning(from, tuning), to }, on: true };
+  return { id: itemId(), kind: 'event', mapping: { from: from as EventName, ...crossTuning(from, tuning), to }, on: true };
+}
+
+/** A new background: the sound part `to`, at a volume, with no data. */
+export function createBackground(to: string, volume: number, steps?: readonly string[] | null): Item {
+  return { id: itemId(), kind: 'background', mapping: { to, volume, ...(steps && steps.length ? { steps: [...steps] } : {}) }, on: true };
 }
 
 /** The default Scene that recommendations come from. The Drone Pack's comes from its pack. */

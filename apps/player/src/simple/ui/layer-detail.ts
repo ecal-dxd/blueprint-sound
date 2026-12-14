@@ -3,8 +3,8 @@
 // a tone the student made ("Change this tone" opens Create a tone again); its
 // note, its SoundFont preset and, for an event, which note it plays each time.
 // Then what else a signal changes in it: pitch, brightness, pan, space.
-import type { ReadableName } from 'blueprint-sound';
-import { BODY_SIGNALS, bodyChoice, type Item } from '../items.js';
+import type { Mapping, ReadableName } from 'blueprint-sound';
+import { BODY_SIGNALS, bodyName, type Item } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { h, nextId, select } from '../../ui/dom.js';
 import { amountOf, amountRange, amountText, modulationOf, modulationsOf, type LayersBase } from '../layers.js';
@@ -64,7 +64,8 @@ export function layerOptions(player: SimplePlayer, item: Item): HTMLElement | nu
     box.append(h('div', { class: 'field' }, h('span', { class: 'field-label', id: labelId, textContent: 'Each time' }), group));
   }
 
-  box.append(modulations(player, item, layer));
+  // A background plays with no data: nothing follows the body.
+  if (item.kind !== 'background') box.append(modulations(player, item, layer));
 
   const problem = (player.instrument as { problems?: ReadonlyMap<string, string> } | null)?.problems?.get(layer.id);
   if (problem) box.append(h('p', { class: 'line-note warn', textContent: problem }));
@@ -93,7 +94,7 @@ function toneLine(player: SimplePlayer, item: Item, layer: Layer): HTMLElement {
       name: layer.name,
       note: layer.note,
       follow: {
-        label: bodyChoice(item.mapping.from)?.label ?? item.mapping.from,
+        label: bodyName(item),
         play: (sound) => {
           changed = true;
           player.updateLayer(layer.id, { sound });
@@ -188,8 +189,9 @@ function modRow(player: SimplePlayer, parent: Item, mod: Item, param: LayerParam
   let signal: HTMLElement | null = null;
   if (parent.kind === 'event') {
     const selectId = nextId('d-mod-from');
-    const from = select(MOD_SIGNALS, mod.mapping.from, { id: selectId, class: 'mod-from' });
-    if (!MOD_SIGNALS.some((s) => s.value === mod.mapping.from)) from.prepend(new Option(mod.mapping.from, mod.mapping.from, true, true));
+    const now = (mod.mapping as Mapping).from;
+    const from = select(MOD_SIGNALS, now, { id: selectId, class: 'mod-from' });
+    if (!MOD_SIGNALS.some((s) => s.value === now)) from.prepend(new Option(now, now, true, true));
     from.setAttribute('aria-label', `${name} follows`);
     from.addEventListener('change', () => player.update(mod.id, { from: from.value as ReadableName }));
     signal = from;

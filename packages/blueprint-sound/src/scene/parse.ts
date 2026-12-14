@@ -6,6 +6,7 @@ import { INSTRUMENT_IDS } from '../instruments/index.js';
 import { parseLayers } from '../layers/layers.js';
 import { SCALE_NAMES } from '../layers/scale.js';
 import { CURVES, OUTSIDES } from './mapping.js';
+import { checkSteps, parseBackground } from './background.js';
 
 export const SCENE_FORMAT = 'blueprint-sound/scene';
 
@@ -157,6 +158,8 @@ function parseMapping(raw: unknown, index: number): Mapping {
     m.smoothing = s;
   }
   if (given(raw.enabled)) m.enabled = checkBoolean(raw.enabled, where, 'enabled');
+  // Playlist steps it plays in (see steps.ts): kept as an extra field until the contract has it.
+  if (given(raw.steps)) checkSteps(raw.steps, where);
   return { ...m, ...extras(raw, MAPPING_KEYS) };
 }
 
@@ -182,6 +185,7 @@ function parseEventMapping(raw: unknown, index: number): EventMapping {
     }
   }
   if (given(raw.enabled)) m.enabled = checkBoolean(raw.enabled, where, 'enabled');
+  if (given(raw.steps)) checkSteps(raw.steps, where);
   return { ...m, ...extras(raw, EVENT_KEYS) };
 }
 
@@ -287,7 +291,9 @@ export function parseScene(json: unknown): Scene {
   else if (scene.instrument === 'layers') scene.layers = [];
   scene.mappings = ((raw.mappings as unknown[] | undefined) ?? []).map(parseMapping);
   scene.events = ((raw.events as unknown[] | undefined) ?? []).map(parseEventMapping);
-  return ordered({ ...raw, ...scene });
+  // Background sounds (see background.ts): an extra field until the contract has it.
+  const background = given(raw.background) ? parseBackground(raw.background) : undefined;
+  return ordered({ ...raw, ...scene, ...(background ? { background } : {}) } as Scene);
 }
 
 /** Known fields first, in a fixed order, then any others: files read the same every time. */

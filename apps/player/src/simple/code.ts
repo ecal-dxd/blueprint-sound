@@ -17,6 +17,7 @@
 // Scene's .zip (Save Scene makes it), next to the page. The starter pack's
 // sounds come from the CDN. Built-in tones and made tones are in the Scene.
 import type { EventMapping, Scene } from 'blueprint-sound';
+import { backgroundOf } from 'blueprint-sound';
 
 export type CodeKind = 'page' | 'visuals' | 'script';
 
@@ -41,8 +42,8 @@ export const CDN_URL = 'https://cdn.jsdelivr.net/npm/blueprint-sound@1';
 
 export interface CodeInput {
   scene: Scene;
-  /** One name per mapping and per event mapping, in the Scene's order: "Calm → Warm pad". */
-  names?: { mappings: readonly string[]; events: readonly string[] };
+  /** One name per mapping, event mapping and background, in the Scene's order: "Calm → Warm pad". */
+  names?: { mappings: readonly string[]; events: readonly string[]; background?: readonly string[] };
   /** Layers: the Scene plays sound files the student added; they travel in this .zip. */
   zip?: string | null;
   /** Layers: some layers play the starter pack's sounds (from the CDN). */
@@ -105,6 +106,12 @@ function planOf(input: CodeInput): Plan {
     const hook = hooks.get(call) ?? { call, names: [] };
     hook.names.push(name);
     hooks.set(call, hook);
+  });
+
+  // Background sounds play with no data: a line each, and nothing to hook.
+  backgroundOf(scene).forEach((b, i) => {
+    const name = nameOf(input.names?.background, i, `Background: ${b.to}`);
+    lines.push(b.enabled === false ? `${name} (muted)` : name);
   });
 
   return {

@@ -53,8 +53,8 @@ function boot() {
     player.startSound().catch(() => undefined);
     player.openFiles(files).then(openStudio, (err: unknown) => welcome.fail(err instanceof Error ? err.message : String(err)));
   });
-  const creator = mountCreator(player, sounds, (item) => studio.welcomeItem(item));
-  const studio = mountStudio(player, creator);
+  const creator = mountCreator(player, sounds, playlist, (item) => studio.welcomeItem(item));
+  const studio = mountStudio(player, creator, playlist);
   // Copy code (next to Save Scene): the code that plays this Scene in a student's own page.
   mountCopyCode(player, byId<HTMLButtonElement>('copy-code'));
   welcome.show();

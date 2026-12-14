@@ -3,8 +3,8 @@
 // one line with its name that can be muted or removed right there, or opened
 // to change it. Right, the visualizer.
 import '../mapping.css';
-import type { BioStatus, EventMapping, Mapping } from 'blueprint-sound';
-import { crossOf } from 'blueprint-sound';
+import type { Background, BioStatus, EventMapping, Mapping } from 'blueprint-sound';
+import { crossOf, playlistOf, playsInStep, stepsOf } from 'blueprint-sound';
 import { OUTSIDE_OFF, SentPreview } from '../outside.js';
 import { contrastOf, contrastPatch, contrastSlider } from './contrast-slider.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
@@ -22,6 +22,10 @@ import { mountVisualizer } from './visualizer.js';
 import { isModulation, layerSuggestions } from '../layers.js';
 import { CrossWatch, isCrossing } from '../crossing.js';
 import { crossControls, type CrossControls } from './cross-controls.js';
+import type { PlaylistControl } from '../playlist.js';
+import { groupByStep, groupsShown, namesStep } from '../step-groups.js';
+import { stepChips } from './step-chips.js';
+import { BACKGROUND_HINT, volumeSlider } from './background-volume.js';
 
 /** How many suggestions show at once. */
 const MAX_SUGGESTIONS = 4;
@@ -52,7 +56,7 @@ export interface Studio {
 /** How long "Removed … Undo" stays, in ms. */
 const UNDO_TIME = 8000;
 
-export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
+export function mountStudio(player: SimplePlayer, creator: Creator, playlist: PlaylistControl): Studio {
   const sceneName = byId<HTMLInputElement>('scene-name');
   const tag = byId('instrument-tag');
   const status = byId('status');
@@ -162,7 +166,26 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
         h('div', { class: 'field field-inline' }, h('label', { htmlFor: flipId, textContent: 'Flip: high becomes low' }), flip),
       );
     }
+    if (item.kind === 'background') {
+      box.append(
+        h('p', { class: 'line-note', textContent: BACKGROUND_HINT }),
+        volumeSlider(item.mapping.volume, (volume) => player.update(item.id, { volume } as Partial<Background>, false)),
+      );
+    }
     if (layer) box.append(layer);
+    // Own sound per playlist step: the steps this mapping plays in.
+    const steps = stepsOf(item.mapping);
+    const snap = playlist.snapshot;
+    if (snap.playlist || steps) {
+      box.append(
+        stepChips({
+          steps: snap.steps.map((st) => st.name),
+          chosen: steps,
+          playing: snap.playlist?.stepName ?? null,
+          onChange: (next) => player.setSteps(item.id, next),
+        }),
+      );
+    }
     if (!box.childElementCount) return null;
     const listen = player.isLayers ? listenButton(player, item) : null;
     if (listen) box.append(h('div', { class: 'line-foot' }, listen));
@@ -178,7 +201,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const view: LineView = { item, el: h('li'), level, part: null, cross: null, title };
     const body = isOpen ? detail(item, view) : null;
     // A line opens only when it has something to change (an example instrument's event has nothing, its crossing has a level).
-    const canOpen = item.kind === 'signal' || player.isLayers || isCrossing(item);
+    const canOpen = item.kind !== 'event' || player.isLayers || isCrossing(item);
     const toggle = canOpen
       ? h('button', { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } }, title)
       : h('span', { class: 'line-name' }, title);
@@ -337,16 +360,66 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
 
   // ---------------------------------------------------------------- render
 
+  /** Group headings in the list, with their steps (null: every step), to mark the group playing now. */
+  let heads: { el: HTMLLIElement; steps: string[] | null }[] = [];
+
   function render() {
     const items = player.items;
     for (const id of [...open]) if (!items.some((i) => i.id === id)) open.delete(id);
     // A layer's modulations show inside its line, not as lines of their own.
-    views = items.filter((i) => !(player.isLayers && isModulation(i))).map(line);
+    const shown = items.filter((i) => !(player.isLayers && isModulation(i)));
     watch.keep(items.map((i) => i.id));
-    sceneList.replaceChildren(...views.map((v) => v.el));
+    heads = [];
+    const snap = playlist.snapshot;
+    if (shown.length && groupsShown(shown, Boolean(snap.playlist))) {
+      // Own sound per playlist step: the lines under the steps they play in.
+      const groups = groupByStep(shown, snap.steps.map((st) => st.name), snap.playlist?.stepName ?? null);
+      views = [];
+      const els: HTMLElement[] = [];
+      for (const g of groups) {
+        const head = h('li', { class: 'step-group', attrs: { 'data-key': g.key, 'aria-hidden': 'true' } }, h('span', { class: 'step-group-name', textContent: g.label }));
+        heads.push({ el: head, steps: g.steps });
+        els.push(head);
+        for (const item of g.items) {
+          const v = line(item);
+          views.push(v);
+          els.push(v.el);
+        }
+      }
+      sceneList.replaceChildren(...els);
+      markSteps();
+    } else {
+      views = shown.map(line);
+      sceneList.replaceChildren(...views.map((v) => v.el));
+    }
+    sceneList.classList.toggle('by-step', heads.length > 0);
     sceneEmpty.hidden = items.length > 0;
     renderSuggestions();
   }
+
+  /** Which group plays in the step playing now; lines of the others are silent. */
+  function markSteps() {
+    const p = playlist.snapshot.playlist;
+    // A group of chosen steps is "now" when one of them plays; "Every step" always plays, so it isn't marked.
+    for (const head of heads) head.el.classList.toggle('now', Boolean(p && head.steps && namesStep(head.steps, p.stepName)));
+    for (const v of views) v.el.classList.toggle('off-step', !playsInStep(v.item.mapping, p));
+  }
+
+  // A new playlist (or none) changes the groups and the steps to choose from; a new step, which group plays.
+  let playlistKey = '';
+  let stepKey = '';
+  playlist.onChange((s) => {
+    const nextPlaylist = `${s.playlist?.id ?? ''}|${s.steps.map((st) => st.name).join('|')}`;
+    const nextStep = `${s.playlist?.step ?? ''}`;
+    if (nextPlaylist !== playlistKey) {
+      playlistKey = nextPlaylist;
+      stepKey = nextStep;
+      render();
+    } else if (nextStep !== stepKey) {
+      stepKey = nextStep;
+      markSteps();
+    }
+  });
 
   player.on('items', ({ items, structural }) => {
     if (structural) return render();
@@ -422,9 +495,16 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
         v.cross?.setNow(n);
         continue;
       }
+      if (v.item.kind === 'background') {
+        // A background: its volume, while it plays in this step.
+        const b = v.item.mapping;
+        v.level.style.transform = `scaleX(${playsInStep(b, playlistOf(bio)) ? b.volume : 0})`;
+        continue;
+      }
       const m = v.item.mapping;
       const raw = bio.n(m.from);
-      const value = sent.value(v.item.id, raw, m);
+      // Not in the playlist step playing: its sound is faded out.
+      const value = playsInStep(m, playlistOf(bio)) ? sent.value(v.item.id, raw, m) : 0;
       v.level.style.transform = `scaleX(${Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0})`;
       v.el.classList.toggle('lost', !!bio.lost(sourceOf(m.from)));
       v.part?.setNow(raw);

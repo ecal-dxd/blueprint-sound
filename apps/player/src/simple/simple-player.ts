@@ -6,7 +6,7 @@
 // mapping plays (one that is not muted). (Without mappings, an instrument
 // plays its inputs' defaults, which a student's own page may want.)
 // startAudio is not in ../toolkit.ts; T02 is on main, so take it from the package.
-import { crossOf, startAudio } from 'blueprint-sound';
+import { crossOf, startAudio, withSteps } from 'blueprint-sound';
 import type {
   AudioKit,
   Bio,
@@ -47,6 +47,7 @@ import {
   playNote,
 } from './layers-kit.js';
 import {
+  addBackgroundLayer,
   addLayer,
   isLayers,
   LAYERS_LABEL,
@@ -60,6 +61,7 @@ import {
 } from './layers.js';
 import {
   baseOf,
+  createBackground,
   createItem,
   hasSound,
   itemsFromScene,
@@ -71,6 +73,11 @@ import {
   type SceneBase,
   type Tuning,
 } from './items.js';
+
+/** Layers mode: a mapping heard before it is created, or a background (a volume instead of a part of the body). */
+export type Trial =
+  | { kind: Kind; from: string; layer: Omit<Layer, 'id'>; tuning?: Tuning }
+  | { layer: Omit<Layer, 'id'>; volume: number };
 
 /** Where the starter pack sits next to the player page (build/starter-pack.ts copies it there). */
 export const STARTER_PACK_PATH = 'packs/drone-starter/';
@@ -398,14 +405,32 @@ export class SimplePlayer {
    * `sync` false leaves the sound as it is (Create takes over from there:
    * the new layer gets the same id, so it keeps playing without a break).
    */
-  setTrial(next: { kind: Kind; from: string; layer: Omit<Layer, 'id'>; tuning?: Tuning } | null, sync = true) {
+  setTrial(next: Trial | null, sync = true) {
     if (!this.isLayers || !this.base) next = null;
     if (!next && !this.trial) return;
     if (next) {
-      const { layers, item } = addLayer(this.layers, next.kind, next.from, next.layer, next.tuning);
+      const { layers, item } =
+        'volume' in next ? addBackgroundLayer(this.layers, next.layer, next.volume) : addLayer(this.layers, next.kind, next.from, next.layer, next.tuning);
       this.trial = { item, layer: layers[layers.length - 1]! };
     } else this.trial = null;
     if (sync) this.refresh();
+  }
+
+  /**
+   * A background: a sound that plays at a volume, with no data, in every
+   * step or in the playlist steps given. Layers: a new layer holds the sound
+   * (pass `layer`); else `to` is the instrument input it holds.
+   */
+  createBackground(sound: { layer: Omit<Layer, 'id'> } | { to: string }, volume: number, steps?: readonly string[] | null): Item {
+    let item: Item;
+    if ('layer' in sound) {
+      const added = addBackgroundLayer(this.layers, sound.layer, volume, steps);
+      this.setBaseLayers(added.layers);
+      item = added.item;
+    } else item = createBackground(sound.to, volume, steps);
+    this.items = [...this.items, item];
+    this.changed();
+    return item;
   }
 
   /** Play a sound once, to listen before choosing it. It plays even when the Scene is silent. */
@@ -468,6 +493,17 @@ export class SimplePlayer {
   update(id: string, patch: Partial<Item['mapping']>, structural = true) {
     this.items = this.items.map((i) => (i.id === id ? ({ ...i, mapping: { ...i.mapping, ...patch } } as Item) : i));
     this.changed(structural);
+  }
+
+  /**
+   * Own sound per playlist step: the steps a mapping plays in (null: every
+   * step). Returns the changed item.
+   */
+  setSteps(id: string, steps: readonly string[] | null): Item | null {
+    let changed: Item | null = null;
+    this.items = this.items.map((i) => (i.id === id ? (changed = { ...i, mapping: withSteps(i.mapping, steps) } as Item) : i));
+    if (changed) this.changed();
+    return changed;
   }
 
   /** Remove a mapping. Returns what to give `restore` to undo it. */

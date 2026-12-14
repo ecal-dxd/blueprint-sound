@@ -298,3 +298,96 @@
     font-size: 0.6875rem;
   }
 }
+
+/* ------------------------------------------------- own sound per step */
+
+/*
+ * The Scene list by step: a quiet heading over the lines that play in the
+ * same steps ("Every step" first). The heading of the step playing now gets
+ * a small yellow dot; lines of other steps turn faint, their sound faded out.
+ */
+.step-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px) var(--space-2, 8px) var(--space-1, 4px);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-regular, 400);
+  color: var(--text-soft, #606e80);
+}
+
+.step-group:first-child {
+  padding-top: 0;
+}
+
+.step-group-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.step-group.now {
+  color: var(--text, #181d25);
+}
+
+.step-group.now::before,
+.step-chip.playing::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--level, #ffe36e);
+}
+
+.line.off-step .line-level {
+  opacity: 0;
+}
+
+.line.off-step .line-title {
+  color: var(--text-faint, #9aa4b0);
+}
+
+/* "Plays in": Every step, or the steps chosen. */
+.step-field {
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+
+.step-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px);
+}
+
+/* In a white line, chips sit on grey; the steps chosen stay dark. */
+.line-detail .step-chips .chip[aria-pressed='true'] {
+  background: var(--inverse, #181d25);
+  color: var(--on-inverse, #fff);
+}
+
+/* New mapping: a background's Volume, as wide as the other sliders. */
+#creator-volume {
+  justify-items: stretch;
+}
+
+#creator-volume .field-label,
+#creator-volume label {
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+}
+
+/* Four kinds in New mapping (Signal, Event, Crossing, Background): one row on phones too. */
+@media (max-width: 560px) {
+  .segmented.kind {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+
+  .segmented.kind > * {
+    flex: 1 1 auto;
+    padding: 0 var(--space-2, 8px);
+    font-size: var(--fs-sm, 0.875rem);
+  }
+}

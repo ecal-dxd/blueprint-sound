@@ -8,10 +8,13 @@ Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new
 
 - Playlists: `playlistOf(bio)` says which step of a SimData playlist plays (its name, number, time and length), `onPlaylistStep(bio, callback)` runs when a step starts. `startPlaylist()`, `seekPlaylistStep()`, `nextPlaylistStep()` and `prevPlaylistStep()` move SimData; `listPlaylists(bio)` lists SimData's playlists.
 - The demo body (`connect({ demo: true })`) and `npm run fake-simdata` play playlists too, with two of their own.
+- Own sound per playlist step: a mapping or event mapping with `"steps": ["Stress"]` plays only in those steps of a SimData playlist (by name). In the other steps its sound fades out over about 2 seconds and its events stay silent. `stepsOf`, `playsInStep` and `withSteps` read and set it.
+- Background: a Scene's `"background"` list holds sounds at a volume, with no data, in every step or in the steps given (`{ "to": "rain", "volume": 0.6, "steps": ["Rest"] }`). It keeps playing when signals are lost. `backgroundOf` and `withBackground` read and set it.
 
 ### Tools
 
 - The Player: **Playlist**, next to the body buttons, starts one of SimData's playlists. Its steps show above the Scene: tap one to go there, and **Loop** a step, or drag across steps to loop them, while you make your Scene.
+- The Player: **Plays in** on each mapping and in **New mapping** chooses the playlist steps it plays in; the Scene lists mappings under their steps. **Background** in New mapping adds a sound that plays with no data, at a volume.
 - `npx blueprint-sound serve` passes SimData's list of playlists on to phones (`/simdata/api/playlists`).
 
 ## 1.0.0 (15 December 2026)

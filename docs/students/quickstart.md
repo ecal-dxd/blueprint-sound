@@ -80,6 +80,14 @@ SimData can play a playlist: recordings one after the other, each for a while (a
 
 The loop runs in the player: it stops when you close the page. Like the body buttons, a playlist changes SimData for everyone connected to it.
 
+### A sound for each step
+
+While a playlist plays, each mapping can play in every step or only in the steps you choose. Open a mapping and, under **Plays in**, keep **Every step** or press the steps it plays in (a yellow dot marks the step playing now). **New mapping** has the same **Plays in** row. Your Scene then lists its mappings under the steps they play in. In the other steps a mapping's sound fades out over about 2 seconds, like a lost signal, and its events stay silent. The Scene file keeps the steps, so your own page plays them the same way.
+
+### Background music
+
+A background is a sound that plays on its own, whatever the body does: music, rain, a drone under everything else. In **New mapping**, choose **Background**, then a sound (one of yours, a built-in tone, or **Create a tone**), its **Volume**, and, while a playlist plays, the steps it plays in. It keeps playing when a signal is lost. In the steps it doesn't play in, it fades out, and fades back in when its step comes.
+
 ### The built-in sounds
 
 | Sound | What you hear | Good for |

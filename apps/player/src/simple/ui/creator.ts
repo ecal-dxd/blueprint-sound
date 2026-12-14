@@ -20,7 +20,7 @@
 // already moves are left out.
 import type { Item, Kind, Tuning } from '../items.js';
 import type { EventName, ReadableName } from 'blueprint-sound';
-import { BODY_EVENTS, BODY_SIGNALS, bodyChoice, bodyName, itemName } from '../items.js';
+import { BACKGROUND_LABEL, BODY_EVENTS, BODY_SIGNALS, bodyChoice, bodyName, itemName } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { byId, h } from '../../ui/dom.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
@@ -38,22 +38,30 @@ import { contrastPatch, contrastSlider } from './contrast-slider.js';
 import type { LayersBase } from '../layers.js';
 import { MELODIES, recipeOf, type MadeToneSound } from '../layers-kit.js';
 import type { Sounds } from './sounds.js';
+import type { PlaylistControl } from '../playlist.js';
+import { stepChips } from './step-chips.js';
+import { BACKGROUND_HINT, volumeSlider } from './background-volume.js';
+import { BACKGROUND_VOLUME } from 'blueprint-sound';
 
 export interface Creator {
   open(): void;
 }
 
-/** What the window makes: a signal or an event mapping, or a crossing (an event mapping from a signal and a level). */
-type Mode = Kind | 'cross';
+/**
+ * What the window makes: a signal or an event mapping, a crossing (an event
+ * mapping from a signal and a level), or a background (a sound with no data).
+ */
+type Mode = Kind | 'cross' | 'background';
 
 const MODE_HINT: Record<Mode, string> = {
   signal: 'Changes all the time, like your breath.',
   event: 'A moment, like a heartbeat.',
   cross: 'A moment you choose: when a signal crosses a level.',
+  background: 'Music or a sound that plays on its own, with no data.',
 };
 
-/** A crossing is an event mapping: its sound plays once each time. */
-const kindOf = (mode: Mode): Kind => (mode === 'signal' ? 'signal' : 'event');
+/** A crossing is an event mapping: its sound plays once each time. A background holds its sound, like a signal's. */
+const kindOf = (mode: Mode): Kind => (mode === 'signal' || mode === 'background' ? 'signal' : 'event');
 
 /** Filled shapes for the preview button. */
 const PLAY = 'M8 5.5v13l10.5-6.5z';
@@ -75,7 +83,7 @@ function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (item: Item) => void): Creator {
+export function mountCreator(player: SimplePlayer, sounds: Sounds, playlist: PlaylistControl, onCreated: (item: Item) => void): Creator {
   const dialog = byId<HTMLDialogElement>('creator');
   const kindButtons = [...dialog.querySelectorAll<HTMLButtonElement>('.kind-option')];
   const kindHint = byId('kind-hint');
@@ -97,6 +105,9 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   const preview = byId('creator-preview');
   const create = byId<HTMLButtonElement>('create');
   const hear = byId<HTMLButtonElement>('creator-hear');
+  const stepsBox = byId('creator-steps');
+  const volumeBox = byId('creator-volume');
+  const bodyStep = bodyBox.closest<HTMLElement>('.creator-step');
 
   let mode: Mode = 'signal';
   let kind: Kind = 'signal';
@@ -116,6 +127,10 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   let hearing = true;
   /** The chip under the pointer: the live view shows it until the pointer leaves. */
   let hovered: string | null = null;
+  /** The playlist steps the new mapping plays in (null: every step). Shown while a playlist plays. */
+  let steps: string[] | null = null;
+  /** A background's volume. */
+  let volume = BACKGROUND_VOLUME;
 
   function chip(label: string, chosen: boolean, onClick: () => void, body?: string): HTMLButtonElement {
     const b = h('button', { type: 'button', class: 'chip', textContent: label, attrs: { 'aria-pressed': String(chosen) } });
@@ -194,12 +209,14 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
 
   /** Layers: the mapping being made plays live with the Scene, once it has a part of the body and a sound. */
   function tryLive() {
-    const ready = player.isLayers && !!from && !!pick;
+    const background = mode === 'background';
+    const ready = player.isLayers && !!pick && (background || !!from);
     hear.hidden = !ready;
     renderHear();
-    if (!ready || !hearing || !from || !pick) return player.setTrial(null);
+    if (!ready || !hearing || !pick || (!background && !from)) return player.setTrial(null);
     if (!player.audio) void player.startSound();
-    player.setTrial({ kind, from, layer: layerOfPick(pick, kind), tuning: tuning() });
+    if (background) return player.setTrial({ layer: layerOfPick(pick, kind), volume });
+    player.setTrial({ kind, from: from!, layer: layerOfPick(pick, kind), tuning: tuning() });
   }
 
   function renderHear() {
@@ -222,6 +239,19 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
 
   /** The live view: the part of the body pointed at, or else the one chosen. */
   function renderLive() {
+    if (mode === 'background') {
+      // No part of the body: say what a background does instead.
+      liveTitle.textContent = BACKGROUND_LABEL;
+      bodyHint.textContent = BACKGROUND_HINT;
+      bodyHint.classList.remove('warn');
+      liveTrace.hidden = true;
+      liveAll.hidden = true;
+      liveAll.replaceChildren();
+      rows = [];
+      liveFoot.textContent = playlist.snapshot.playlist ? 'It plays in every step, or only in the steps you choose.' : '';
+      liveNow.textContent = '';
+      return;
+    }
     const name = hovered ?? from;
     const choice = name ? bodyChoice(name) : undefined;
     liveTitle.textContent = choice?.label ?? (mode === 'event' ? 'Choose an event' : 'Choose a signal');
@@ -288,7 +318,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     if (!inst) return [];
     if (kind === 'event') return inst.triggers.map((t) => ({ name: t.name, label: t.label || t.name, text: t.description ?? '' }));
     // Two signals on one part of the sound fight each other: leave out the parts already moved.
-    const moved = new Set(player.items.filter((i) => i.kind === 'signal').map((i) => i.mapping.to));
+    const moved = new Set(player.items.filter((i) => i.kind !== 'event').map((i) => i.mapping.to));
     return inst.inputs.filter((i) => !moved.has(i.name)).map((i) => ({ name: i.name, label: i.label || i.name, text: i.description ?? '' }));
   }
 
@@ -430,6 +460,12 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
 
   function renderFoot() {
     let name = '';
+    if (mode === 'background') {
+      const sound = player.isLayers ? (pick ? layerOfPick(pick, kind).name : null) : to ? (soundLabels(player).inputs.get(to) ?? to) : null;
+      preview.textContent = sound ? `${BACKGROUND_LABEL}: ${sound}` : '';
+      create.disabled = !sound;
+      return;
+    }
     if (player.isLayers) {
       if (from && pick) name = `${bodyName({ kind, mapping: { from, ...tuning() } as Item['mapping'] })} → ${layerOfPick(pick, kind).name}`;
       create.disabled = !from || !pick;
@@ -454,6 +490,9 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     showMore = false;
     for (const b of kindButtons) b.setAttribute('aria-checked', String(b.dataset.kind === mode));
     kindHint.textContent = MODE_HINT[mode];
+    // A background has no part of the body: its volume instead.
+    if (bodyStep) bodyStep.hidden = mode === 'background';
+    renderVolume();
     if (pick) pick = { ...pick, melody: kind === 'event' && pick.choice.kind !== 'file' ? 'up' : 'same' };
     renderBody();
     renderSound();
@@ -485,20 +524,70 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     renderBody();
   });
 
+  /** "Plays in": while a playlist plays, the new mapping can play in chosen steps only. */
+  function renderSteps() {
+    const snap = playlist.snapshot;
+    stepsBox.hidden = !snap.playlist;
+    if (!snap.playlist) return stepsBox.replaceChildren();
+    stepsBox.replaceChildren(
+      stepChips({
+        steps: snap.steps.map((st) => st.name),
+        chosen: steps,
+        playing: snap.playlist.stepName,
+        onChange: (next) => (steps = next),
+      }),
+    );
+  }
+
+  // A playlist starts, ends or moves on while the window is open: the steps to choose from follow.
+  let shownSteps = '';
+  playlist.onChange((snap) => {
+    const next = `${snap.playlist?.id ?? ''}|${snap.playlist?.step ?? ''}|${snap.steps.map((st) => st.name).join('|')}`;
+    if (next === shownSteps) return;
+    shownSteps = next;
+    if (!dialog.open) return;
+    const focused = stepsBox.contains(document.activeElement) ? document.activeElement?.textContent : null;
+    renderSteps();
+    if (focused) [...stepsBox.querySelectorAll('button')].find((b) => b.textContent === focused)?.focus();
+  });
+
+  /** A background's volume, heard live while it moves. */
+  function renderVolume() {
+    volumeBox.hidden = mode !== 'background';
+    if (mode !== 'background') return volumeBox.replaceChildren();
+    volumeBox.replaceChildren(
+      volumeSlider(volume, (v) => {
+        volume = v;
+        tryLive();
+      }),
+    );
+  }
+
+  /** The new mapping, with the steps chosen. */
+  function created(item: Item) {
+    dialog.close();
+    onCreated((steps && player.setSteps(item.id, steps)) || item);
+  }
+
   create.addEventListener('click', () => {
+    if (mode === 'background') {
+      if (player.isLayers) {
+        if (!pick) return;
+        // The sound being tried becomes the real one: same layer, no break in the sound.
+        player.setTrial(null, false);
+        return created(player.createBackground({ layer: layerOfPick(pick, kind) }, volume));
+      }
+      if (!to) return;
+      return created(player.createBackground({ to }, volume));
+    }
     if (player.isLayers) {
       if (!from || !pick) return;
       // The mapping being tried becomes the real one: same layer, no break in the sound.
       player.setTrial(null, false);
-      const item = player.createLayer(kind, from, layerOfPick(pick, kind), tuning());
-      dialog.close();
-      onCreated(item);
-      return;
+      return created(player.createLayer(kind, from, layerOfPick(pick, kind), tuning()));
     }
     if (!from || !to) return;
-    const item = player.create(kind, from, to, tuning());
-    dialog.close();
-    onCreated(item);
+    created(player.create(kind, from, to, tuning()));
   });
 
   // A crossing: drag up or down on the live view to move the level.
@@ -549,6 +638,9 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     open() {
       pick = null;
       hearing = true;
+      steps = null;
+      volume = BACKGROUND_VOLUME;
+      renderSteps();
       setKind('signal');
       dialog.showModal();
       requestAnimationFrame(loop);
