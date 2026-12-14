@@ -46,6 +46,7 @@ Scan the QR code with the phone. Laptop and phone must be on the same Wi-Fi.
 
 - `connect()`: every signal in its own unit (`bio.value('bpm')`) and 0–1 (`bio.n('breath')`), events (`heartbeat`, `breath.in`, `breath.out`, `eda.burst`, `state.change`…), and Signal lost when SimData pauses, a sensor detaches or the connection drops.
 - `bio.onCross('calm', 0.7, callback)`: your own event, each time a signal passes a level (up, down or both).
+- Playlists: `playlistOf(bio)` and `onPlaylistStep(bio, callback)` follow SimData's playlists, and a mapping can play only in the steps you choose.
 - `startAudio()`: sound that starts from one tap and keeps going on phones.
 - Four instruments: Heart & Breath, Band Choir, Mood Pad, Drone Pack. `play()` starts one with its default Scene.
 - Layers: your own sounds (audio files, SoundFonts, SFZ, built-in tones or tones you make in the player), one per mapping. Save a Layers Scene from the player as a `.zip` with its sounds, and play it in your page with `playScenes()` or `loadScene()`.
