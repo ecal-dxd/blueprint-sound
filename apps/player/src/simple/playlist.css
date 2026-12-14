@@ -1,0 +1,393 @@
+/* Playlists: the Playlist button in the top bar and its list, and the steps
+   bar at the top of the studio. Light grey tile, white steps, light type, no
+   strokes. The step playing shows a thin dark line as it goes; while a loop
+   plays, the steps outside it fade. Tokens from tokens.css. */
+
+/* ------------------------------------------------------------ top bar */
+
+.menu-playlist {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+}
+
+.menu-playlist-icon {
+  display: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.playlist-choices {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playlist-choice {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--tap, 44px);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border: 0;
+  border-radius: var(--radius-md, 12px);
+  corner-shape: squircle;
+  background: transparent;
+  color: var(--text, #181d25);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playlist-choice:hover {
+  background: var(--surface, #f2f3f6);
+}
+
+.playlist-choice[aria-pressed='true'] {
+  background: var(--surface, #f2f3f6);
+}
+
+.playlist-choice-name {
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-regular, 400);
+}
+
+.playlist-choice-meta,
+.playlist-choice-wait {
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+}
+
+.playlist-choice-wait {
+  padding: var(--space-2, 0.5rem);
+}
+
+.playlist-panel-error {
+  color: var(--danger, #b3261e);
+}
+
+.playlist-panel-error[hidden] {
+  display: none;
+}
+
+/* -------------------------------------------------------- steps bar */
+
+.playlist {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-4, 1rem) var(--pad, 1.25rem);
+}
+
+.playlist[hidden] {
+  display: none;
+}
+
+.playlist-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+  min-width: 0;
+}
+
+.playlist-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-md, 1rem);
+  font-weight: var(--fw-regular, 400);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.playlist-time {
+  flex: 1 0 auto;
+  margin: 0;
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+  font-variant-numeric: tabular-nums;
+}
+
+.playlist-loop {
+  flex: none;
+  background: var(--surface-raised, #fff);
+}
+
+.playlist-loop svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The steps, side by side, as wide as they last. Drag across them on a phone too. */
+.playlist-steps {
+  display: flex;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.playlist-step-item {
+  /* As wide as the step lasts (--weight, set per step). */
+  flex: var(--weight, 1) 1 0;
+  min-width: 0;
+}
+
+.playlist-step {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem) var(--space-3, 0.75rem);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-md, 12px);
+  corner-shape: squircle;
+  background: var(--surface-raised, #fff);
+  color: var(--text-soft, #606e80);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity var(--fast, 150ms) var(--ease, ease),
+    color var(--fast, 150ms) var(--ease, ease);
+  -webkit-touch-callout: none;
+}
+
+.playlist-step:hover {
+  color: var(--text, #181d25);
+}
+
+.playlist-step[aria-current='step'] {
+  color: var(--text, #181d25);
+}
+
+.playlist-step-name {
+  overflow: hidden;
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.playlist-step[aria-current='step'] .playlist-step-name {
+  font-weight: var(--fw-regular, 400);
+}
+
+.playlist-step-meta {
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+  font-variant-numeric: tabular-nums;
+}
+
+/* How far the step playing has gone: a thin dark line along its bottom. */
+.playlist-step-bar {
+  position: absolute;
+  left: var(--space-3, 0.75rem);
+  right: var(--space-3, 0.75rem);
+  bottom: var(--space-2, 0.5rem);
+  height: var(--slider-track, 2px);
+  border-radius: 1px;
+  background: var(--inverse, #181d25);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 200ms linear;
+}
+
+.playlist-step:not([aria-current='step']) .playlist-step-bar {
+  transition: none;
+}
+
+/* A loop: the steps outside it fade. */
+.playlist[data-looping='true'] .playlist-step[data-loop='false'] {
+  opacity: 0.4;
+}
+
+.playlist-hint {
+  margin: 0;
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+}
+
+/* ------------------------------------------------------------- phones */
+
+@media (max-width: 560px) {
+  /* The top bar is full: Playlist shows as an icon. */
+  .menu-playlist {
+    flex: none;
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .menu-playlist-icon {
+    display: block;
+  }
+
+  .menu-playlist-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .playlist {
+    padding: var(--space-3, 0.75rem);
+  }
+
+  .playlist-step {
+    min-height: 52px;
+    padding: var(--space-2, 0.5rem) var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  }
+
+  /* Narrow steps: the name may take two lines. */
+  .playlist-step-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--fs-xs, 0.75rem);
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    line-height: 1.25;
+  }
+
+  /* Names matter more than lengths on a phone: the steps share the width. */
+  .playlist-step-item {
+    flex-grow: 1;
+  }
+
+  .playlist-step-bar {
+    left: var(--space-2, 0.5rem);
+    right: var(--space-2, 0.5rem);
+  }
+
+  .playlist-loop {
+    padding: 0 var(--space-3, 0.75rem);
+  }
+}
+
+/* The smallest phones: the five buttons of the top bar share 300 px. */
+@media (max-width: 380px) {
+  .menu-presets .menu-preset {
+    padding: 0 2px;
+    font-size: 0.6875rem;
+  }
+}
+
+/* ------------------------------------------------- own sound per step */
+
+/*
+ * The Scene list by step: a quiet heading over the lines that play in the
+ * same steps ("Every step" first). The heading of the step playing now gets
+ * a small yellow dot; lines of other steps turn faint, their sound faded out.
+ */
+.step-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px) var(--space-2, 8px) var(--space-1, 4px);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: var(--fw-regular, 400);
+  color: var(--text-soft, #606e80);
+}
+
+.step-group:first-child {
+  padding-top: 0;
+}
+
+.step-group-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.step-group.now {
+  color: var(--text, #181d25);
+}
+
+.step-group.now::before,
+.step-chip.playing::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--level, #ffe36e);
+}
+
+.line.off-step .line-level {
+  opacity: 0;
+}
+
+.line.off-step .line-title {
+  color: var(--text-faint, #9aa4b0);
+}
+
+/* "Plays in": Every step, or the steps chosen. */
+.step-field {
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+
+.step-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px);
+}
+
+/* In a white line, chips sit on grey; the steps chosen stay dark. */
+.line-detail .step-chips .chip[aria-pressed='true'] {
+  background: var(--inverse, #181d25);
+  color: var(--on-inverse, #fff);
+}
+
+/* New mapping: a background's Volume, as wide as the other sliders. */
+#creator-volume {
+  justify-items: stretch;
+}
+
+#creator-volume .field-label,
+#creator-volume label {
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: var(--fw-light, 300);
+  color: var(--text-soft, #606e80);
+}
+
+/* Four kinds in New mapping (Signal, Event, Crossing, Background): one row on phones too. */
+@media (max-width: 560px) {
+  .segmented.kind {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+
+  .segmented.kind > * {
+    flex: 1 1 auto;
+    padding: 0 var(--space-2, 8px);
+    font-size: var(--fs-sm, 0.875rem);
+  }
+}

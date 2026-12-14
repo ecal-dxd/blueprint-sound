@@ -7,8 +7,8 @@
  * readyState, send, close, onopen/onmessage/onclose/onerror and
  * addEventListener/removeEventListener for 'open' | 'message' | 'close' | 'error'.
  */
-import type { PresetKey, SimDataCommand } from '../contracts.js';
-import { SimDataSimulator } from './simulator.js';
+import type { PresetKey } from '../contracts.js';
+import { SimDataSimulator, type FakeCommand } from './simulator.js';
 
 type Kind = 'open' | 'message' | 'close' | 'error';
 type Listener = (event: { data?: string; type: Kind }) => void;
@@ -65,9 +65,9 @@ export class FakeSimDataSocket {
 
   send(data: string): void {
     if (this.readyState !== 1) throw new Error('FakeSimDataSocket is not open');
-    let cmd: SimDataCommand;
+    let cmd: FakeCommand;
     try {
-      cmd = JSON.parse(data) as SimDataCommand;
+      cmd = JSON.parse(data) as FakeCommand;
     } catch {
       return; // SimData ignores malformed messages
     }

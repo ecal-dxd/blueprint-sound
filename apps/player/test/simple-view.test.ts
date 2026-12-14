@@ -81,7 +81,7 @@ describe('items and Scenes', () => {
     // The file format accepts it as it is, and it comes back the same.
     const parsed = parseScene(JSON.parse(JSON.stringify(scene)));
     const back = itemsFromScene(parsed);
-    expect(back.map((i) => [i.kind, i.mapping.from, i.mapping.to, i.on])).toEqual([
+    expect(back.map((i) => [i.kind, (i.mapping as { from?: string }).from, i.mapping.to, i.on])).toEqual([
       ['signal', 'calm', 'mood', true],
       ['signal', 'breath', 'swell', false],
       ['event', 'breath.out', 'chord', true],
