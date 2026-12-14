@@ -96,7 +96,7 @@ Example: the starter pack has four looping layers in D (sub, body, air, tension)
 
 ### Layer
 
-One sound that one mapping drives: a signal sets its volume, or an event plays it. In **Layers**, each of your sounds is a layer: a sound file, a SoundFont, an SFZ or a built-in tone.
+One sound that one mapping drives: a signal sets its volume, or an event plays it. In **Layers**, each of your sounds is a layer: a sound file, a SoundFont, an SFZ, a built-in tone or a tone you made with **Create a tone**.
 Example: choose **Layers**, add a rain recording, and let calm set its volume.
 
 ### Mix

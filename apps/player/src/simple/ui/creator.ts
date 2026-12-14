@@ -13,8 +13,9 @@
 // live with the Scene, as it will after Create: Pause and Play stop and start
 // it. Closing the window stops it.
 //
-// In a Layers Scene (every new Scene) the sound is one of the built-in tones
-// or a sound the student added. In a Scene made with an example instrument,
+// In a Layers Scene (every new Scene) the sound is one of the built-in tones,
+// a tone the student makes ("Create a tone" opens a window of its own, see
+// tone-maker.ts) or a sound the student added. In a Scene made with an example instrument,
 // it is the part of the instrument the mapping moves; parts another signal
 // already moves are left out.
 import type { Item, Kind, Tuning } from '../items.js';
@@ -26,6 +27,8 @@ import { FOCUS_WARNING } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
 import { soundLabels } from './labels.js';
 import { hintOf, layerOfPick, renderSoundPicker, type SoundPick } from './sound-picker.js';
+import { openToneMaker, type ToneFollow } from './tone-maker.js';
+import { madeToneChoice } from '../made-tones.js';
 import { drawCross, drawEvents, drawSignal, nowText, rateText, recordBody, valueAtY } from './body-preview.js';
 import { crossControls, type CrossControls, type CrossSetting } from './cross-controls.js';
 import { startLevel } from '../crossing.js';
@@ -33,7 +36,7 @@ import { MELODY_SHORT } from './layer-detail.js';
 import { noteSlider } from './note-slider.js';
 import { contrastPatch, contrastSlider } from './contrast-slider.js';
 import type { LayersBase } from '../layers.js';
-import { MELODIES } from '../layers-kit.js';
+import { MELODIES, recipeOf, type MadeToneSound } from '../layers-kit.js';
 import type { Sounds } from './sounds.js';
 
 export interface Creator {
@@ -291,19 +294,33 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
 
   function renderSound() {
     if (player.isLayers) {
-      renderSoundPicker(soundBox, player, sounds, kind, pick, (next) => {
-        pick = next;
-        renderSound();
-        renderFoot();
-        // With a part of the body, the sound plays live; without one (or paused), it plays once to hear it.
-        if (from && hearing) tryLive();
-        else {
-          tryLive();
-          void player.preview(layerOfPick(next, kind)).catch(() => (soundHint.textContent = 'This sound could not play.'));
-        }
-      });
+      renderSoundPicker(
+        soundBox,
+        player,
+        sounds,
+        kind,
+        pick,
+        (next) => {
+          pick = next;
+          renderSound();
+          renderFoot();
+          // With a part of the body, the sound plays live; without one (or paused), it plays once to hear it.
+          if (from && hearing) tryLive();
+          else {
+            tryLive();
+            void player.preview(layerOfPick(next, kind)).catch(() => (soundHint.textContent = 'This sound could not play.'));
+          }
+        },
+        () => makeTone(null),
+      );
       soundHint.replaceChildren();
       if (pick) soundHint.append(h('span', { textContent: capital(hintOf(pick.choice)) }));
+      // A tone made here can be changed again.
+      if (pick && recipeOf(pick.choice.sound)) {
+        const edit = h('button', { type: 'button', class: 'text-button', textContent: 'Change this tone' });
+        edit.addEventListener('click', () => makeTone(pick));
+        soundHint.append(edit);
+      }
       renderSoundOptions();
       return;
     }
@@ -334,6 +351,46 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
       ),
     );
     soundHint.textContent = capital(options.find((o) => o.name === to)?.text ?? '');
+  }
+
+  /**
+   * "Create a tone": its own window, above this one. While it is open it plays
+   * the tone instead of this window's sound: steady, or with the part of the
+   * body chosen here. The tone it makes becomes this mapping's sound.
+   */
+  function makeTone(editing: SoundPick | null) {
+    const recipe = editing ? recipeOf(editing.choice.sound) : null;
+    const made = (sound: MadeToneSound, name: string): SoundPick => ({
+      choice: madeToneChoice(name, sound.recipe),
+      note: pick?.note,
+      melody: kind === 'event' ? (pick?.melody ?? 'up') : 'same',
+    });
+    const part = from;
+    const follow: ToneFollow | null =
+      part && player.isLayers
+        ? {
+            label: bodyChoice(part)?.label ?? part,
+            play: (sound, name) => {
+              if (!player.audio) void player.startSound();
+              player.setTrial({ kind, from: part, layer: layerOfPick(made(sound, name), kind), tuning: tuning() });
+            },
+            stop: () => player.setTrial(null),
+          }
+        : null;
+    openToneMaker(player, {
+      kind,
+      recipe: recipe ?? undefined,
+      name: editing?.choice.name,
+      note: pick?.note,
+      follow,
+      onUse: (sound, name) => {
+        pick = made(sound, name);
+        renderSound();
+        renderFoot();
+      },
+      // Back here: this window's sound plays again (the new tone, after "Use this tone").
+      onClose: () => tryLive(),
+    });
   }
 
   /** Layers: the note, and for an event which note it plays each time, chosen right here. */

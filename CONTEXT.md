@@ -56,6 +56,10 @@ _Avoid_: playlist, bus, group
 One sound that one mapping drives: a signal sets its volume, or an event plays it. A pack's sound files are layers, and so are the student's own sounds in a Layers Scene.
 _Avoid_: track, stem, voice
 
+**Tone**:
+A sound the toolkit makes in the browser, with no file: a built-in tone, or one a student makes with **Create a tone** in New mapping. A made tone is saved in the Scene as a short recipe (character, brightness, thickness, movement, octave, fade in, fade out), so it plays in any page.
+_Avoid_: synth, patch, preset (a preset is a SimData body state)
+
 **Pack**:
 A folder of sound files in one key, with a manifest that says which signal or event drives each file.
 _Avoid_: sample library, bank, sound kit

@@ -1,0 +1,137 @@
+/* "Create a tone": a window of its own, opened from New mapping. It reuses
+   New mapping's layout (.creator, .creator-body, .creator-live…): controls on
+   the left, the tone on a grey tile on the right. A little smaller, so New
+   mapping still shows around it. */
+
+.creator.tone-maker {
+  width: min(940px, calc(100% - 2 * var(--space-7)));
+  height: min(680px, calc(100dvh - 2 * var(--space-7)));
+}
+
+.creator.tone-maker::backdrop {
+  background: rgba(24, 29, 37, 0.1);
+}
+
+/* Sliders take the whole column; chips and segmented rows keep their size. */
+.tone-controls .creator-step {
+  justify-items: stretch;
+  gap: var(--space-3);
+}
+
+.tone-controls .chips,
+.tone-controls .segmented {
+  justify-self: start;
+}
+
+.tone-controls .slider-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.tone-controls .segmented > * {
+  padding: 0 var(--space-3);
+}
+
+.tone-note {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+/* The tone: its name, its wave, and (events) its shape over time. */
+.tone-view {
+  gap: var(--space-3);
+}
+
+.creator-live .tone-name {
+  width: calc(100% + var(--space-2));
+  min-height: 0;
+  margin: 0 0 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-light);
+  letter-spacing: var(--tracking-tight);
+}
+
+.creator-live .tone-name:hover,
+.creator-live .tone-name:focus {
+  background-color: var(--surface-raised);
+}
+
+.creator-live .tone-name:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+}
+
+.creator-live > .tone-wave {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 0;
+  min-height: 150px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.tone-shape-box {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.tone-shape-box[hidden] {
+  display: none;
+}
+
+.tone-view-label {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-light);
+  color: var(--text-soft);
+}
+
+.tone-shape {
+  width: 100%;
+  height: 88px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.tone-listen .segmented {
+  background: var(--surface-2);
+}
+
+.tone-listen .live-foot {
+  margin: 0;
+}
+
+/* Narrower windows: the tone goes on top, smaller, like New mapping's live view. */
+@media (max-width: 760px) {
+  .creator-live > .tone-wave {
+    flex: none;
+    height: 96px;
+    min-height: 0;
+  }
+
+  .tone-shape {
+    height: 56px;
+  }
+
+  .creator-live .tone-name {
+    font-size: var(--fs-lg);
+  }
+}
+
+/* Phones: the whole screen, like New mapping. */
+@media (max-width: 560px) {
+  .creator.tone-maker {
+    width: 100%;
+    height: 100dvh;
+  }
+
+  .tone-shape-box .tone-view-label {
+    display: none;
+  }
+
+  .tone-maker .creator-foot .preview {
+    display: none;
+  }
+}

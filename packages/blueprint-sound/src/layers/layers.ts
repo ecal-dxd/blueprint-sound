@@ -37,6 +37,7 @@ import type {
 import { FILE_ROOT, type SampleSet } from './samples.js';
 import { scaleNotes, snapToScale, stepInScale } from './scale.js';
 import { isTone } from './tones.js';
+import { closestTone, parseToneRecipe, recipeKey, recipeOf, type MadeToneSound } from './made-tones.js';
 import { playNote, type Voice } from './voice.js';
 
 // The Scene file's types live in contracts.ts; they are re-exported here for older imports.
@@ -84,6 +85,8 @@ const MAX_NOTES = 6;
 const LOOPED_LENGTH = 4;
 const RANDOM_SPAN = 5;
 const UP_STEPS = 8;
+/** A layer that starts again (its sound or note changed) while it plays comes in this fast, whatever its fade-in. */
+const RESTART_ATTACK = 0.06;
 
 /** What a signal can change in a layer, besides its volume. */
 export type LayerParam = 'pitch' | 'brightness' | 'pan' | 'space';
@@ -135,7 +138,11 @@ const layerKey = (l: Layer) =>
 /** True when two layer lists play the same thing. */
 export const sameLayers = (a: readonly Layer[], b: readonly Layer[]) => a.length === b.length && a.every((l, i) => layerKey(l) === layerKey(b[i]!));
 
-const soundKey = (s: LayerSound) => ('tone' in s ? `tone:${s.tone}` : `file:${s.file}#${s.preset ?? ''}`);
+const soundKey = (s: LayerSound) => {
+  if (!('tone' in s)) return `file:${s.file}#${s.preset ?? ''}`;
+  const recipe = recipeOf(s);
+  return recipe ? `made:${recipeKey(recipe)}` : `tone:${s.tone}`;
+};
 /** What makes a layer need a new voice: its sound, how it plays and its note. */
 const shapeKey = (l: Layer) => `${soundKey(l.sound)}|${l.play}|${l.note ?? ''}`;
 
@@ -167,6 +174,28 @@ interface Running {
   step: number;
   last: number | null;
   isLost: boolean;
+}
+
+/**
+ * The zones a hold layer plays. A tone made from a recipe always holds there
+ * (its signal sets its volume). A layer that starts again while it plays (its
+ * sound or note changed) comes in quickly instead of fading in again.
+ */
+function holding(set: SampleSet, layer: Layer, again: boolean): SampleSet {
+  const recipe = recipeOf(layer.sound);
+  if (!again && !(recipe && !recipe.holds)) return set;
+  return {
+    ...set,
+    zones: set.zones.map((z) => {
+      const zone = { ...z };
+      if (again) zone.attack = Math.min(zone.attack ?? 0, RESTART_ATTACK);
+      if (recipe) {
+        zone.sustain = 1;
+        delete zone.decay;
+      }
+      return zone;
+    }),
+  };
 }
 
 /** Make a Layers instrument. It works with an OfflineAudioContext too. */
@@ -259,7 +288,11 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
     }
   }
 
-  async function start(layer: Layer, carried?: Record<LayerParam, ParamState>): Promise<Running> {
+  /** A layer started again keeps its parameters and, for a hold layer, the volume its signal gave it. */
+  type Carried = { params: Record<LayerParam, ParamState>; level: number; isLost: boolean };
+
+  async function start(layer: Layer, again?: Carried): Promise<Running> {
+    const carried = again?.params;
     const trim = ctx.createGain();
     trim.gain.value = Math.pow(10, (layer.gainDb ?? 0) / 20);
     const filter = ctx.createBiquadFilter();
@@ -274,8 +307,10 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
       pitch.start();
     }
     const level = ctx.createGain();
-    level.gain.value = layer.play === 'hold' ? 0 : 1;
+    // A hold layer starts silent until its signal sets it, or where it was if it plays again.
+    level.gain.value = layer.play === 'hold' ? (again?.level ?? 0) : 1;
     const lost = ctx.createGain();
+    if (again?.isLost) lost.gain.value = 0;
     const dry = ctx.createGain();
     const send = ctx.createGain();
     send.gain.value = 0;
@@ -307,7 +342,7 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
       notes: [],
       step: 0,
       last: null,
-      isLost: false,
+      isLost: again?.isLost ?? false,
     };
     // A layer started again (new sound) keeps where its parameters were.
     for (const p of LAYER_PARAMS) {
@@ -325,7 +360,7 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
       problems.set(layer.id, (error as Error).message);
     }
     if (r.set && layer.play === 'hold' && !disposed) {
-      r.held = playNote(ctx, r.set, { note: layerNote(layer, r.set), time: ctx.currentTime, forceLoop: true, detune: pitch ?? undefined }, trim);
+      r.held = playNote(ctx, holding(r.set, layer, !!again), { note: layerNote(layer, r.set), time: ctx.currentTime, forceLoop: true, detune: pitch ?? undefined }, trim);
     }
     return r;
   }
@@ -352,14 +387,14 @@ export async function createLayers(ctx: BaseAudioContext, options: LayersOptions
     const seen = new Set<string>();
     const unique = next.filter((l) => !seen.has(l.id) && seen.add(l.id));
     const jobs: Promise<void>[] = [];
-    const carried = new Map<string, Record<LayerParam, ParamState>>();
+    const carried = new Map<string, Carried>();
     for (const [id, r] of running) {
       const now = unique.find((l) => l.id === id);
       // A layer whose sound was missing tries again: the sound may have been added since.
       if (!now || shapeKey(now) !== r.shape || r.set === null) {
         running.delete(id);
         release(r);
-        if (now) carried.set(id, r.params);
+        if (now) carried.set(id, { params: r.params, level: r.level.gain.value, isLost: r.isLost });
       } else {
         r.layer = now;
         r.trim.gain.setTargetAtTime(r.comp * Math.pow(10, (now.gainDb ?? 0) / 20), ctx.currentTime, 0.05);
@@ -546,11 +581,20 @@ export function parseLayers(json: unknown): Layer[] {
     else if (seen.has(id)) problems.push(`${where}: the id '${id}' is used twice.`);
     const sound = raw.sound;
     let parsedSound: LayerSound | null = null;
-    if (isObject(sound) && isTone(sound.tone)) parsedSound = { tone: sound.tone };
+    if (isObject(sound) && sound.recipe !== undefined && (sound.tone === undefined || isTone(sound.tone))) {
+      // A tone the student made: its recipe, and the closest built-in tone (filled in when missing).
+      try {
+        const recipe = parseToneRecipe(sound.recipe);
+        const made: MadeToneSound = { tone: isTone(sound.tone) ? sound.tone : closestTone(recipe), recipe };
+        parsedSound = made;
+      } catch (error) {
+        problems.push(`${where}: ${(error as Error).message}`);
+      }
+    } else if (isObject(sound) && isTone(sound.tone)) parsedSound = { tone: sound.tone };
     else if (isObject(sound) && typeof sound.file === 'string' && sound.file.trim()) {
       parsedSound = { file: sound.file };
       if (typeof sound.preset === 'string' && sound.preset.trim()) parsedSound.preset = sound.preset;
-    } else problems.push(`${where}: "sound" must be { "file": "rain.wav" }, { "file": "piano.sf2", "preset": "Piano" } or { "tone": "soft" } (found ${show(sound)}).`);
+    } else problems.push(`${where}: "sound" must be { "file": "rain.wav" }, { "file": "piano.sf2", "preset": "Piano" }, { "tone": "soft" } or { "recipe": { "character": "round" } } (found ${show(sound)}).`);
     if (raw.play !== 'hold' && raw.play !== 'once') problems.push(`${where}: "play" must be "hold" (a signal sets its volume) or "once" (an event plays it). Found ${show(raw.play)}.`);
     if (raw.note !== undefined && (typeof raw.note !== 'number' || !Number.isFinite(raw.note) || raw.note < 0 || raw.note > 127)) {
       problems.push(`${where}: "note" must be a MIDI note from 0 to 127 (62 is D4). Found ${show(raw.note)}.`);

@@ -12,7 +12,8 @@ import { baseName, decodeSound, extensionOf, isAudioFile, multiSoundSet, type Sa
 import { noteFromFileName } from './scale.js';
 import { parseSoundFont, type SoundFont } from './sf2.js';
 import { folderOf, joinPath, parseSfz, sfzSampleSet, type SfzInstrument } from './sfz.js';
-import { SUSTAINED_TONES, TONE_LABELS, TONES, toneSampleSet } from './tones.js';
+import { SUSTAINED_TONES, TONE_LABELS, TONES } from './tones.js';
+import { builtInSampleSet, recipeOf } from './made-tones.js';
 import { isJunkPath, readZip } from './zip.js';
 
 export type SoundKind = 'tone' | 'file' | 'soundfont' | 'sfz';
@@ -312,6 +313,14 @@ export class SoundLibrary {
 
   /** The Sample set a layer's sound plays, made once per audio context. */
   resolve(ctx: BaseAudioContext, sound: LayerSound): Promise<SampleSet> {
+    // Made tones keep their own short cache: a student trying a recipe makes many of them.
+    if (recipeOf(sound)) {
+      try {
+        return Promise.resolve(builtInSampleSet(ctx, sound)!);
+      } catch (error) {
+        return Promise.reject(error as Error);
+      }
+    }
     let cache = this.sets.get(ctx);
     if (!cache) this.sets.set(ctx, (cache = new Map()));
     const key = 'tone' in sound ? `tone:${sound.tone}` : `file:${sound.file}#${sound.preset ?? ''}`;
@@ -325,7 +334,9 @@ export class SoundLibrary {
   }
 
   private async make(ctx: BaseAudioContext, sound: LayerSound): Promise<SampleSet> {
-    if ('tone' in sound) return toneSampleSet(ctx, sound.tone);
+    const builtIn = builtInSampleSet(ctx, sound);
+    if (builtIn) return builtIn;
+    if ('tone' in sound) throw new Error('Unknown tone.');
     const path = sound.file;
     const sf = this.soundfonts.get(path);
     if (sf) return sf.sampleSet(ctx, sound.preset ?? 0);

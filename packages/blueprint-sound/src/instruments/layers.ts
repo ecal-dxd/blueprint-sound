@@ -8,16 +8,16 @@
  * change live.
  *
  * Sounds come from `options.sounds`, a SoundLibrary with the student's files.
- * Without one, only the built-in tones play, like in the default Scene.
+ * Without one, only the built-in tones and made tones (a recipe) play.
  */
 import type { InstrumentDefinition, LayerSound } from '../contracts.js';
 import { createLayers, LAYERS_ID } from '../layers/layers.js';
 import type { SampleSet } from '../layers/samples.js';
-import { toneSampleSet } from '../layers/tones.js';
+import { builtInSampleSet } from '../layers/made-tones.js';
 
-/** Built-in tones only: what Layers plays without a sound library. */
+/** Built-in tones and tones made from a recipe: what Layers plays without a sound library. */
 function builtIn(ctx: BaseAudioContext, sound: LayerSound): Promise<SampleSet> {
-  if ('tone' in sound) return Promise.resolve(toneSampleSet(ctx, sound.tone));
+  if ('tone' in sound) return Promise.resolve(builtInSampleSet(ctx, sound)!);
   return Promise.reject(
     new Error(`"${sound.file}" is a sound file: add it to a SoundLibrary and play with { sounds: library }.`),
   );
