@@ -3,7 +3,8 @@
 // one line with its name that can be muted or removed right there, or opened
 // to change it. Right, the visualizer.
 import '../mapping.css';
-import type { BioStatus, Mapping } from 'blueprint-sound';
+import type { BioStatus, EventMapping, Mapping } from 'blueprint-sound';
+import { crossOf } from 'blueprint-sound';
 import { OUTSIDE_OFF, SentPreview } from '../outside.js';
 import { contrastOf, contrastPatch, contrastSlider } from './contrast-slider.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
@@ -19,6 +20,8 @@ import { partSlider, type PartSlider } from './part-slider.js';
 import { filledRange } from './range-fill.js';
 import { mountVisualizer } from './visualizer.js';
 import { isModulation, layerSuggestions } from '../layers.js';
+import { CrossWatch, isCrossing } from '../crossing.js';
+import { crossControls, type CrossControls } from './cross-controls.js';
 
 /** How many suggestions show at once. */
 const MAX_SUGGESTIONS = 4;
@@ -35,6 +38,10 @@ interface LineView {
   level: HTMLElement;
   /** The open line's "Part of the signal". */
   part: PartSlider | null;
+  /** The open crossing line's level and direction. */
+  cross: CrossControls | null;
+  /** The line's name, renamed in place when a crossing's level moves. */
+  title: HTMLElement;
 }
 
 export interface Studio {
@@ -65,6 +72,8 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   /** Lines that are open, by item id, so a redraw keeps them open. */
   const open = new Set<string>();
   let views: LineView[] = [];
+  /** Crossings are followed here too, on the page's own clock, to flash their lines. */
+  const watch = new CrossWatch();
 
   mountVisualizer(player, byId<HTMLCanvasElement>('visualizer'), byId('visual-empty'));
 
@@ -100,9 +109,22 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   // ---------------------------------------------------------------- lines
 
   /** What an open line shows: the sliders of a signal, the sound of a layer. Null when there is nothing to change. */
-  function detail(item: Item, view: Pick<LineView, 'part'>): HTMLElement | null {
+  function detail(item: Item, view: Pick<LineView, 'part' | 'cross'>): HTMLElement | null {
     const box = h('div', { class: 'line-detail' });
     const layer = player.isLayers ? layerOptions(player, item) : null;
+
+    // A crossing: the level its signal crosses, and which way.
+    const crossing = item.kind === 'event' ? crossOf(item.mapping) : null;
+    if (crossing) {
+      const controls = crossControls({
+        level: crossing.level,
+        direction: crossing.direction ?? 'up',
+        signal: bodyChoice(crossing.signal)?.label ?? crossing.signal,
+        onChange: ({ level, direction }) => player.update(item.id, { level, direction } as Partial<EventMapping>, false),
+      });
+      view.cross = controls;
+      box.append(crossing.signal === 'focus' ? h('p', { class: 'line-note warn', textContent: FOCUS_WARNING }) : '', controls.el);
+    }
 
     if (item.kind === 'signal') {
       const m = item.mapping;
@@ -152,11 +174,11 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const isOpen = open.has(item.id);
     const detailId = nextId('detail');
     const level = h('span', { class: 'line-level', attrs: { 'aria-hidden': 'true' } });
-    const view: LineView = { item, el: h('li'), level, part: null };
-    const body = isOpen ? detail(item, view) : null;
-    // A line opens only when it has something to change (an example instrument's event has nothing).
-    const canOpen = item.kind === 'signal' || player.isLayers;
     const title = h('span', { class: 'line-title', textContent: name });
+    const view: LineView = { item, el: h('li'), level, part: null, cross: null, title };
+    const body = isOpen ? detail(item, view) : null;
+    // A line opens only when it has something to change (an example instrument's event has nothing, its crossing has a level).
+    const canOpen = item.kind === 'signal' || player.isLayers || isCrossing(item);
     const toggle = canOpen
       ? h('button', { type: 'button', class: 'line-name', attrs: { 'aria-expanded': String(isOpen), 'aria-controls': detailId } }, title)
       : h('span', { class: 'line-name' }, title);
@@ -320,6 +342,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     for (const id of [...open]) if (!items.some((i) => i.id === id)) open.delete(id);
     // A layer's modulations show inside its line, not as lines of their own.
     views = items.filter((i) => !(player.isLayers && isModulation(i))).map(line);
+    watch.keep(items.map((i) => i.id));
     sceneList.replaceChildren(...views.map((v) => v.el));
     sceneEmpty.hidden = items.length > 0;
     renderSuggestions();
@@ -328,7 +351,12 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
   player.on('items', ({ items, structural }) => {
     if (structural) return render();
     // A slider moved: keep the lines (and the slider under the finger), just follow the new values.
-    for (const v of views) v.item = items.find((i) => i.id === v.item.id) ?? v.item;
+    const labels = soundLabels(player);
+    for (const v of views) {
+      v.item = items.find((i) => i.id === v.item.id) ?? v.item;
+      // A crossing's name says its level: "Calm over 70% → Bell".
+      if (isCrossing(v.item)) v.title.textContent = itemName(v.item, labels);
+    }
   });
   player.on('instrument', (s) => {
     instrumentStatus.dataset.tone = s.error ? 'error' : '';
@@ -348,6 +376,13 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
 
   // ---------------------------------------------------------------- meters
 
+  /** The soft fill behind a line's name flashes, as its sound plays. */
+  function flash(v: LineView) {
+    v.level.classList.remove('on');
+    void v.level.offsetWidth;
+    v.level.classList.add('on');
+  }
+
   const events = BODY_EVENTS.map((e) => e.name);
   let offEvents: (() => void)[] = [];
   const subscribe = () => {
@@ -359,9 +394,7 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
         setTimeout(() => {
           for (const v of views) {
             if (v.item.kind !== 'event' || v.item.mapping.from !== name) continue;
-            v.level.classList.remove('on');
-            void v.level.offsetWidth;
-            v.level.classList.add('on');
+            flash(v);
           }
         }, delay);
       }),
@@ -379,7 +412,16 @@ export function mountStudio(player: SimplePlayer, creator: Creator): Studio {
     const bio = player.bio;
     if (!bio.frame) return;
     for (const v of views) {
-      if (v.item.kind !== 'signal') continue;
+      if (v.item.kind === 'event') {
+        const crossing = crossOf(v.item.mapping);
+        if (!crossing) continue;
+        const lost = !!bio.lost(sourceOf(crossing.signal));
+        const n = lost ? Number.NaN : bio.n(crossing.signal);
+        if (watch.step(v.item.id, v.item.mapping, n)) flash(v);
+        v.el.classList.toggle('lost', lost);
+        v.cross?.setNow(n);
+        continue;
+      }
       const m = v.item.mapping;
       const raw = bio.n(m.from);
       const value = sent.value(v.item.id, raw, m);

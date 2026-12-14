@@ -13,6 +13,8 @@ import type {
   ReadableName,
   Scene,
 } from 'blueprint-sound';
+import { crossOf, EVENTS } from 'blueprint-sound';
+import { crossWords } from './crossing.js';
 
 /** Which part of the body a signal or an event comes from. The background shader draws one touch per family. */
 export type Family = 'breath' | 'heart' | 'brain' | 'skin' | 'state';
@@ -79,6 +81,23 @@ export function bodyChoice(name: string): BodyChoice | undefined {
 
 export function familyOf(name: string): Family {
   return BODY.get(name)?.family ?? 'state';
+}
+
+/**
+ * What a new mapping is set to, besides its body part and sound: a signal's
+ * Contrast, or a crossing's level and direction (an event mapping whose
+ * `from` is a signal fires each time that signal crosses its level).
+ */
+export type Tuning = Partial<Omit<Mapping, 'from' | 'to' | 'enabled'>> & Partial<Pick<EventMapping, 'level' | 'direction' | 'margin'>>;
+
+/** The fields of a tuning an event mapping from `from` keeps: a crossing's level and direction. Nothing for a plain event. */
+export function crossTuning(from: string, tuning: Tuning | undefined): Pick<EventMapping, 'level' | 'direction' | 'margin'> {
+  const out: Pick<EventMapping, 'level' | 'direction' | 'margin'> = {};
+  if ((EVENTS as readonly string[]).includes(from)) return out;
+  if (tuning?.level !== undefined) out.level = tuning.level;
+  if (tuning?.direction !== undefined) out.direction = tuning.direction;
+  if (tuning?.margin !== undefined) out.margin = tuning.margin;
+  return out;
 }
 
 /** A mapping in the Simple view. `on` false = muted: kept in the Scene, silent. */
@@ -162,17 +181,30 @@ export function itemName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabe
   return ownName(item.mapping) ?? madeName(item, labels);
 }
 
-/** "Calm → Mood", "Breath out → Next chord": made from the body part and the sound. */
+/**
+ * "Calm → Mood", "Breath out → Next chord": made from the body part and the
+ * sound. A crossing says its level: "Calm over 70% → Bell".
+ */
 export function madeName(item: Pick<Item, 'kind' | 'mapping'>, labels: SoundLabels): string {
-  const from = bodyChoice(item.mapping.from)?.label ?? item.mapping.from;
   const map = item.kind === 'signal' ? labels.inputs : labels.triggers;
   const to = map.get(item.mapping.to) ?? item.mapping.to;
-  return `${from} → ${to}`;
+  return `${bodyName(item)} → ${to}`;
 }
 
-/** Two mappings are the same when they connect the same body part to the same sound part. */
+/** The body side of a mapping's name: "Calm", "Heartbeat", "Calm over 70%". */
+export function bodyName(item: Pick<Item, 'kind' | 'mapping'>): string {
+  const from = bodyChoice(item.mapping.from)?.label ?? item.mapping.from;
+  const crossing = item.kind === 'event' && crossOf(item.mapping as EventMapping);
+  return crossing ? `${from} ${crossWords(item.mapping as EventMapping)}` : from;
+}
+
+/** Two mappings are the same when they connect the same body part (and level) to the same sound part. */
 export function samePair(a: Pick<Item, 'kind' | 'mapping'>, b: Pick<Item, 'kind' | 'mapping'>): boolean {
-  return a.kind === b.kind && a.mapping.from === b.mapping.from && a.mapping.to === b.mapping.to;
+  if (a.kind !== b.kind || a.mapping.from !== b.mapping.from || a.mapping.to !== b.mapping.to) return false;
+  if (a.kind !== 'event') return true;
+  const x = a.mapping as EventMapping;
+  const y = b.mapping as EventMapping;
+  return x.level === y.level && (x.direction ?? 'up') === (y.direction ?? 'up');
 }
 
 export type Suggestion = Pick<Item, 'kind' | 'mapping'>;
@@ -224,13 +256,14 @@ export function suggestedSound(
  * A new mapping, playing. A recommendation keeps the instrument's own range
  * and smoothing, so it sounds as its designer meant.
  */
-export function createItem(kind: Kind, from: string, to: string, defaultScene?: Scene): Item {
+export function createItem(kind: Kind, from: string, to: string, defaultScene?: Scene, tuning?: Tuning): Item {
   if (kind === 'signal') {
     const tuned = defaultScene?.mappings.find((m) => m.from === from && m.to === to);
     const { enabled: _e, ...rest } = tuned ?? { from: from as ReadableName, to };
     return { id: itemId(), kind, mapping: { ...rest, from: from as ReadableName, to }, on: true };
   }
-  return { id: itemId(), kind, mapping: { from: from as EventName, to }, on: true };
+  // A crossing keeps its level and direction.
+  return { id: itemId(), kind, mapping: { from: from as EventName, ...crossTuning(from, tuning), to }, on: true };
 }
 
 /** The default Scene that recommendations come from. The Drone Pack's comes from its pack. */

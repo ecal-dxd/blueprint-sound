@@ -5,10 +5,14 @@
 // sound (the same yellow as the level behind each mapping's name on the left).
 // A signal lane draws the body as a line, what the sound gets as a yellow area,
 // and the part of the signal used as a light grey band. An event lane draws a
-// dark tick at each event, yellow while it sounds. The sound lane is the
+// dark tick at each event, yellow while it sounds. A crossing lane draws its
+// signal as a line, its level as a faint line across, and a yellow mark each
+// time the signal crossed it (each time the sound played). The sound lane is the
 // instrument's spectrum, before the volume, as one yellow shape. Muted
 // mappings and lost signals turn grey and say so.
-import type { Bio, EventName, ReadableName } from 'blueprint-sound';
+import type { Bio, EventMapping, EventName, ReadableName } from 'blueprint-sound';
+import { crossOf } from 'blueprint-sound';
+import { CrossWatch } from '../crossing.js';
 import { SentPreview } from '../outside.js';
 import { sourceOf } from '../../ui/signals.js';
 import { BODY_EVENTS, itemName, type Item } from '../items.js';
@@ -56,6 +60,9 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
   const ctx = canvas.getContext('2d');
   const traces = new Map<string, Trace>();
   const fired = new Map<EventName, number[]>();
+  /** Crossings: when each crossing mapping fired (performance.now() ms), found on the sampled signal. */
+  const crossed = new Map<string, number[]>();
+  const watch = new CrossWatch();
   let names = new Map<string, string>();
   const colors = readColors();
   let width = 0;
@@ -69,6 +76,8 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     const labels = soundLabels(player);
     names = new Map(player.items.map((i) => [i.id, itemName(i, labels)]));
     for (const id of [...traces.keys()]) if (!player.items.some((i) => i.id === id)) traces.delete(id);
+    for (const id of [...crossed.keys()]) if (!player.items.some((i) => i.id === id)) crossed.delete(id);
+    watch.keep(player.items.map((i) => i.id));
     empty.hidden = player.items.length > 0;
     canvas.hidden = !player.items.length;
     resize();
@@ -76,7 +85,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
 
   function lanesHeight(items: readonly Item[]): number {
     if (!items.length) return 0;
-    return items.reduce((sum, i) => sum + (i.kind === 'signal' ? SIGNAL_H : EVENT_H) + GAP, 0) + SOUND_H;
+    return items.reduce((sum, i) => sum + (tall(i) ? SIGNAL_H : EVENT_H) + GAP, 0) + SOUND_H;
   }
 
   function resize() {
@@ -116,14 +125,34 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
 
   const sent = new SentPreview();
 
-  function sample(bio: Bio) {
+  function traceOf(id: string): Trace {
+    let t = traces.get(id);
+    if (!t) {
+      t = { raw: new Float32Array(SAMPLES).fill(Number.NaN), sent: new Float32Array(SAMPLES).fill(Number.NaN), head: 0 };
+      traces.set(id, t);
+    }
+    return t;
+  }
+
+  function sample(bio: Bio, at: number) {
     for (const item of player.items) {
-      if (item.kind !== 'signal') continue;
-      let t = traces.get(item.id);
-      if (!t) {
-        t = { raw: new Float32Array(SAMPLES).fill(Number.NaN), sent: new Float32Array(SAMPLES).fill(Number.NaN), head: 0 };
-        traces.set(item.id, t);
+      if (item.kind === 'event') {
+        // A crossing: record its signal, and the moments it crossed.
+        const cross = crossOf(item.mapping);
+        if (!cross) continue;
+        const t = traceOf(item.id);
+        const raw = bio.frame ? bio.n(cross.signal) : Number.NaN;
+        t.raw[t.head] = raw;
+        t.head = (t.head + 1) % SAMPLES;
+        const live = bio.lost(sourceOf(cross.signal)) ? Number.NaN : raw;
+        if (watch.step(item.id, item.mapping, live)) {
+          const list = crossed.get(item.id) ?? [];
+          list.push(at);
+          crossed.set(item.id, list);
+        }
+        continue;
       }
+      const t = traceOf(item.id);
       const raw = bio.frame ? bio.n(item.mapping.from) : Number.NaN;
       t.raw[t.head] = raw;
       t.sent[t.head] = sent.value(item.id, raw, item.mapping);
@@ -229,6 +258,67 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     }
   }
 
+  /** A crossing: its signal, the level across, a yellow mark each time it crossed. */
+  function crossLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number, lost: boolean) {
+    if (!ctx) return;
+    const cross = crossOf(item.mapping);
+    if (!cross) return;
+    const t = traces.get(item.id);
+    const grey = !item.on || lost;
+    const x0 = PAD;
+    const w = width - PAD * 2;
+    const top = y + LABEL;
+    const plotH = SIGNAL_H - LABEL - PAD;
+    const yOf = (v: number) => top + (1 - Math.min(1, Math.max(0, v))) * plotH;
+    lane(y, SIGNAL_H, names.get(item.id) ?? '', grey, !item.on ? 'muted' : lost ? 'signal lost' : '');
+
+    // Each time it crossed: a yellow mark, bright while it sounds.
+    for (const at of crossed.get(item.id) ?? []) {
+      const age = (now - at) / 1000;
+      if (age < 0 || age > SECONDS) continue;
+      const x = x0 + (1 - age / SECONDS) * w;
+      ctx.globalAlpha = item.on && age < FRESH ? 1 : 0.55;
+      roundRect(x - 6, top, 12, plotH, 6);
+      ctx.fillStyle = grey ? colors.off : colors.level;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // The level: a faint line across (the lane's name says its value).
+    const ly = yOf(cross.level);
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = colors.text;
+    ctx.fillRect(x0, Math.round(ly) - 0.5, w, 1);
+    ctx.globalAlpha = 1;
+
+    if (!t) return;
+    const xOf = (k: number) => x0 + (k / (SAMPLES - 1)) * w;
+    ctx.beginPath();
+    let drawing = false;
+    for (let k = 0; k < SAMPLES; k++) {
+      const v = t.raw[(t.head + k) % SAMPLES]!;
+      if (!Number.isFinite(v)) {
+        drawing = false;
+        continue;
+      }
+      if (drawing) ctx.lineTo(xOf(k), yOf(v));
+      else ctx.moveTo(xOf(k), yOf(v));
+      drawing = true;
+    }
+    ctx.lineWidth = 1.75;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = grey ? colors.faint : colors.text;
+    ctx.stroke();
+    const rawNow = t.raw[(t.head + SAMPLES - 1) % SAMPLES]!;
+    if (Number.isFinite(rawNow)) {
+      ctx.beginPath();
+      ctx.arc(xOf(SAMPLES - 1), yOf(rawNow), 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = grey ? colors.faint : colors.text;
+      ctx.fill();
+    }
+  }
+
   function eventLane(item: Extract<Item, { kind: 'event' }>, y: number, now: number) {
     if (!ctx) return;
     const x0 = PAD;
@@ -322,8 +412,8 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     // Sample at a steady rate, whatever the screen's frame rate.
     if (now - lastSample > 1000) lastSample = now - TICK;
     while (now - lastSample >= TICK) {
-      sample(bio);
       lastSample += TICK;
+      sample(bio, lastSample);
     }
     if (now - lastDraw < TICK) return;
     lastDraw = now;
@@ -332,6 +422,7 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
       const keep = list.filter((at) => now - at < SECONDS * 1000);
       fired.set(name, keep);
     }
+    for (const [id, list] of crossed) crossed.set(id, list.filter((at) => now - at < SECONDS * 1000));
 
     resize();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -340,6 +431,10 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
     for (const item of player.items) {
       if (item.kind === 'signal') {
         signalLane(item, y, !!bio.lost(sourceOf(item.mapping.from as ReadableName)));
+        y += SIGNAL_H + GAP;
+      } else if (tall(item)) {
+        const signal = crossOf(item.mapping)!.signal;
+        crossLane(item, y, now, !!bio.lost(sourceOf(signal)));
         y += SIGNAL_H + GAP;
       } else {
         eventLane(item, y, now);
@@ -356,6 +451,11 @@ export function mountVisualizer(player: SimplePlayer, canvas: HTMLCanvasElement,
   refresh();
   requestAnimationFrame(draw);
   return { refresh };
+}
+
+/** Signals and crossings get a tall lane (a trace); events a short one (ticks). */
+function tall(item: Item): boolean {
+  return item.kind === 'signal' || crossOf(item.mapping as EventMapping) !== null;
 }
 
 /** The light identity's colours, read from tokens.css. */

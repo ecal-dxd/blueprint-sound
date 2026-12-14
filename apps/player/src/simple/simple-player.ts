@@ -6,7 +6,7 @@
 // mapping plays (one that is not muted). (Without mappings, an instrument
 // plays its inputs' defaults, which a student's own page may want.)
 // startAudio is not in ../toolkit.ts; T02 is on main, so take it from the package.
-import { startAudio } from 'blueprint-sound';
+import { crossOf, startAudio } from 'blueprint-sound';
 import type {
   AudioKit,
   Bio,
@@ -69,6 +69,7 @@ import {
   type Item,
   type Kind,
   type SceneBase,
+  type Tuning,
 } from './items.js';
 
 /** Where the starter pack sits next to the player page (build/starter-pack.ts copies it there). */
@@ -360,8 +361,8 @@ export class SimplePlayer {
   // ------------------------------------------------------------- layers
 
   /** Layers mode: add a layer and the mapping that drives it (it plays straight away). */
-  createLayer(kind: Kind, from: string, layer: Omit<Layer, 'id'>, tuning: Partial<Mapping> = {}): Item {
-    const { from: _f, to: _t, enabled: _e, ...rest } = tuning as Mapping;
+  createLayer(kind: Kind, from: string, layer: Omit<Layer, 'id'>, tuning: Tuning = {}): Item {
+    const { from: _f, to: _t, enabled: _e, ...rest } = tuning as Tuning & Partial<Pick<Mapping, 'from' | 'to' | 'enabled'>>;
     const { layers, item } = addLayer(this.layers, kind, from, layer, rest);
     this.setBaseLayers(layers);
     this.items = [...this.items, item];
@@ -397,7 +398,7 @@ export class SimplePlayer {
    * `sync` false leaves the sound as it is (Create takes over from there:
    * the new layer gets the same id, so it keeps playing without a break).
    */
-  setTrial(next: { kind: Kind; from: string; layer: Omit<Layer, 'id'>; tuning?: Partial<Mapping> } | null, sync = true) {
+  setTrial(next: { kind: Kind; from: string; layer: Omit<Layer, 'id'>; tuning?: Tuning } | null, sync = true) {
     if (!this.isLayers || !this.base) next = null;
     if (!next && !this.trial) return;
     if (next) {
@@ -449,9 +450,9 @@ export class SimplePlayer {
     this.emit('sounds', { missing: this.missing, problems });
   }
 
-  /** A new mapping joins the Scene and plays straight away. */
-  create(kind: Kind, from: string, to: string): Item {
-    const item = createItem(kind, from, to, this.recommended ?? undefined);
+  /** A new mapping joins the Scene and plays straight away. A crossing gives its level and direction in `tuning`. */
+  create(kind: Kind, from: string, to: string, tuning?: Tuning): Item {
+    const item = createItem(kind, from, to, this.recommended ?? undefined, tuning);
     this.items = [...this.items, item];
     this.changed();
     return item;
@@ -486,13 +487,15 @@ export class SimplePlayer {
   /**
    * Layers mode: a signal also changes a layer's pitch, brightness, pan or
    * space. A signal line's modulations follow its own signal; an event
-   * line's start with `from` (Calm by default).
+   * line's start with `from` (Calm by default), a crossing's with the signal it crosses.
    */
   addModulation(layer: string, param: LayerParam, from?: ReadableName): Item | null {
     const parent = this.items.find((i) => i.mapping.to === layer);
     if (!parent || modulationsOf(this.items, layer).some((i) => i.mapping.to.endsWith(`.${param}`))) return null;
     const signal = parent.kind === 'signal' ? (parent.mapping as Mapping) : undefined;
-    const item = newModulation(layer, param, from ?? signal?.from ?? 'calm', signal);
+    // A crossing's modulations start with the signal it crosses.
+    const crossing = parent.kind === 'event' ? crossOf(parent.mapping) : null;
+    const item = newModulation(layer, param, from ?? signal?.from ?? crossing?.signal ?? 'calm', signal);
     this.items = [...this.items, item];
     this.changed();
     return item;
