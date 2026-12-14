@@ -423,6 +423,8 @@ button.line-name ~ .line-space {
 .creator-inner {
   height: 100%;
   display: grid;
+  /* One column as wide as the window: a long name in the foot is cut, it never widens the window. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
@@ -811,4 +813,34 @@ button.line-name ~ .line-space {
   background-color: var(--surface);
   font-size: var(--fs-sm);
   font-weight: var(--fw-light);
+}
+
+/* -------------------------------------------------------- crossings */
+
+/* A crossing's Level and Direction (ui/cross-controls.ts): in New mapping and in an open line. */
+.cross-controls {
+  display: grid;
+  gap: var(--space-4);
+  justify-self: stretch;
+}
+
+.cross-controls .field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.cross-controls .segmented {
+  justify-self: start;
+}
+
+/* One end only: the whole slider takes the finger, not just its thumb. */
+.level-slider input[type='range'] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* New mapping, a crossing chosen: drag up or down on the trace to move the level. */
+.creator-live > .live-trace.draggable {
+  cursor: ns-resize;
+  touch-action: none;
 }

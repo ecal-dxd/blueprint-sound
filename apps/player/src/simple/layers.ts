@@ -10,8 +10,8 @@
 // "<layer>.brightness", "<layer>.pan" or "<layer>.space". They are items too,
 // but the page shows them inside their layer's line, not as lines.
 import type { EventMapping, EventName, InstrumentId, Mapping, ReadableName, Scene } from 'blueprint-sound';
-import type { Item, Kind, SceneBase } from './items.js';
-import { itemId } from './items.js';
+import type { Item, Kind, SceneBase, Tuning } from './items.js';
+import { crossTuning, itemId } from './items.js';
 import { OUTSIDE_OFF } from './outside.js';
 import {
   KEYS,
@@ -105,16 +105,20 @@ export function addLayer(
   kind: Kind,
   from: string,
   layer: Omit<Layer, 'id'>,
-  tuning: Partial<Omit<Mapping, 'from' | 'to'>> = {},
+  tuning: Tuning = {},
 ): { layers: Layer[]; item: Item } {
   const id = layerId(layer.name, layers.map((l) => l.id));
   const full: Layer = { ...layer, id, play: kind === 'signal' ? 'hold' : 'once' };
   if (full.play === 'hold') delete full.melody;
-  const item: Item =
-    kind === 'signal'
-      ? // Its part of the signal is a window: outside it, the layer is silent.
-        { id: itemId(), kind, mapping: { ...tuning, ...OUTSIDE_OFF, from: from as ReadableName, to: id }, on: true }
-      : { id: itemId(), kind, mapping: { from: from as EventName, to: id } as EventMapping, on: true };
+  let item: Item;
+  if (kind === 'signal') {
+    // Its part of the signal is a window: outside it, the layer is silent.
+    const { level: _l, direction: _d, margin: _m, ...signal } = tuning;
+    item = { id: itemId(), kind, mapping: { ...signal, ...OUTSIDE_OFF, from: from as ReadableName, to: id }, on: true };
+  } else {
+    // An event, or a crossing: a signal with the level it crosses.
+    item = { id: itemId(), kind, mapping: { from: from as EventName, ...crossTuning(from, tuning), to: id } as EventMapping, on: true };
+  }
   return { layers: [...layers, full], item };
 }
 

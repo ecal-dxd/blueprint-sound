@@ -43,7 +43,7 @@ Example: the dot that flashes on an event mapping in the player, such as **Breat
 ### Crossing
 
 An event you make yourself: it happens when a signal passes a level you choose, from 0 to 1, going up, going down, or both. The signal has to go a little past the level, so a signal that wobbles around it counts once.
-Example: in your own page, `bio.onCross('calm', 0.7, …)` runs each time calm rises past 0.7 (see [your first sketch](first-sketch.md#6-when-a-signal-crosses-a-level)).
+Example: in the player, **New mapping** → **Crossing** → **Calm**, then drag the level line to 70% and choose **Up**: **Calm over 70% → Bell** rings each time calm rises past 70%. In your own page, `bio.onCross('calm', 0.7, …)` does the same (see [your first sketch](first-sketch.md#6-when-a-signal-crosses-a-level)).
 
 ### Artifact
 
