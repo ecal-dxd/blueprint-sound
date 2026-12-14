@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new features never break your code. Load `blueprint-sound@1` to get them automatically.
 
+## 1.1.0 (unreleased)
+
+### With Tone.js (optional)
+
+- `blueprint-sound/tonejs` (CDN: `dist/tonejs.js`, or `dist/tonejs.iife.js` for a script tag, global `BlueprintSoundToneJs`): use [Tone.js](https://tonejs.github.io/) 14.7 or later with the toolkit. The package never loads Tone.js, so nothing changes for pages without it; `tone` is an optional peer dependency.
+- `useTone(Tone, audio)`: Tone.js plays through the toolkit's AudioContext, volume and limiter, on the same clock as SimData's events.
+- `mapSignal(bio, 'calm', filter.frequency, { outRange: [300, 3000] })`: a signal drives a Tone.js parameter, with a mapping's options (part of the signal, curve, invert, smoothing, contrast). When the signal is lost, a volume fades out over about 2 seconds and other parameters hold.
+- `mapEvent(bio, 'heartbeat', kick, { note: 'D1' })`: an event or a crossing (`{ level: 0.7 }`) plays a Tone.js instrument or Player at the event's own time.
+- Student guide "Tone.js in your sketch", with a starter page and two recipes: Heart and breath, Calm pad and bells.
+
 ## 1.0.0 (15 December 2026)
 
 The first version, for the Master Digital Experience Design course at ECAL.

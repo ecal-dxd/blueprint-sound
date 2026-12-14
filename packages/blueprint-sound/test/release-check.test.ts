@@ -212,6 +212,11 @@ describe('the CDN script', () => {
     const findings = checkRelease(input({ contents: { [CDN_SCRIPT]: 'x.replace(/^\uFEFF/,"");/[#\u266f]/' } }));
     expect(errors(findings)).toEqual([expect.stringContaining('U+FEFF, U+266F')]);
   });
+
+  it('checks the Tone.js add-on script too', () => {
+    const findings = checkRelease(input({ contents: { 'dist/tonejs.iife.js': 'var BlueprintSoundToneJs=(()=>{"\u2026"})();' } }));
+    expect(errors(findings)).toEqual([expect.stringContaining('dist/tonejs.iife.js has non-ASCII text (U+2026)')]);
+  });
 });
 
 describe('type declarations', () => {

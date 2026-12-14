@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tone.js and the body</title>
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; padding: 0.5rem 1rem; }
+  label { display: block; margin: 0.5rem 0; }
+  #error { color: #b3261e; }
+</style>
+
+<h1>Tone.js and the body</h1>
+<p>The body is in: <strong id="state">waiting for SimData…</strong></p>
+<button id="start">Start sound</button>
+<p id="error" role="alert"></p>
+
+<div id="controls" hidden>
+  <label><input id="heart" type="checkbox" checked> Heart and breath</label>
+  <label><input id="calm" type="checkbox" checked> Calm pad and bells</label>
+</div>
+
+<!-- 1. Tone.js  2. the toolkit  3. the toolkit's Tone.js add-on. In this order. -->
+<script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>
+<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1/dist/tonejs.iife.js"></script>
+<script>
+  const { useTone, mapSignal, mapEvent } = BlueprintSoundToneJs;
+
+  // Connect to SimData on this laptop. No SimData? Use BlueprintSound.connect({ demo: true }).
+  const bio = BlueprintSound.connect();
+  const $ = (id) => document.getElementById(id);
+  bio.onFrame((frame) => {
+    $('state').textContent = frame.state;
+  });
+
+  // Recipe 1: Heart and breath.
+  // A soft kick on every heartbeat, and wind that breathes with you.
+  function heartAndBreath(out) {
+    const kick = new Tone.MembraneSynth({
+      pitchDecay: 0.03,
+      octaves: 4,
+      envelope: { attack: 0.002, decay: 0.35, sustain: 0, release: 0.1 },
+    }).connect(out);
+    // Louder when the heart is coherent (strength goes from 0 to 1).
+    mapEvent(bio, 'heartbeat', kick, { note: 'D1', duration: '16n', velocity: (beat) => 0.4 + 0.6 * beat.strength });
+
+    // Pink noise through a low-pass filter: the breath opens it and turns it up.
+    const filter = new Tone.Filter(400, 'lowpass').connect(out);
+    const wind = new Tone.Gain(0).connect(filter);
+    new Tone.Noise('pink').connect(wind).start();
+    mapSignal(bio, 'breath', filter.frequency, { outRange: [250, 2500], curve: 'exp' });
+    // A volume: when the signal is lost (SimData paused), it fades out over 2 seconds.
+    mapSignal(bio, 'breath', wind.gain, { outRange: [0.03, 0.3] });
+  }
+
+  // Recipe 2: Calm pad and bells.
+  // A pad on D that opens up with calm, pulses with focus, and bells on crossings.
+  function calmPadAndBells(out) {
+    const reverb = new Tone.Reverb({ decay: 5, wet: 0.35 }).connect(out); // Tone.Reverb works on phones too
+
+    // The pad: D, A and E (fifths, no third), like the starter drones.
+    const tone = new Tone.Filter(600, 'lowpass').connect(reverb);
+    const level = new Tone.Gain(0).connect(tone);
+    const pulse = new Tone.Tremolo(2, 0.5).connect(level).start();
+    const pad = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'fattriangle', count: 3, spread: 20 },
+      envelope: { attack: 2, decay: 1, sustain: 1, release: 4 },
+    }).connect(pulse);
+    pad.volume.value = -12;
+    pad.triggerAttack(['D3', 'A3', 'E4']);
+
+    mapSignal(bio, 'calm', tone.frequency, { outRange: [300, 3000], curve: 'exp' }); // calmer, brighter
+    mapSignal(bio, 'calm', level.gain, { outRange: [0.4, 0.8], smoothing: 1 }); // fades out when calm is lost
+    // focus measures activation, not good concentration: it is highest under Stress.
+    // More activation, faster pulsing.
+    mapSignal(bio, 'focus', pulse.frequency, { outRange: [1, 7] });
+
+    // Bells on crossings: a high one when calm rises past 70%, a low one when it falls under 30%.
+    const bell = new Tone.FMSynth({
+      harmonicity: 3.01,
+      modulationIndex: 10,
+      envelope: { attack: 0.001, decay: 2, sustain: 0, release: 2 },
+      modulationEnvelope: { attack: 0.001, decay: 0.5, sustain: 0, release: 0.5 },
+    }).connect(reverb);
+    bell.volume.value = -8;
+    mapEvent(bio, 'calm', bell, { level: 0.7, note: 'A5', duration: '2n' });
+    mapEvent(bio, 'calm', bell, { level: 0.3, direction: 'down', note: 'D4', duration: '2n' });
+  }
+
+  $('start').onclick = async () => {
+    $('start').disabled = true;
+    try {
+      const audio = await BlueprintSound.startAudio({ bio }); // first, right inside the click
+      useTone(Tone, audio); // then Tone.js plays through the toolkit's sound
+      // Make Tone.js instruments only after useTone(). Each recipe gets its own volume.
+      const recipes = { heart: new Tone.Gain(1).toDestination(), calm: new Tone.Gain(1).toDestination() };
+      heartAndBreath(recipes.heart);
+      calmPadAndBells(recipes.calm);
+      for (const [id, gain] of Object.entries(recipes)) {
+        $(id).onchange = (e) => gain.gain.rampTo(e.target.checked ? 1 : 0, 0.3);
+      }
+    } catch (error) {
+      $('error').textContent = error.message;
+      $('start').disabled = false;
+      return;
+    }
+    $('start').hidden = true;
+    $('controls').hidden = false;
+  };
+</script>
+</html>
