@@ -32,10 +32,26 @@ function scriptUrl(): string | null {
   return null;
 }
 
-const SCRIPT_URL = scriptUrl();
+/**
+ * The starter pack next to a script file, or null when the address is not a
+ * script file. The short CDN address (cdn.jsdelivr.net/npm/blueprint-sound@1,
+ * the one the docs use) names the package, not a file in dist/: a pack next
+ * to it would be /npm/packs/drone-starter/, a 404 in every student's console.
+ */
+export function starterPackNextTo(script: string | null): string | null {
+  if (!script) return null;
+  let url: URL;
+  try {
+    url = new URL(script);
+  } catch {
+    return null;
+  }
+  if (!/\.m?js$/i.test(url.pathname)) return null;
+  return new URL(STARTER_PATH, url).href;
+}
 
 /** The starter pack next to the loaded script, or null when that is unknown. */
-export const LOCAL_STARTER_PACK_URL: string | null = SCRIPT_URL ? new URL(STARTER_PATH, SCRIPT_URL).href : null;
+export const LOCAL_STARTER_PACK_URL: string | null = starterPackNextTo(scriptUrl());
 
 /**
  * Where the Drone Pack looks for its pack when none is given: the starter pack
