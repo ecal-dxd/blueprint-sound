@@ -10,6 +10,7 @@
  * Instrument, Mapping, Scene, Pack, Player, Bridge...).
  */
 import type { SampleSet } from './layers/samples.js';
+import type { ToneRecipe } from './layers/made-tones.js';
 
 // ---------------------------------------------------------------------------
 // SimData 1.3.0 wire format (WebSocket, port 8081). See docs/simdata-protocol.md.
@@ -500,8 +501,13 @@ export type ScaleName = 'pentatonic' | 'minor-pentatonic' | 'major' | 'minor' | 
 
 /** Where a layer's sound comes from. Paths are those of the files added to the SoundLibrary (or of a Scene's sounds/ folder). */
 export type LayerSound =
-  /** A built-in tone. */
-  | { tone: ToneName }
+  /**
+   * A built-in tone, or a tone made in the player's Create a tone: its
+   * `recipe`, with `tone` the closest built-in tone (what older players play).
+   * Make one with madeToneSound(). In a Scene file `{ "recipe": … }` alone is
+   * enough: parseLayersScene() fills in `tone`.
+   */
+  | { tone: ToneName; recipe?: ToneRecipe }
   /** A sound file (WAV, MP3…), an SFZ instrument (.sfz), or a SoundFont (.sf2/.sf3) with the name of one of its presets. */
   | { file: string; preset?: string };
 
