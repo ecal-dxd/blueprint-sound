@@ -4,13 +4,12 @@
 
 Tone.js is optional: the toolkit works without it, and nothing changes for pages that don't load it.
 
-## 1. Get the starter
+## 1. Get the example
 
-1. Make a folder called `my-tone`.
-2. Save [index.html](tonejs/index.html) in it (right-click, **Save Link As…**).
-3. Run it as in the first sketch: open SimData, type `npx blueprint-sound serve ` in Terminal, drag the `my-tone` folder onto the window, press Enter, and open the address it shows.
-4. Click **Start sound**. You hear two recipes together: **Heart and breath** (a soft kick on every heartbeat, wind that breathes) and **Calm pad and bells** (a pad that opens up with calm, and bells when calm crosses a level).
-5. In SimData, press **Deep Meditation**, then **Stress**: the pad opens, then closes, and a bell rings at each crossing. Pause SimData: everything fades out in about 2 seconds.
+1. Download [tonejs.zip](examples/tonejs.zip) and unzip it. You get a folder called `tonejs`. Or first [try it](examples/tonejs/?simdata=demo:) with a fake body.
+2. Run it as in the [examples](examples.md): open SimData, type `npx blueprint-sound serve ` in Terminal, drag the `tonejs` folder onto the window, press Enter, and open the address it shows.
+3. Click **Start sound**. You hear two recipes together: **Heart and breath** (a soft kick on every heartbeat, wind that breathes) and **Calm pad and bells** (a pad that opens up with calm, and bells when calm crosses a level). **Mute** turns one off, to hear what the other does.
+4. In SimData, press **Deep Meditation**, then **Cognitive Stress**: the pad opens, then closes, and a bell rings at each crossing. Pause SimData: everything fades out in about 2 seconds.
 
 ## 2. The three lines that connect them
 
@@ -115,7 +114,7 @@ When SimData pauses, a sensor detaches or the connection drops, the signal is lo
 - Anything else (a frequency, a tempo) keeps its last value. A pitch never drops to zero.
 - Events stop: no heartbeat while SimData is paused.
 
-So give every sound that plays all the time a volume that a signal drives, as the starter does with `wind.gain` and `level.gain`: it fades out when its signal is lost. To choose yourself, write `lost: 'hold'` (keep the last value) or a number (glide to it), like `lost: 200` for a filter.
+So give every sound that plays all the time a volume that a signal drives, as the example does with `wind.gain` and `level.gain`: it fades out when its signal is lost. To choose yourself, write `lost: 'hold'` (keep the last value) or a number (glide to it), like `lost: 200` for a filter.
 
 ## 7. On a phone
 
