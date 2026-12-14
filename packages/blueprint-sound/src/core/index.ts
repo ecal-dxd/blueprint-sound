@@ -4,6 +4,26 @@ import { BioCore } from './bio.js';
 export { resolveUrl } from './url.js';
 export { breathPhaseOf } from './bio.js';
 export { CROSS_DIRECTIONS, CROSS_MARGIN, CrossDetector } from './cross.js';
+export {
+  listPlaylists,
+  nextPlaylistStep,
+  onPlaylistStep,
+  parsePlaylist,
+  playlistOf,
+  playlistOfFrame,
+  playlistsUrl,
+  prevPlaylistStep,
+  seekPlaylistStep,
+  startPlaylist,
+} from './playlist.js';
+export type {
+  PlaylistCommand,
+  PlaylistInfo,
+  PlaylistStepEvent,
+  SimDataPlaylist,
+  SimDataPlaylistState,
+  SimDataPlaylistStep,
+} from './playlist.js';
 
 /**
  * Connect to SimData (or the built-in fake) and get signals, events and status.

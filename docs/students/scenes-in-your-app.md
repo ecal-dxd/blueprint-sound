@@ -60,7 +60,19 @@ mix.follow((bio) => ({ calm: bio.n('calm'), tension: 1 - bio.n('calm') }), { hol
 
 `focus` measures activation, not good concentration: it is highest under Stress.
 
-## 6. One Scene only
+## 6. Follow a SimData playlist
+
+When SimData plays a playlist (rest, then stress, then recovery...), `playlistOf(bio)` says which step plays, and `onPlaylistStep` calls you when the next one starts. Needs blueprint-sound 1.1 or later.
+
+```js
+const { playlistOf, onPlaylistStep } = BlueprintSound;
+mix.follow((bio) => (playlistOf(bio)?.stepName === 'Cognitive Stress Surge' ? 'tension' : 'calm'));
+onPlaylistStep(bio, (step) => console.log('Now:', step.name, step.step + 1));
+```
+
+`playlistOf(bio)` is `null` when SimData plays no playlist. Steps count from 0. A real body has no playlist, so keep the sound following the signals too: the playlist only helps you test.
+
+## 7. One Scene only
 
 `play` gives you pause and resume too:
 

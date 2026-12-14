@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new features never break your code. Load `blueprint-sound@1` to get them automatically.
 
+## Unreleased
+
+### In your page
+
+- Playlists: `playlistOf(bio)` says which step of a SimData playlist plays (its name, number, time and length), `onPlaylistStep(bio, callback)` runs when a step starts. `startPlaylist()`, `seekPlaylistStep()`, `nextPlaylistStep()` and `prevPlaylistStep()` move SimData; `listPlaylists(bio)` lists SimData's playlists.
+- The demo body (`connect({ demo: true })`) and `npm run fake-simdata` play playlists too, with two of their own.
+
+### Tools
+
+- The Player: **Playlist**, next to the body buttons, starts one of SimData's playlists. Its steps show above the Scene: tap one to go there, and **Loop** a step, or drag across steps to loop them, while you make your Scene.
+- `npx blueprint-sound serve` passes SimData's list of playlists on to phones (`/simdata/api/playlists`).
+
 ## 1.0.0 (15 December 2026)
 
 The first version, for the Master Digital Experience Design course at ECAL.

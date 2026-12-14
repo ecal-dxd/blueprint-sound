@@ -13,6 +13,8 @@ import { mountBackground } from './shader.js';
 import { mountCopyCode } from './ui/copy-code.js';
 import { mountCreator } from './ui/creator.js';
 import { mountMenu } from './ui/menu.js';
+import { mountPlaylist } from './ui/playlist.js';
+import { PlaylistControl } from './playlist.js';
 import { mountStudio } from './ui/studio.js';
 import { mountSounds } from './ui/sounds.js';
 import { mountWelcome } from './ui/welcome.js';
@@ -43,6 +45,9 @@ function boot() {
     byId('new-mapping').focus({ preventScroll: true });
   };
   const welcome = mountWelcome(player, openStudio);
+  // Playlists: Playlist in the top bar starts one; the steps bar in the studio shows it and loops a part.
+  const playlist = new PlaylistControl(player);
+  mountPlaylist(player, playlist, menu);
   // Files dropped on the first window: a Scene opens, sounds start a Layers Scene.
   const sounds = mountSounds(player, (files) => {
     player.startSound().catch(() => undefined);
@@ -73,8 +78,9 @@ function boot() {
   };
   setInterval(watch, 500);
 
-  // For the console: `simple.items`, `simple.scene`…
+  // For the console: `simple.items`, `simple.scene`…, and `playlist.snapshot`.
   (globalThis as { simple?: SimplePlayer }).simple = player;
+  (globalThis as { playlist?: PlaylistControl }).playlist = playlist;
 }
 
 boot();
