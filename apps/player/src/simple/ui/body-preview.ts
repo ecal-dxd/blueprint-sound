@@ -7,6 +7,7 @@ import type { EventName, ReadableName } from 'blueprint-sound';
 import { formatValue } from '../../logic/signal-info.js';
 import { sourceOf } from '../../ui/signals.js';
 import { BODY_EVENTS, BODY_SIGNALS } from '../items.js';
+import { crossingsIn, percent, type CrossFields } from '../crossing.js';
 import type { SimplePlayer } from '../simple-player.js';
 
 export const SECONDS = 10;
@@ -109,12 +110,21 @@ function fit(canvas: HTMLCanvasElement): { w: number; h: number; ctx: CanvasRend
   return { w, h, ctx };
 }
 
+/** Space above and below a trace, in CSS pixels: 0 and 1 sit this far from the edges. */
+export const TRACE_PAD = 6;
+
+/** The 0–1 value at a height in a trace drawn by drawSignal or drawCross. */
+export function valueAtY(canvas: HTMLCanvasElement, y: number): number {
+  const h = Math.max(1, canvas.clientHeight);
+  return Math.min(1, Math.max(0, 1 - (y - TRACE_PAD) / (h - TRACE_PAD * 2)));
+}
+
 /** A signal: a yellow level under a thin dark line, newest on the right. */
 export function drawSignal(canvas: HTMLCanvasElement, values: Float32Array): void {
   const { w, h, ctx } = fit(canvas);
   if (!ctx) return;
   const c = colors(canvas);
-  const pad = 6;
+  const pad = TRACE_PAD;
   const y = (v: number) => pad + (1 - v) * (h - pad * 2);
   const x = (i: number) => (i / (values.length - 1)) * w;
   // The baseline.
@@ -180,5 +190,68 @@ export function drawEvents(canvas: HTMLCanvasElement, times: readonly number[]):
     }
     ctx.fillStyle = c.line;
     ctx.fillRect(px - 1, mid - h * 0.3, 2, h * 0.6);
+  }
+}
+
+/**
+ * A crossing: the signal as a thin dark line, its level as a faint line
+ * across with its value, and a yellow mark at each moment the signal crossed
+ * (yellow is sound: each mark is a time the sound played). Newest on the right.
+ */
+export function drawCross(canvas: HTMLCanvasElement, values: Float32Array, cross: CrossFields): void {
+  const { w, h, ctx } = fit(canvas);
+  if (!ctx) return;
+  const c = colors(canvas);
+  const pad = TRACE_PAD;
+  const y = (v: number) => pad + (1 - v) * (h - pad * 2);
+  const x = (i: number) => (i / (values.length - 1)) * w;
+  const level = cross.level ?? 0.5;
+
+  // The moments it crossed: yellow bars, brighter when recent.
+  for (const { index } of crossingsIn(values, cross)) {
+    const age = 1 - index / (values.length - 1);
+    ctx.globalAlpha = 0.45 + 0.55 * (1 - age);
+    ctx.fillStyle = c.level;
+    ctx.beginPath();
+    ctx.roundRect(x(index) - 7, 4, 14, h - 8, 7);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // The level: a faint line across, its value at the left.
+  ctx.fillStyle = c.line;
+  ctx.globalAlpha = 0.3;
+  ctx.fillRect(0, Math.round(y(level)) - 0.5, w, 1);
+  ctx.globalAlpha = 1;
+  ctx.font = '400 12px Inter, system-ui, sans-serif';
+  ctx.textBaseline = level > 0.85 ? 'top' : 'bottom';
+  ctx.fillStyle = c.line;
+  ctx.fillText(percent(level), 4, y(level) + (level > 0.85 ? 4 : -4));
+
+  // The signal: a dark line, and a dot where it is now.
+  ctx.beginPath();
+  let drawing = false;
+  let lastX = -1;
+  let lastY = 0;
+  values.forEach((v, i) => {
+    if (!Number.isFinite(v)) {
+      drawing = false;
+      return;
+    }
+    if (drawing) ctx.lineTo(x(i), y(v));
+    else ctx.moveTo(x(i), y(v));
+    drawing = true;
+    lastX = x(i);
+    lastY = y(v);
+  });
+  ctx.strokeStyle = c.line;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  if (lastX >= 0 && Math.abs(lastX - w) < 2) {
+    ctx.beginPath();
+    ctx.arc(w - 4, lastY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = c.line;
+    ctx.fill();
   }
 }

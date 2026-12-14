@@ -1,9 +1,13 @@
-// "New mapping": a large window in two parts. Left, the choices: a signal
-// or an event, a part of the body, the sound and (for a layer) its note and
-// which note it plays each time. Right, a live view of the part of the body
-// pointed at or chosen: the last ten seconds of a signal, or each time an
-// event happened, so students see how it arrives before they use it. Before
-// anything is chosen, it shows every part of the body at once.
+// "New mapping": a large window in two parts. Left, the choices: a signal,
+// an event or a crossing, a part of the body, the sound and (for a layer) its
+// note and which note it plays each time. Right, a live view of the part of
+// the body pointed at or chosen: the last ten seconds of a signal, or each
+// time an event happened, so students see how it arrives before they use it.
+// Before anything is chosen, it shows every part of the body at once.
+//
+// A crossing (CONTEXT.md: Crossing) is an event the student makes: a signal,
+// a level and a direction. The live view draws the level across the signal,
+// with a yellow mark at each crossing; dragging on it moves the level.
 //
 // Once a part of the body and a sound are chosen (Layers), the mapping plays
 // live with the Scene, as it will after Create: Pause and Play stop and start
@@ -13,15 +17,18 @@
 // or a sound the student added. In a Scene made with an example instrument,
 // it is the part of the instrument the mapping moves; parts another signal
 // already moves are left out.
-import type { Item, Kind } from '../items.js';
+import type { Item, Kind, Tuning } from '../items.js';
 import type { EventName, ReadableName } from 'blueprint-sound';
-import { BODY_EVENTS, BODY_SIGNALS, bodyChoice, itemName } from '../items.js';
+import { BODY_EVENTS, BODY_SIGNALS, bodyChoice, bodyName, itemName } from '../items.js';
 import type { SimplePlayer } from '../simple-player.js';
 import { byId, h } from '../../ui/dom.js';
 import { FOCUS_WARNING } from '../../logic/signal-info.js';
+import { sourceOf } from '../../ui/signals.js';
 import { soundLabels } from './labels.js';
 import { hintOf, layerOfPick, renderSoundPicker, type SoundPick } from './sound-picker.js';
-import { drawEvents, drawSignal, nowText, rateText, recordBody } from './body-preview.js';
+import { drawCross, drawEvents, drawSignal, nowText, rateText, recordBody, valueAtY } from './body-preview.js';
+import { crossControls, type CrossControls, type CrossSetting } from './cross-controls.js';
+import { startLevel } from '../crossing.js';
 import { MELODY_SHORT } from './layer-detail.js';
 import { noteSlider } from './note-slider.js';
 import { contrastPatch, contrastSlider } from './contrast-slider.js';
@@ -33,10 +40,17 @@ export interface Creator {
   open(): void;
 }
 
-const KIND_HINT: Record<Kind, string> = {
+/** What the window makes: a signal or an event mapping, or a crossing (an event mapping from a signal and a level). */
+type Mode = Kind | 'cross';
+
+const MODE_HINT: Record<Mode, string> = {
   signal: 'Changes all the time, like your breath.',
   event: 'A moment, like a heartbeat.',
+  cross: 'A moment you choose: when a signal crosses a level.',
 };
+
+/** A crossing is an event mapping: its sound plays once each time. */
+const kindOf = (mode: Mode): Kind => (mode === 'signal' ? 'signal' : 'event');
 
 /** Filled shapes for the preview button. */
 const PLAY = 'M8 5.5v13l10.5-6.5z';
@@ -81,6 +95,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   const create = byId<HTMLButtonElement>('create');
   const hear = byId<HTMLButtonElement>('creator-hear');
 
+  let mode: Mode = 'signal';
   let kind: Kind = 'signal';
   let from: string | null = null;
   let to: string | null = null;
@@ -89,6 +104,11 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   let showMore = false;
   /** A signal's Contrast (0 = off), kept while other choices change. */
   let contrast = 0;
+  /** A crossing's level and direction. The level starts in the middle of where the signal has been. */
+  let cross: CrossSetting = { level: 0.5, direction: 'up' };
+  let crossUi: CrossControls | null = null;
+  /** The part of the body the options below the chips were made for. */
+  let optionsFor: string | null = null;
   /** Hear the mapping live while it is made (Pause turns it off). */
   let hearing = true;
   /** The chip under the pointer: the live view shows it until the pointer leaves. */
@@ -113,11 +133,12 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   }
 
   function shownBody() {
-    const list = kind === 'signal' ? BODY_SIGNALS : BODY_EVENTS;
+    const list = mode === 'event' ? BODY_EVENTS : BODY_SIGNALS;
     return { list, shown: list.filter((c) => showMore || !c.more || c.name === from) };
   }
 
   function choose(name: string) {
+    if (mode === 'cross' && name !== from) cross = { ...cross, level: startLevel(history.signal(name as ReadableName)) };
     from = name;
     renderBody();
     renderSound();
@@ -125,13 +146,28 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     tryLive();
   }
 
-  /** A signal chosen: its Contrast, heard live in the preview. */
+  /** A signal chosen: its Contrast, heard live in the preview. A crossing: its level and direction. */
   function renderBodyOptions() {
-    const show = kind === 'signal' && !!from && player.isLayers;
+    const show = !!from && ((mode === 'signal' && player.isLayers) || mode === 'cross');
     bodyOptions.hidden = !show;
-    if (!show) return bodyOptions.replaceChildren();
-    if (bodyOptions.childElementCount) return; // keep the slider being dragged
-    bodyOptions.append(
+    if (!show) {
+      crossUi = null;
+      optionsFor = null;
+      return bodyOptions.replaceChildren();
+    }
+    if (bodyOptions.childElementCount && optionsFor === from) return; // keep the slider being dragged
+    optionsFor = from;
+    if (mode === 'cross') {
+      crossUi = crossControls({
+        ...cross,
+        signal: bodyChoice(from!)?.label ?? from!,
+        hintClass: 'creator-hint',
+        onChange: (next) => setCross(next),
+      });
+      return bodyOptions.replaceChildren(crossUi.el);
+    }
+    crossUi = null;
+    bodyOptions.replaceChildren(
       contrastSlider(contrast, (v) => {
         contrast = v;
         tryLive();
@@ -139,9 +175,18 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     );
   }
 
-  /** The mapping's own settings chosen here (Contrast). */
-  function tuning() {
-    return kind === 'signal' ? contrastPatch(contrast) : {};
+  /** A crossing's level or direction changed (its slider, or a drag on the live view). */
+  function setCross(next: CrossSetting) {
+    cross = next;
+    renderFoot();
+    drawLive();
+    tryLive();
+  }
+
+  /** The mapping's own settings chosen here (Contrast, or a crossing's level and direction). */
+  function tuning(): Tuning {
+    if (mode === 'cross') return { level: cross.level, direction: cross.direction };
+    return mode === 'signal' ? contrastPatch(contrast) : {};
   }
 
   /** Layers: the mapping being made plays live with the Scene, once it has a part of the body and a sound. */
@@ -176,7 +221,7 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   function renderLive() {
     const name = hovered ?? from;
     const choice = name ? bodyChoice(name) : undefined;
-    liveTitle.textContent = choice?.label ?? (kind === 'signal' ? 'Choose a signal' : 'Choose an event');
+    liveTitle.textContent = choice?.label ?? (mode === 'event' ? 'Choose an event' : 'Choose a signal');
     // Focus always says what it measures.
     bodyHint.textContent = name === 'focus' ? FOCUS_WARNING : choice ? capital(choice.hint) : 'Choose a part of the body to see how it arrives.';
     bodyHint.classList.toggle('warn', name === 'focus');
@@ -197,13 +242,22 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
       );
     } else liveAll.replaceChildren();
     // Under the large trace only: the small ones speak for themselves.
-    liveFoot.textContent = choice ? 'The last 10 seconds, newest on the right.' : '';
+    const crossing = mode === 'cross' && !!choice && name === from;
+    liveFoot.textContent = crossing
+      ? 'The last 10 seconds. Drag up or down to move the level. Each yellow mark is a crossing: the sound plays there.'
+      : choice
+        ? 'The last 10 seconds, newest on the right.'
+        : '';
+    liveTrace.classList.toggle('draggable', crossing);
     drawLive();
   }
 
   /** Draw one part of the body into a canvas, and say where it is now. */
   function drawOne(name: string, canvas: HTMLCanvasElement, now: HTMLElement, short = false) {
-    if (kind === 'signal') {
+    if (mode === 'cross' && name === from && canvas === liveTrace) {
+      drawCross(canvas, history.signal(name as ReadableName), cross);
+      now.textContent = nowText(player, name as ReadableName);
+    } else if (mode !== 'event') {
       drawSignal(canvas, history.signal(name as ReadableName));
       now.textContent = nowText(player, name as ReadableName);
     } else {
@@ -320,25 +374,29 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
   function renderFoot() {
     let name = '';
     if (player.isLayers) {
-      if (from && pick) name = `${bodyChoice(from)?.label ?? from} → ${layerOfPick(pick, kind).name}`;
+      if (from && pick) name = `${bodyName({ kind, mapping: { from, ...tuning() } as Item['mapping'] })} → ${layerOfPick(pick, kind).name}`;
       create.disabled = !from || !pick;
     } else {
-      if (from && to) name = itemName({ kind, mapping: { from, to } as Item['mapping'] }, soundLabels(player));
+      if (from && to) name = itemName({ kind, mapping: { from, ...tuning(), to } as Item['mapping'] }, soundLabels(player));
       create.disabled = !from || !to;
     }
     preview.textContent = name;
   }
 
-  function setKind(next: Kind) {
-    kind = next;
+  function setKind(next: Mode) {
+    mode = next;
+    kind = kindOf(next);
     contrast = 0;
+    cross = { level: 0.5, direction: 'up' };
+    crossUi = null;
+    optionsFor = null;
     bodyOptions.replaceChildren();
     from = null;
     to = null;
     hovered = null;
     showMore = false;
-    for (const b of kindButtons) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
-    kindHint.textContent = KIND_HINT[kind];
+    for (const b of kindButtons) b.setAttribute('aria-checked', String(b.dataset.kind === mode));
+    kindHint.textContent = MODE_HINT[mode];
     if (pick) pick = { ...pick, melody: kind === 'event' && pick.choice.kind !== 'file' ? 'up' : 'same' };
     renderBody();
     renderSound();
@@ -346,14 +404,14 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     tryLive();
   }
 
-  for (const b of kindButtons) b.addEventListener('click', () => setKind(b.dataset.kind as Kind));
+  for (const b of kindButtons) b.addEventListener('click', () => setKind(b.dataset.kind as Mode));
   kindButtons.forEach((b, i) =>
     b.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
       const next = kindButtons[(i + 1) % kindButtons.length]!;
       next.focus();
-      setKind(next.dataset.kind as Kind);
+      setKind(next.dataset.kind as Mode);
     }),
   );
 
@@ -381,10 +439,31 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
       return;
     }
     if (!from || !to) return;
-    const item = player.create(kind, from, to);
+    const item = player.create(kind, from, to, tuning());
     dialog.close();
     onCreated(item);
   });
+
+  // A crossing: drag up or down on the live view to move the level.
+  let dragging = false;
+  const dragTo = (e: PointerEvent) => {
+    const box = liveTrace.getBoundingClientRect();
+    const level = Math.round(valueAtY(liveTrace, e.clientY - box.top) * 100) / 100;
+    crossUi?.setLevel(level);
+    setCross({ ...cross, level });
+  };
+  liveTrace.addEventListener('pointerdown', (e) => {
+    if (!liveTrace.classList.contains('draggable')) return;
+    dragging = true;
+    liveTrace.setPointerCapture(e.pointerId);
+    dragTo(e);
+  });
+  liveTrace.addEventListener('pointermove', (e) => {
+    if (dragging) dragTo(e);
+  });
+  const stopDrag = () => (dragging = false);
+  liveTrace.addEventListener('pointerup', stopDrag);
+  liveTrace.addEventListener('pointercancel', stopDrag);
 
   // The live view moves while the window is open (30 times a second is plenty).
   let last = 0;
@@ -394,6 +473,11 @@ export function mountCreator(player: SimplePlayer, sounds: Sounds, onCreated: (i
     if (now - last < 33) return;
     last = now;
     drawLive();
+    // A crossing's slider shows where the signal is now.
+    if (crossUi && from) {
+      const bio = player.bio;
+      crossUi.setNow(bio.frame && !bio.lost(sourceOf(from as ReadableName)) ? bio.n(from as ReadableName) : Number.NaN);
+    }
   };
 
   // Re-render when the instrument finishes loading, or sounds are added, while the form is open.
