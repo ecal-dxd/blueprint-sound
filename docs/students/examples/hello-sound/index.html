@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hello sound</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- The toolkit, from the internet. It gives you BlueprintSound.
+       No internet? Change the address to /blueprint-sound/blueprint-sound.iife.js:
+       npx blueprint-sound serve has its own copy there. -->
+  <script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>
+</head>
+<body>
+  <main>
+    <h1>Hello sound</h1>
+
+    <div class="tile">
+      <p class="label">State</p>
+      <p class="big" id="state">Waiting for SimData…</p>
+    </div>
+
+    <div class="tile">
+      <p class="label">Heart rate</p>
+      <p class="big"><span id="bpm">–</span> bpm</p>
+    </div>
+
+    <button id="start">Start sound</button>
+    <p class="error" id="error" role="alert"></p>
+  </main>
+
+  <script>
+    const { connect, startAudio, play } = BlueprintSound;
+
+    // 1. Connect to SimData. On your laptop it finds SimData by itself. On a
+    //    phone, it goes through the laptop that served the page.
+    //    No SimData? Write connect({ demo: true }) to use a fake body.
+    const bio = connect();
+
+    // 2. Show the body. This runs 30 times per second, on every frame.
+    bio.onFrame((frame) => {
+      document.getElementById('state').textContent = frame.state;
+      document.getElementById('bpm').textContent = Math.round(bio.value('bpm'));
+    });
+
+    // 3. Start the sound on a click. Browsers only play sound after a click or a tap.
+    const button = document.getElementById('start');
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const audio = await startAudio({ bio });
+        // An instrument with its own mappings. Try 'heart-breath',
+        // 'band-choir', 'drone-pack' or 'layers' instead.
+        await play('mood-pad', bio, audio);
+        button.hidden = true;
+      } catch (error) {
+        document.getElementById('error').textContent = error.message;
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

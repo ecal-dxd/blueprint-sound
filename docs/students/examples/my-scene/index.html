@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Scene</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>
+
+  <style>
+    #lines {
+      margin: 0.5rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="name">My Scene</h1>
+
+    <div class="tile">
+      <p class="label">What you hear</p>
+      <ul id="lines"></ul>
+    </div>
+
+    <div class="tile row" id="controls" hidden>
+      <button class="quiet" id="pause">Pause</button>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+    </div>
+
+    <button id="start">Start sound</button>
+    <p class="error" id="error" role="alert"></p>
+  </main>
+
+  <script>
+    const { connect, startAudio, loadScene, playScenes } = BlueprintSound;
+
+    // Your Scene. In the player, press Save Scene, put the file in this folder
+    // and write its name here. A .scene.json, or a .zip when your Scene has
+    // its own sounds.
+    const MY_SCENE = 'my.scene.json';
+
+    const bio = connect();
+    const $ = (id) => document.getElementById(id);
+
+    // Load the Scene now, and show what is in it. If the file is missing or
+    // has a mistake, the error says which.
+    const loading = loadScene(MY_SCENE);
+    loading.then(({ scene }) => show(scene), (error) => ($('error').textContent = error.message));
+
+    let mix; // the Scene playing, once started
+
+    $('start').onclick = async () => {
+      $('start').disabled = true;
+      try {
+        const audio = await startAudio({ bio }); // first, right inside the click
+        mix = await playScenes({ mine: await loading }, bio, audio);
+      } catch (error) {
+        $('error').textContent = error.message;
+        $('start').disabled = false;
+        return;
+      }
+      $('start').hidden = true;
+      $('controls').hidden = false;
+    };
+
+    $('pause').onclick = () => {
+      if (mix.paused) mix.resume();
+      else mix.pause();
+      $('pause').textContent = mix.paused ? 'Play' : 'Pause';
+    };
+
+    $('volume').oninput = (e) => mix.setVolume('mine', e.target.value);
+
+    // The Scene's name, then one line per mapping, like "calm → pad".
+    function show(scene) {
+      $('name').textContent = scene.name;
+      const lines = [
+        ...scene.mappings.map((m) => m.name ?? `${m.from} → ${m.to}`),
+        ...scene.events.map((e) =>
+          e.name ?? (e.level === undefined ? `${e.from} → ${e.to}` : `${e.from} crosses ${Math.round(e.level * 100)}% → ${e.to}`),
+        ),
+      ];
+      for (const text of lines) {
+        const li = document.createElement('li');
+        li.textContent = text;
+        $('lines').append(li);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover: the page goes under the iPhone's notch and home bar. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Phone</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>
+
+  <style>
+    /* The page fills the phone's screen, with everything in the middle. */
+    main {
+      min-height: 100svh;
+      align-content: center;
+      justify-items: center;
+      text-align: center;
+    }
+
+    /* A grey circle that breathes and turns yellow on each heartbeat. */
+    #circle {
+      width: 75vmin;
+      height: 75vmin;
+      margin: 1.5rem 0;
+      border-radius: 50%;
+      background: var(--tile);
+      transition: background-color 0.4s;
+    }
+
+    #circle.beat {
+      background: var(--sound);
+      transition: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="label" id="state">Waiting for SimData…</p>
+    <div id="circle"></div>
+    <p class="big"><span id="bpm">–</span> bpm</p>
+  </main>
+
+  <script>
+    // Open this page on your phone: run npx blueprint-sound serve on your
+    // laptop, in this folder, and scan the QR code it shows.
+
+    const { connect, tapToStart, play } = BlueprintSound;
+    const bio = connect();
+
+    // A "Tap to start sound" button over the whole page. The tap starts the
+    // sound. If the phone stops it later (a call, another app), the button
+    // comes back as "Tap to resume sound".
+    tapToStart({ bio }).then((audio) => play('heart-breath', bio, audio));
+
+    const circle = document.getElementById('circle');
+
+    // The circle breathes. bio.n('breath') goes from 0 (breathed out) to 1 (in).
+    function draw() {
+      const size = 0.6 + 0.4 * bio.n('breath');
+      circle.style.transform = `scale(${size})`;
+      requestAnimationFrame(draw); // draw again on the next screen refresh
+    }
+    draw();
+
+    // On every heartbeat: yellow for a moment, and the heart rate.
+    bio.on('heartbeat', (beat) => {
+      circle.classList.add('beat');
+      setTimeout(() => circle.classList.remove('beat'), 120);
+      document.getElementById('bpm').textContent = Math.round(beat.bpm);
+    });
+
+    bio.onFrame((frame) => {
+      document.getElementById('state').textContent = frame.state;
+    });
+  </script>
+</body>
+</html>

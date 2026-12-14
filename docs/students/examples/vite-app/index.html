@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My sound app</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Your code: Vite loads main.js and the toolkit it imports. -->
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <main>
+    <h1>My sound app</h1>
+
+    <div class="tile">
+      <p class="label">State</p>
+      <p class="big" id="state">Waiting for SimData…</p>
+    </div>
+
+    <div class="tile">
+      <p class="label">Calm</p>
+      <p class="big" id="calm">–</p>
+    </div>
+
+    <button id="start">Start sound</button>
+    <p class="error" id="error" role="alert"></p>
+  </main>
+</body>
+</html>
