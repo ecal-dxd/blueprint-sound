@@ -2,21 +2,6 @@
 
 Versions follow [semantic versioning](https://semver.org): in 1.x, fixes and new features never break your code. Load `blueprint-sound@1` to get them automatically.
 
-## Unreleased
-
-### In your page
-
-- Playlists: `playlistOf(bio)` says which step of a SimData playlist plays (its name, number, time and length), `onPlaylistStep(bio, callback)` runs when a step starts. `startPlaylist()`, `seekPlaylistStep()`, `nextPlaylistStep()` and `prevPlaylistStep()` move SimData; `listPlaylists(bio)` lists SimData's playlists.
-- The demo body (`connect({ demo: true })`) and `npm run fake-simdata` play playlists too, with two of their own.
-- Own sound per playlist step: a mapping or event mapping with `"steps": ["Stress"]` plays only in those steps of a SimData playlist (by name). In the other steps its sound fades out over about 2 seconds and its events stay silent. `stepsOf`, `playsInStep` and `withSteps` read and set it.
-- Background: a Scene's `"background"` list holds sounds at a volume, with no data, in every step or in the steps given (`{ "to": "rain", "volume": 0.6, "steps": ["Rest"] }`). It keeps playing when signals are lost. `backgroundOf` and `withBackground` read and set it.
-
-### Tools
-
-- The Player: **Playlist**, next to the body buttons, starts one of SimData's playlists. Its steps show above the Scene: tap one to go there, and **Loop** a step, or drag across steps to loop them, while you make your Scene.
-- The Player: **Plays in** on each mapping and in **New mapping** chooses the playlist steps it plays in; the Scene lists mappings under their steps. **Background** in New mapping adds a sound that plays with no data, at a volume.
-- `npx blueprint-sound serve` passes SimData's list of playlists on to phones (`/simdata/api/playlists`).
-
 ## 1.0.0 (15 December 2026)
 
 The first version, for the Master Digital Experience Design course at ECAL.
@@ -29,6 +14,10 @@ The first version, for the Master Digital Experience Design course at ECAL.
 - Signal lost: when SimData pauses, a sensor detaches or the connection drops, sounds fade out over about 2 seconds, and come back with the signal.
 - `connect({ demo: true })`: a built-in fake SimData, for working without it.
 - `startAudio()`: sound starts from one tap or click, and keeps going on iPhone and Android.
+- Playlists: `playlistOf(bio)` says which step of a SimData playlist plays (its name, number, time and length), `onPlaylistStep(bio, callback)` runs when a step starts. `startPlaylist()`, `seekPlaylistStep()`, `nextPlaylistStep()` and `prevPlaylistStep()` move SimData; `listPlaylists(bio)` lists SimData's playlists.
+- The demo body (`connect({ demo: true })`) plays playlists too, with two of its own.
+- Own sound per playlist step: a mapping or event mapping with `"steps": ["Stress"]` plays only in those steps of a SimData playlist (by name). In the other steps its sound fades out over about 2 seconds and its events stay silent. `stepsOf`, `playsInStep` and `withSteps` read and set it.
+- Background: a Scene's `"background"` list holds sounds at a volume, with no data, in every step or in the steps given (`{ "to": "rain", "volume": 0.6, "steps": ["Rest"] }`). It keeps playing when signals are lost. `backgroundOf` and `withBackground` read and set it.
 
 ### Sound
 
@@ -48,6 +37,9 @@ The first version, for the Master Digital Experience Design course at ECAL.
 
 - The Player: build Scenes by ear, in the browser, on a laptop or a phone. In New mapping, a Crossing plays a sound each time a signal passes a level: drag the level on the live trace and pick Up, Down or Both. **Create a tone** opens its own window to make a tone by ear, with a live preview that follows the signal.
 - The Player's **Copy code**, next to Save Scene: the code that plays your Scene in your own page, to paste. A list picks a whole page, a page with a canvas for your visuals (`draw()` reads the Scene's signals, each event and crossing has its hook), or only the code for a page you already have. The code shows before you copy it. Sound files you added come from the Scene's `.zip` next to your page.
+- The Player: **Playlist**, next to the body buttons, starts one of SimData's playlists. Its steps show above the Scene: tap one to go there, and **Loop** a step, or drag across steps to loop them, while you make your Scene.
+- The Player: **Plays in** on each mapping and in **New mapping** chooses the playlist steps it plays in; the Scene lists mappings under their steps. **Background** in New mapping adds a sound that plays with no data, at a volume.
 - `npx blueprint-sound serve`: serves the Player or your own folder to phones on the same Wi-Fi, with a QR code and SimData's live data, and the toolkit itself so your pages work with no internet.
+- `npx blueprint-sound serve` passes SimData's list of playlists on to phones (`/simdata/api/playlists`).
 - The CDN script: `<script src="https://cdn.jsdelivr.net/npm/blueprint-sound@1"></script>` gives `window.BlueprintSound`.
 - TypeScript types for everything above.
