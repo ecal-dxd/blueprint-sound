@@ -91,11 +91,11 @@
     // 3. Recipe: Calm pad and bells.
     //    A pad on D that opens up with calm and pulses with focus, and bells on crossings.
     function calmPadAndBells(out) {
-      const reverb = new Tone.Reverb({ decay: 5, wet: 0.35 }).connect(out); // Tone.Reverb works on phones too
+      const reverb = new Tone.Reverb({ decay: 5, wet: 0.35 }).connect(out); // Tone.Reverb, not Freeverb: phones can't run Freeverb
 
       // The pad: D, A and E (fifths, no third), like the starter drones.
-      const tone = new Tone.Filter(600, 'lowpass').connect(reverb);
-      const level = new Tone.Gain(0).connect(tone);
+      const filter = new Tone.Filter(600, 'lowpass').connect(reverb);
+      const level = new Tone.Gain(0).connect(filter);
       const pulse = new Tone.Tremolo(2, 0.5).connect(level).start();
       const pad = new Tone.PolySynth(Tone.Synth, {
         oscillator: { type: 'fattriangle', count: 3, spread: 20 },
@@ -104,7 +104,7 @@
       }).connect(pulse);
       pad.triggerAttack(['D3', 'A3', 'E4']);
 
-      mapSignal(bio, 'calm', tone.frequency, { outRange: [300, 3000], curve: 'exp' }); // calmer, brighter
+      mapSignal(bio, 'calm', filter.frequency, { outRange: [300, 3000], curve: 'exp' }); // calmer, brighter
       mapSignal(bio, 'calm', level.gain, { outRange: [0.4, 0.8], smoothing: 1 }); // fades out when calm is lost
       // focus measures activation, not good concentration: it is highest under Stress.
       // More activation, faster pulsing.

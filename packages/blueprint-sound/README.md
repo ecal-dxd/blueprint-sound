@@ -69,8 +69,10 @@ A note on `focus`: it measures activation, not good concentration. It is highest
   document.getElementById('start').onclick = async () => {
     const audio = await BlueprintSound.startAudio({ bio });
     useTone(Tone, audio);   // Tone.js plays through the toolkit's AudioContext, volume and limiter
-    const filter = new Tone.Filter(800, 'lowpass').toDestination();
+    const level = new Tone.Gain(0).toDestination();
+    const filter = new Tone.Filter(800, 'lowpass').connect(level);
     new Tone.PolySynth().connect(filter).triggerAttack(['D3', 'A3', 'E4']);
+    mapSignal(bio, 'calm', level.gain, { outRange: [0.3, 0.8] });   // a volume: fades out while calm is lost
     mapSignal(bio, 'calm', filter.frequency, { outRange: [300, 3000], curve: 'exp' });
     mapEvent(bio, 'heartbeat', new Tone.MembraneSynth().toDestination(), { note: 'D1' });
     mapEvent(bio, 'calm', new Tone.FMSynth().toDestination(), { level: 0.7, note: 'A5' });   // calm rises past 0.7
@@ -82,7 +84,8 @@ With a bundler: `npm install tone`, then `import * as Tone from 'tone'` and `imp
 
 - `mapSignal()` takes a mapping's options (`inRange`, `outRange` in the parameter's own unit, `curve`, `invert`, `smoothing`, `contrast`). When the signal is lost, a volume fades out over about 2 seconds; other parameters hold.
 - `mapEvent()` plays a Tone.js instrument or Player on an event, or on a crossing (`level`, `direction`), at the event's own time. Two notes on one instrument never share a start time (Tone.js would throw).
-- On plain http (phones), Tone.js nodes built on AudioWorklet don't run: Freeverb, JCReverb, PluckSynth, BitCrusher. Use Tone.Reverb.
+- On plain http (phones), Tone.js nodes built on AudioWorklet don't run: Freeverb, JCReverb, PluckSynth, BitCrusher, FeedbackCombFilter, LowpassCombFilter. For space, use Tone.Reverb.
+- `Tone.Transport`, `Tone.Destination` and `Tone.context` keep Tone's first AudioContext. After `useTone()`, use `Tone.getTransport()`, `Tone.getDestination()` and `Tone.getContext()`.
 
 Guide and starter with two recipes: https://ecal-dxd.github.io/blueprint-sound/docs/tonejs.html
 

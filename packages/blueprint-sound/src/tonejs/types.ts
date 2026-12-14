@@ -57,7 +57,7 @@ export interface TonePlayerLike {
 export type EventCallback<Ev> = (time: number, event: Ev) => void;
 
 /** What mapEvent() plays: a Tone.js instrument, a Player, or your own function. */
-export type TriggerTarget<Ev> = ToneInstrumentLike | TonePlayerLike | EventCallback<Ev>;
+export type ToneEventTarget<Ev> = ToneInstrumentLike | TonePlayerLike | EventCallback<Ev>;
 
 /** A note as Tone.js takes it: 'D4', 'A#3', a frequency in Hz, or a MIDI number with Tone's own helpers. */
 export type ToneNote = string | number;
@@ -93,11 +93,6 @@ export interface SignalOptions {
    * out; anything else holds.
    */
   lost?: 'hold' | number;
-  /**
-   * Seconds between updates. Default: every frame (30 per second), or every
-   * 0.25 s for a tempo (Tone units 'bpm'), which costs more to change.
-   */
-  every?: number;
 }
 
 /** Options for mapEvent(). */

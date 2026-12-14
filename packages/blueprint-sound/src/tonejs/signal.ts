@@ -1,20 +1,19 @@
 // Optional Tone.js add-on: a signal drives a Tone.js parameter (mapSignal).
 import type { Bio, ReadableName, Unsubscribe } from '../contracts.js';
-import { DERIVED, SIGNALS } from '../contracts.js';
-import { CONTRAST_AVERAGE, contrastValue, glide, mapValue, sourceOf } from '../scene/mapping.js';
+import { READABLE } from '../core/cross.js';
+import { LOST_TAU, RETURN_GLIDE, RETURN_TAU } from '../instruments/shared-t03-audio.js';
+import { glide, mapFrame, sourceOf } from '../scene/mapping.js';
 import { audioNow, checkContext, PREFIX, report } from './link.js';
 import type { ParamLike, SignalCallback, SignalOptions, SignalTarget } from './types.js';
 
-const READABLE: readonly string[] = [...SIGNALS, ...DERIVED];
-
-/** Time constant of the fade while a signal is lost: about 2 seconds, as the toolkit's instruments. */
-export const LOST_TAU = 0.5;
-/** Time constant of the glide back when the signal returns. */
-export const RETURN_TAU = 0.4;
 /** The shortest glide between two frames, so a parameter never steps audibly. */
 export const FRAME_TAU = 0.03;
 /** Seconds between two tempo changes: Tone's Transport recounts its ticks on each one. */
 export const TEMPO_EVERY = 0.25;
+/** How often a function target hears a fade while its signal is lost, in seconds. */
+const FADE_STEP = 0.05;
+/** How long that fade runs: by then it is within 0.3% of its end (6 × LOST_TAU). */
+const FADE_FOR = 6 * LOST_TAU;
 
 /** Tone units that are a volume, and the value that is silence in them. */
 const SILENCE: Readonly<Record<string, number>> = { gain: 0, decibels: -Infinity };
@@ -31,7 +30,83 @@ const OWN_UNITS: Readonly<Record<string, string>> = {
 interface Param {
   setTargetAtTime(value: number, startTime: number, timeConstant: number): unknown;
   rampTo?(value: number, rampTime: number, startTime?: number): unknown;
-  units?: string;
+  readonly units?: string;
+  readonly value?: unknown;
+}
+
+/** How one kind of target follows the mapping. Chosen once, when the mapping starts. */
+interface Output {
+  /** Seconds between two updates; 0 is every frame. */
+  readonly every: number;
+  /** Glide toward `goal` with time constant `tau`; `dt` is the time since the last call. */
+  follow(goal: number, at: number, tau: number, dt: number): void;
+  /** The signal is lost: glide to `value` over about 2 seconds. */
+  fadeTo(value: number, at: number): void;
+  /** The signal is back (the next follow() glides back). */
+  back(): void;
+  stop(): void;
+}
+
+/** A Tone.js parameter or an AudioParam: the audio thread glides, frame by frame. */
+function paramOutput(param: Param): Output {
+  return {
+    every: 0,
+    follow: (goal, at, tau) => void param.setTargetAtTime(goal, at, Math.max(tau, FRAME_TAU)),
+    fadeTo: (value, at) => void param.setTargetAtTime(value, at, LOST_TAU),
+    back: () => {},
+    stop: () => {},
+  };
+}
+
+/** A tempo (Tone.getTransport().bpm): smoothed here, sent four times a second with rampTo(). */
+function tempoOutput(param: Param & Required<Pick<Param, 'rampTo'>>): Output {
+  let value: number | undefined;
+  return {
+    every: TEMPO_EVERY,
+    follow(goal, at, tau, dt) {
+      value = value === undefined ? goal : glide(value, goal, tau, dt);
+      param.rampTo(value, TEMPO_EVERY, at);
+    },
+    fadeTo: (to, at) => void param.rampTo(to, 3 * LOST_TAU, at),
+    back() {
+      // Glide back from where the fade got to, not from before the signal was lost.
+      if (typeof param.value === 'number' && Number.isFinite(param.value)) value = param.value;
+    },
+    stop: () => {},
+  };
+}
+
+/** Your function: smoothed here; while the signal is lost, a timer fades it (frames may stop). */
+function callbackOutput(callback: SignalCallback, now: () => number): Output {
+  let value: number | undefined;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const stopFade = (): void => {
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+  };
+  return {
+    every: 0,
+    follow(goal, at, tau, dt) {
+      value = value === undefined ? goal : glide(value, goal, tau, dt);
+      callback(value, at);
+    },
+    fadeTo(to) {
+      stopFade();
+      let left = FADE_FOR;
+      timer = setInterval(() => {
+        left -= FADE_STEP;
+        value = left <= 0 || value === undefined ? to : glide(value, to, LOST_TAU, FADE_STEP);
+        try {
+          callback(value, now());
+        } catch (err) {
+          report(err);
+        }
+        if (left <= 0) stopFade();
+      }, FADE_STEP * 1000);
+    },
+    back: stopFade,
+    stop: stopFade,
+  };
 }
 
 const isPair = (x: unknown): x is [number, number] =>
@@ -71,12 +146,9 @@ function checkOptions(options: SignalOptions, call: string): void {
       throw new Error(`${PREFIX} ${call}: "${key}" must be two numbers, like [0, 1]. It is ${JSON.stringify(options[key])}.`);
     }
   }
-  const { lost, every, smoothing } = options;
+  const { lost, smoothing } = options;
   if (lost !== undefined && lost !== 'hold' && !(typeof lost === 'number' && !Number.isNaN(lost))) {
     throw new Error(`${PREFIX} ${call}: "lost" must be 'hold' or a number. It is ${JSON.stringify(lost)}.`);
-  }
-  if (every !== undefined && !(typeof every === 'number' && every >= 0 && Number.isFinite(every))) {
-    throw new Error(`${PREFIX} ${call}: "every" must be a number of seconds, 0 or more. It is ${JSON.stringify(every)}.`);
   }
   if (smoothing !== undefined && !(typeof smoothing === 'number' && smoothing >= 0 && Number.isFinite(smoothing))) {
     throw new Error(`${PREFIX} ${call}: "smoothing" must be a number of seconds, 0 or more. It is ${JSON.stringify(smoothing)}.`);
@@ -95,12 +167,12 @@ function checkOptions(options: SignalOptions, call: string): void {
  *
  * ```js
  * mapSignal(bio, 'calm', filter.frequency, { outRange: [300, 3000], curve: 'exp' });
- * mapSignal(bio, 'breath', noise.volume, { outRange: [-30, -6] });
+ * mapSignal(bio, 'breath', wind.gain, { outRange: [0.05, 0.4] });
  * mapSignal(bio, 'focus', (value, time) => console.log(value));   // or your own function
  * ```
  */
 export function mapSignal(bio: Bio, from: ReadableName, target: SignalTarget, options: SignalOptions = {}): Unsubscribe {
-  const call = `mapSignal(bio, '${String(from)}', …)`;
+  const call = `mapSignal(bio, '${String(from)}', ...)`;
   if (!READABLE.includes(from)) {
     throw new Error(`${PREFIX} ${call}: '${String(from)}' is not a signal. Signals are: ${READABLE.join(', ')}.`);
   }
@@ -108,11 +180,14 @@ export function mapSignal(bio: Bio, from: ReadableName, target: SignalTarget, op
   checkOptions(options, call);
   checkContext(target, call);
 
-  const callback = typeof target === 'function' ? (target as SignalCallback) : null;
-  const param = callback ? null : (target as unknown as Param);
+  const now = (): number => audioNow(bio, target);
+  const param = typeof target === 'function' ? null : (target as unknown as Param);
   const units = param?.units;
-  const tempo = units === 'bpm' && typeof param?.rampTo === 'function';
-  const every = options.every ?? (tempo ? TEMPO_EVERY : 0);
+  const out: Output = !param
+    ? callbackOutput(target as SignalCallback, now)
+    : units === 'bpm' && typeof param.rampTo === 'function'
+      ? tempoOutput(param as Param & Required<Pick<Param, 'rampTo'>>)
+      : paramOutput(param);
   const lostValue: 'hold' | number = options.lost ?? (units !== undefined && units in SILENCE ? SILENCE[units]! : 'hold');
   const smoothing = options.smoothing ?? 0;
   const source = sourceOf(from);
@@ -126,54 +201,26 @@ export function mapSignal(bio: Bio, from: ReadableName, target: SignalTarget, op
 
   /** The signal's running average, for contrast. It freezes while the signal is lost. */
   let average: number | undefined;
-  /** The last value sent, for targets smoothed here (functions and tempos). */
-  let value: number | undefined;
   /** Bio time of the last frame and of the last value sent. */
   let lastFrame: number | null = null;
   let lastSent: number | null = null;
   let lost = false;
   /** Audio time until which the parameter glides back from a lost signal. */
   let returnUntil = -Infinity;
-  let fadeTimer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
-
-  const now = (): number => audioNow(bio, target);
-
-  function stopFade(): void {
-    if (fadeTimer !== null) clearInterval(fadeTimer);
-    fadeTimer = null;
-  }
-
-  /** A function target fades here, on a timer: frames may stop while the signal is lost. */
-  function fadeCallback(to: number): void {
-    stopFade();
-    const step = 0.05;
-    let left = 3;
-    fadeTimer = setInterval(() => {
-      left -= step;
-      value = value === undefined ? to : glide(value, to, LOST_TAU, step);
-      callback!(value, now());
-      if (left <= 0 || stopped || !lost) {
-        if (left <= 0 && lost) callback!(to, now());
-        stopFade();
-      }
-    }, step * 1000);
-  }
 
   function enterLost(at: number): void {
     if (lost) return;
     lost = true;
-    if (lostValue === 'hold') return;
-    if (callback) fadeCallback(lostValue);
-    else if (tempo) param!.rampTo!(lostValue, 3 * LOST_TAU, at);
-    else param!.setTargetAtTime(lostValue, at, LOST_TAU);
+    if (lostValue !== 'hold') out.fadeTo(lostValue, at);
   }
 
   function leaveLost(at: number): void {
     if (!lost) return;
     lost = false;
-    stopFade();
-    if (lostValue !== 'hold') returnUntil = at + 3 * RETURN_TAU;
+    out.back();
+    lastSent = null; // the pause is not glide time: start gliding from the next frame
+    if (lostValue !== 'hold') returnUntil = at + RETURN_GLIDE;
   }
 
   function tick(): void {
@@ -188,47 +235,29 @@ export function mapSignal(bio: Bio, from: ReadableName, target: SignalTarget, op
     }
     leaveLost(at);
 
-    const n = bio.n(from);
-    average = average === undefined || !Number.isFinite(average) ? n : glide(average, n, CONTRAST_AVERAGE, dt);
-    const goal = mapValue(options, contrastValue(n, average, options.contrast));
-    if (!Number.isFinite(goal)) return;
-
-    if (every > 0 && lastSent !== null && t - lastSent < every - 1e-6) return;
+    const frame = mapFrame(options, bio.n(from), average, dt);
+    average = frame.average;
+    if (!Number.isFinite(frame.value)) return;
+    if (out.every > 0 && lastSent !== null && t - lastSent < out.every - 1e-6) return;
     const sinceSent = lastSent === null ? 0 : Math.min(Math.max(t - lastSent, 0), 1);
     lastSent = t;
-    const back = at < returnUntil ? RETURN_TAU : 0;
-
-    if (callback || tempo) {
-      // Smoothed here: one step of the same glide an AudioParam would make.
-      value = value === undefined ? goal : glide(value, goal, Math.max(smoothing, back), sinceSent);
-      if (callback) callback(value, at);
-      else param!.rampTo!(value, Math.max(every, FRAME_TAU), at);
-    } else {
-      param!.setTargetAtTime(goal, at, Math.max(smoothing, back, FRAME_TAU));
-    }
+    out.follow(frame.value, at, Math.max(smoothing, at < returnUntil ? RETURN_TAU : 0), sinceSent);
   }
 
-  function onStatus(): void {
-    if (stopped) return;
-    const at = now();
-    if (bio.lost(source) !== null) enterLost(at);
-    // Back again: the next frame glides the parameter back.
-  }
+  // Lost or back without a frame (the connection dropped): the status says so.
+  const onStatus = (): void => {
+    if (!stopped && bio.lost(source) !== null) enterLost(now());
+  };
 
-  const offFrame = bio.onFrame(() => {
+  const guard = (fn: () => void) => () => {
     try {
-      tick();
+      fn();
     } catch (err) {
       report(err);
     }
-  });
-  const offStatus = bio.onStatus(() => {
-    try {
-      onStatus();
-    } catch (err) {
-      report(err);
-    }
-  });
+  };
+  const offFrame = bio.onFrame(guard(tick));
+  const offStatus = bio.onStatus(guard(onStatus));
   if (bio.frame) tick();
   else onStatus();
 
@@ -237,6 +266,6 @@ export function mapSignal(bio: Bio, from: ReadableName, target: SignalTarget, op
     stopped = true;
     offFrame();
     offStatus();
-    stopFade();
+    out.stop();
   };
 }

@@ -1,10 +1,11 @@
 // Optional Tone.js add-on: an Event or a Crossing plays a Tone.js instrument (mapEvent).
-import type { Bio, BioEventMap, CrossEvent, CrossOptions, EventName, ReadableName, Unsubscribe } from '../contracts.js';
-import { DERIVED, EVENTS, SIGNALS } from '../contracts.js';
+import type { Bio, BioEventMap, CrossEvent, EventName, ReadableName, Unsubscribe } from '../contracts.js';
+import { EVENTS } from '../contracts.js';
+import { READABLE } from '../core/cross.js';
+import { clamp01 } from '../instruments/shared-t03-audio.js';
+import { crossOf } from '../scene/mapping.js';
 import { audioNow, checkContext, PREFIX, report, toAudioTime } from './link.js';
-import type { CrossingOptions, EventOptions, MappedEvent, ToneNote, TriggerTarget } from './types.js';
-
-const READABLE: readonly string[] = [...SIGNALS, ...DERIVED];
+import type { CrossingOptions, EventOptions, MappedEvent, ToneEventTarget, ToneNote } from './types.js';
 
 /** The note a Tone.js instrument plays when no `note` is given: D, the toolkit's key. */
 export const DEFAULT_NOTE = 'D4';
@@ -37,16 +38,14 @@ function checkTarget(target: unknown, call: string): void {
   );
 }
 
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
-
 /**
  * An Event or a Crossing plays a Tone.js instrument, at the event's own time.
  *
  * `from` is an Event ('heartbeat', 'breath.in', 'eda.burst'...) or a signal:
  * then it plays each time the signal crosses `level` (0–1), going 'up'
  * (default), 'down' or 'both'. The target is a Tone.js instrument (it plays
- * `note` for `duration`), a Player (it starts), or your own function, called
- * with the audio time first. Returns a function that stops the mapping.
+ * `note` for `duration`), a Tone.js Player (it starts), or your own function,
+ * called with the audio time first. Returns a function that stops the mapping.
  *
  * ```js
  * mapEvent(bio, 'heartbeat', kick, { note: 'D1', velocity: (e) => 0.5 + 0.5 * e.strength });
@@ -57,17 +56,17 @@ const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 export function mapEvent<E extends EventName>(
   bio: Bio,
   from: E,
-  target: TriggerTarget<BioEventMap[E]>,
+  target: ToneEventTarget<BioEventMap[E]>,
   options?: EventOptions<BioEventMap[E]>,
 ): Unsubscribe;
-export function mapEvent(bio: Bio, from: ReadableName, target: TriggerTarget<CrossEvent>, options: CrossingOptions): Unsubscribe;
+export function mapEvent(bio: Bio, from: ReadableName, target: ToneEventTarget<CrossEvent>, options: CrossingOptions): Unsubscribe;
 export function mapEvent(
   bio: Bio,
   from: EventName | ReadableName,
-  target: TriggerTarget<never>,
-  options: EventOptions<never> & Partial<CrossOptions> = {},
+  target: ToneEventTarget<never>,
+  options: EventOptions<never> & Partial<CrossingOptions> = {},
 ): Unsubscribe {
-  const call = `mapEvent(bio, '${String(from)}', …)`;
+  const call = `mapEvent(bio, '${String(from)}', ...)`;
   const isEvent = (EVENTS as readonly string[]).includes(from);
   if (!isEvent && !READABLE.includes(from)) {
     throw new Error(
@@ -84,51 +83,46 @@ export function mapEvent(
   }
   checkContext(target, call);
 
-  const opts = options as EventOptions<MappedEvent>;
-  const play = player(target as TriggerTarget<MappedEvent>, opts);
-  const key: object = target;
-
+  const sound = soundOf(target as ToneEventTarget<MappedEvent>, options as EventOptions<MappedEvent>);
   const fire = (event: MappedEvent): void => {
     try {
       const now = audioNow(bio, target);
       let time = Math.max(toAudioTime(bio, event.time, now), now);
-      const previous = lastStart.get(key);
+      const previous = lastStart.get(target);
       if (previous !== undefined && time < previous + MIN_GAP) time = previous + MIN_GAP;
-      lastStart.set(key, time);
-      play(time, event);
+      lastStart.set(target, time);
+      sound(time, event);
     } catch (err) {
       report(err);
     }
   };
 
-  if (isEvent) return bio.on(from as EventName, fire as (event: BioEventMap[EventName]) => void);
-  const cross: CrossOptions = { level: options.level! };
-  if (options.direction !== undefined) cross.direction = options.direction;
-  if (options.margin !== undefined) cross.margin = options.margin;
-  return bio.onCross(from as ReadableName, cross, fire);
+  // A signal in `from`: the same crossing an event mapping in a Scene listens to.
+  const cross = crossOf({ from, level: options.level, direction: options.direction, margin: options.margin });
+  if (!cross) return bio.on(from as EventName, fire as (event: BioEventMap[EventName]) => void);
+  const { signal, ...crossing } = cross;
+  return bio.onCross(signal, crossing, fire);
 }
 
-/** How to play the target for one event. */
-function player(target: TriggerTarget<MappedEvent>, options: EventOptions<MappedEvent>): (time: number, event: MappedEvent) => void {
+/** What the target does for one event. */
+function soundOf(target: ToneEventTarget<MappedEvent>, options: EventOptions<MappedEvent>): (time: number, event: MappedEvent) => void {
   if (typeof target === 'function') return (time, event) => target(time, event);
   const t = target as unknown as Record<string, unknown>;
-  if (typeof t.triggerAttackRelease === 'function') {
-    const trigger = (t.triggerAttackRelease as Call).bind(target);
-    const takesNote = !NO_NOTE.has(String(t.name));
-    return (time, event) => {
-      const duration = options.duration ?? DEFAULT_DURATION;
-      const v = typeof options.velocity === 'function' ? options.velocity(event) : options.velocity;
-      const velocity = typeof v === 'number' && Number.isFinite(v) ? clamp01(v) : 1;
-      if (!takesNote) {
-        trigger(duration, time, velocity);
-        return;
-      }
-      const note: ToneNote | ToneNote[] = typeof options.note === 'function' ? options.note(event) : (options.note ?? DEFAULT_NOTE);
-      trigger(note, duration, time, velocity);
-    };
+  if (typeof t.triggerAttackRelease !== 'function') {
+    const start = (t.start as Call).bind(target);
+    return (time) => void start(time);
   }
-  const start = (t.start as Call).bind(target);
-  return (time) => {
-    start(time);
+  const trigger = (t.triggerAttackRelease as Call).bind(target);
+  const takesNote = !NO_NOTE.has(String(t.name));
+  return (time, event) => {
+    const duration = options.duration ?? DEFAULT_DURATION;
+    const v = typeof options.velocity === 'function' ? options.velocity(event) : options.velocity;
+    const velocity = typeof v === 'number' && Number.isFinite(v) ? clamp01(v) : 1;
+    if (!takesNote) {
+      trigger(duration, time, velocity);
+      return;
+    }
+    const note: ToneNote | ToneNote[] = typeof options.note === 'function' ? options.note(event) : (options.note ?? DEFAULT_NOTE);
+    trigger(note, duration, time, velocity);
   };
 }

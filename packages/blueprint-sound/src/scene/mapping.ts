@@ -79,6 +79,22 @@ export function mapValue(mapping: Pick<Mapping, 'inRange' | 'outRange' | 'curve'
   return lo + x * (hi - lo) * outsideGain(mapping, n);
 }
 
+/**
+ * One frame of a mapping, before its extra smoothing: move the signal's
+ * running average (for Contrast) toward `n` over `dt` seconds, then shape `n`
+ * with mapValue(). Pass the average this returned on the previous frame
+ * (undefined on the first one). The Scene runner and the Tone.js add-on share it.
+ */
+export function mapFrame(
+  mapping: Pick<Mapping, 'inRange' | 'outRange' | 'curve' | 'invert' | 'outside' | 'contrast'>,
+  n: number,
+  average: number | undefined,
+  dt: number,
+): { average: number; value: number } {
+  const avg = average === undefined || !Number.isFinite(average) ? n : glide(average, n, CONTRAST_AVERAGE, dt);
+  return { average: avg, value: mapValue(mapping, contrastValue(n, avg, mapping.contrast)) };
+}
+
 /** The SimData signal a readable name depends on: derived values follow their source. */
 export function sourceOf(name: ReadableName): SignalName {
   switch (name) {

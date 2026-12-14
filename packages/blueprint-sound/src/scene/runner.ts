@@ -1,6 +1,6 @@
 // Ticket T05: run a scene's mappings live against a Bio and an Instrument.
 import type { Bio, EventMapping, EventName, HeartbeatEvent, Instrument, Mapping, Scene, SceneRunner, Unsubscribe } from '../contracts.js';
-import { CONTRAST_AVERAGE, contrastValue, crossOf, glide, mapValue, sourceOf } from './mapping.js';
+import { crossOf, glide, mapFrame, sourceOf } from './mapping.js';
 import { parseScene } from './parse.js';
 
 const PREFIX = 'blueprint-sound:';
@@ -155,11 +155,8 @@ export function createRunner(
       const lost = lostNow();
       for (const { mapping, key } of plan.drives) {
         if (lost.has(mapping.to)) continue; // hold the last value (and the average) while the signal is lost
-        const n = bio.n(mapping.from);
-        const before = averages.get(key);
-        const avg = before === undefined || !Number.isFinite(before) ? n : glide(before, n, CONTRAST_AVERAGE, dt);
-        averages.set(key, avg);
-        const target = mapValue(mapping, contrastValue(n, avg, mapping.contrast));
+        const { average, value: target } = mapFrame(mapping, bio.n(mapping.from), averages.get(key), dt);
+        averages.set(key, average);
         const previous = smoothed.get(key);
         const value = previous === undefined ? target : glide(previous, target, mapping.smoothing ?? 0, dt);
         smoothed.set(key, value);

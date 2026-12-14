@@ -1,21 +1,14 @@
 // The optional Tone.js add-on (src/tonejs/): useTone, mapSignal, mapEvent,
 // against stand-ins shaped like Tone.js objects. The real Tone.js types are
 // checked in tonejs-real-types.ts; the real thing in Chromium (see the PR).
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioKit, HeartbeatEvent } from 'blueprint-sound';
-import {
-  DEFAULT_DURATION,
-  DEFAULT_NOTE,
-  FRAME_TAU,
-  LOST_TAU,
-  mapEvent,
-  mapSignal,
-  MIN_GAP,
-  RETURN_TAU,
-  TEMPO_EVERY,
-  useTone,
-} from '../src/tonejs/index.js';
-import { resetLink } from '../src/tonejs/link.js';
+import { LOST_TAU, RETURN_TAU } from '../src/instruments/shared-t03-audio.js';
+import { mapEvent, mapSignal, useTone } from '../src/tonejs/index.js';
+import { DEFAULT_DURATION, DEFAULT_NOTE, MIN_GAP } from '../src/tonejs/event.js';
+import { resetLink, WORKLET_NODES } from '../src/tonejs/link.js';
+import { FRAME_TAU, TEMPO_EVERY } from '../src/tonejs/signal.js';
 import { FakeBio } from './scene-helpers.js';
 
 /** An audio clock you move by hand. */
@@ -129,7 +122,16 @@ describe('useTone', () => {
     useTone(fakeTone().Tone, { ctx: { currentTime: 0, audioWorklet: {} }, input: {} } as unknown as AudioKit);
     expect(info).not.toHaveBeenCalled();
     useTone(fakeTone().Tone, audio()); // no audioWorklet: not a secure context
-    expect(info.mock.calls[0]![0]).toMatch(/plain http.*Freeverb.*Tone\.Reverb/);
+    expect(info.mock.calls[0]![0]).toMatch(/plain http.*Freeverb.*LowpassCombFilter.*Tone\.Reverb/);
+  });
+
+  it('lists the same AudioWorklet nodes in the README and the student guide', () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const guide = readFileSync(new URL('../../../docs/students/tonejs.md', import.meta.url), 'utf8');
+    for (const name of WORKLET_NODES) {
+      expect(readme).toContain(name);
+      expect(guide).toContain(`\`${name}\``);
+    }
   });
 
   it('fails clearly when Tone.js keeps another AudioContext', () => {
@@ -235,14 +237,16 @@ describe('mapSignal', () => {
     expect(bpm.calls.some((c) => c.type === 'target')).toBe(false);
   });
 
-  it('calls your function with the value and the time, smoothed and as often as `every` says', () => {
+  it('calls your function on every frame with the value and the time, smoothed', () => {
     const seen: Array<[number, number]> = [];
-    mapSignal(bio, 'focus', (value, time) => seen.push([value, time]), { every: 0.1 });
-    bio.run(30, { focus: 0.4 });
-    expect(seen.length).toBeGreaterThanOrEqual(9);
-    expect(seen.length).toBeLessThanOrEqual(10);
-    expect(seen.at(-1)![0]).toBeCloseTo(0.4);
-    expect(bio.time - seen.at(-1)![1]).toBeLessThan(0.1 + 1e-9); // the time of the frame it was sent on
+    mapSignal(bio, 'focus', (value, time) => seen.push([value, time]), { smoothing: 0.5 });
+    bio.tick({ focus: 0.8 });
+    bio.run(29, { focus: 0.4 });
+    expect(seen).toHaveLength(30);
+    expect(seen[0]![0]).toBeCloseTo(0.8);
+    expect(seen.at(-1)![0]).toBeLessThan(0.8);
+    expect(seen.at(-1)![0]).toBeGreaterThan(0.4); // still gliding: smoothing 0.5 s
+    expect(seen.at(-1)![1]).toBeCloseTo(bio.time); // the time of the frame it was sent on
   });
 
   it('fades a function to its `lost` value on a timer, even when frames stop', () => {
@@ -257,6 +261,40 @@ describe('mapSignal', () => {
     expect(mid).toBeLessThan(0.8);
     vi.advanceTimersByTime(3000);
     expect(seen.at(-1)).toBe(0);
+  });
+
+  it('glides a function back after the signal returns, not in one step', () => {
+    vi.useFakeTimers();
+    const seen: number[] = [];
+    mapSignal(bio, 'calm', (value) => seen.push(value), { lost: 0 });
+    bio.run(3, { calm: 0.8 });
+    bio.setLost({ calm: 'paused' });
+    vi.advanceTimersByTime(4000);
+    expect(seen.at(-1)).toBe(0);
+    bio.time += 3; // three seconds paused
+    bio.setLost({});
+    bio.tick({ calm: 0.8 });
+    expect(seen.at(-1)).toBeLessThan(0.1);
+    bio.run(15, { calm: 0.8 }); // half a second later: on its way
+    expect(seen.at(-1)).toBeGreaterThan(0.3);
+    expect(seen.at(-1)).toBeLessThan(0.7);
+  });
+
+  it('glides a tempo back from its `lost` value after the signal returns', () => {
+    const ctx = fakeContext(0);
+    const bpm = Object.assign(fakeTempo(ctx), { value: 120 });
+    mapSignal(bio, 'bpm', bpm, { outRange: [80, 160], lost: 60 });
+    bio.run(30, { bpm: 0.5 });
+    bio.setLost({ bpm: 'paused' });
+    expect(bpm.calls.at(-1)).toMatchObject({ type: 'ramp', value: 60 });
+    bpm.value = 60; // where the fade got to
+    bio.time += 3;
+    bio.setLost({});
+    bio.tick({ bpm: 0.5 });
+    expect(bpm.calls.at(-1)!.value).toBeCloseTo(60);
+    bio.run(15, { bpm: 0.5 }); // one more change, a quarter of a second later
+    expect(bpm.calls.at(-1)!.value).toBeGreaterThan(80);
+    expect(bpm.calls.at(-1)!.value).toBeLessThan(110);
   });
 
   it('stops: no more updates, no listeners left', () => {
@@ -306,7 +344,7 @@ describe('mapSignal', () => {
     mapSignal(bio, 'calm', early);
     mapSignal(bio, 'breath', early);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toMatch(/made before useTone/);
+    expect(warn.mock.calls[0]![0]).toMatch(/another AudioContext.*after useTone.*Tone\.getTransport\(\)/);
   });
 });
 

@@ -31,9 +31,11 @@ document.getElementById('start').onclick = async () => {
   const audio = await BlueprintSound.startAudio({ bio });
   useTone(Tone, audio);
 
-  const filter = new Tone.Filter(800, 'lowpass').toDestination();
+  const level = new Tone.Gain(0).toDestination();
+  const filter = new Tone.Filter(800, 'lowpass').connect(level);
   const pad = new Tone.PolySynth().connect(filter);
   pad.triggerAttack(['D3', 'A3', 'E4']);
+  mapSignal(bio, 'calm', level.gain, { outRange: [0.3, 0.8] });
   mapSignal(bio, 'calm', filter.frequency, { outRange: [300, 3000], curve: 'exp' });
 
   const kick = new Tone.MembraneSynth().toDestination();
@@ -42,10 +44,13 @@ document.getElementById('start').onclick = async () => {
 ```
 
 - `useTone(Tone, audio)`: Tone.js now plays through the toolkit's sound. Its times and the times of SimData's events are the same, so beats land on time. What you send `.toDestination()` goes through the toolkit's volume. You don't need `Tone.start()`.
-- `mapSignal(bio, 'calm', filter.frequency, …)`: a [mapping](glossary.md#mapping) in code. Calm opens the filter from 300 Hz to 3000 Hz.
+- `mapSignal(bio, 'calm', level.gain, …)`: a [mapping](glossary.md#mapping) in code. Calm turns the pad up. As `level.gain` is a volume, the pad also fades out when calm is lost (SimData paused), instead of droning on.
+- `mapSignal(bio, 'calm', filter.frequency, …)`: calm also opens the filter, from 300 Hz to 3000 Hz.
 - `mapEvent(bio, 'heartbeat', kick, …)`: the kick plays on every heartbeat, at the heartbeat's own time.
 
 Make your Tone.js instruments **after** `useTone()`, inside the click. One made before it lives in another sound engine, and you hear nothing from it.
+
+For the same reason, `Tone.Transport`, `Tone.Destination` and `Tone.context` (the ones in Tone.js examples online) still point to that other engine. Write `Tone.getTransport()`, `Tone.getDestination()` and `Tone.getContext()` instead.
 
 ## 3. A signal moves a sound: mapSignal
 
@@ -114,11 +119,11 @@ When SimData pauses, a sensor detaches or the connection drops, the signal is lo
 - Anything else (a frequency, a tempo) keeps its last value. A pitch never drops to zero.
 - Events stop: no heartbeat while SimData is paused.
 
-So give every sound that plays all the time a volume that a signal drives, as the example does with `wind.gain` and `level.gain`: it fades out when its signal is lost. To choose yourself, write `lost: 'hold'` (keep the last value) or a number (glide to it), like `lost: 200` for a filter.
+So give every sound that plays all the time a volume that a signal drives, like `level.gain` above: it fades out when its signal is lost. The example does it for the wind and the pad. To choose yourself, write `lost: 'hold'` (keep the last value) or a number (glide to it), like `lost: 200` for a filter.
 
 ## 7. On a phone
 
-Phones open your page over plain `http://` from your laptop. There, a few parts of Tone.js don't work: `Freeverb`, `JCReverb`, `PluckSynth`, `BitCrusher` and `FeedbackCombFilter` (the console says so). Use `Tone.Reverb` for space: it works everywhere.
+Phones open your page over plain `http://` from your laptop. There, a few parts of Tone.js don't work: `Freeverb`, `JCReverb`, `PluckSynth`, `BitCrusher`, `FeedbackCombFilter` and `LowpassCombFilter` (the console says so). For space, use `Tone.Reverb` instead.
 
 Check your sketch on your phone early, not the day before you show it.
 

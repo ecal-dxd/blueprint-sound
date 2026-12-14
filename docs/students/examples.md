@@ -88,11 +88,11 @@ Two Scenes playing together, a pad for calm and a drone for tension, each with i
 
 ## Tone.js
 
-Synths and effects from [Tone.js](https://tonejs.github.io/), moved by the body: a kick on every heartbeat, wind that breathes, a pad that opens up with calm and pulses with focus, and bells when calm crosses 70% or falls under 30%. The guide is [Tone.js in your sketch](tonejs.md).
+Synths and effects from [Tone.js](https://tonejs.github.io/), moved by the body: a kick on every heartbeat, wind that breathes, a pad that opens up with calm and pulses with focus, and bells when calm crosses 70% or falls under 30%. (`focus` measures activation, not good concentration: it is highest under Stress.) The guide is [Tone.js in your sketch](tonejs.md).
 
 [Download tonejs.zip](examples/tonejs.zip) · [Try it](examples/tonejs/?simdata=demo:)
 
-Change first: in `calmPadAndBells`, change the pad's notes `['D3', 'A3', 'E4']` or the bell's `note`. Phones can't run Tone.js `Freeverb`: keep `Tone.Reverb`.
+Change first: in `calmPadAndBells`, change the pad's notes `['D3', 'A3', 'E4']` or the bell's `note`. Phones can't run a few Tone.js effects, such as `Freeverb`: keep `Tone.Reverb` (list in the [guide](tonejs.md#7-on-a-phone)).
 
 ## No internet?
 

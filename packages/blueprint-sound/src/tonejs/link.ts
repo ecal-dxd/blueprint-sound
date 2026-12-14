@@ -75,10 +75,16 @@ export function useTone(Tone: ToneLike, audio: AudioKit): void {
   }
 }
 
+/**
+ * The Tone.js nodes built on AudioWorklet, which browsers only give to https
+ * and localhost pages: they fail on plain http (phones, ADR 0003).
+ */
+export const WORKLET_NODES = ['Freeverb', 'JCReverb', 'PluckSynth', 'BitCrusher', 'FeedbackCombFilter', 'LowpassCombFilter'];
+
 /** Shown on plain http pages (phones). */
 export const PLAIN_HTTP_NOTE =
-  'This page is plain http (as on a phone), so Tone.js Freeverb, JCReverb, PluckSynth, BitCrusher and FeedbackCombFilter ' +
-  'do not work here. Use Tone.Reverb for space: it works everywhere.';
+  `This page is plain http (as on a phone), so these Tone.js nodes do not work here: ${WORKLET_NODES.join(', ')}. ` +
+  'For space, use Tone.Reverb instead of Freeverb or JCReverb.';
 
 /** The AudioContext useTone() shared with Tone.js, if it was called. */
 export function linkedContext(): BaseAudioContext | null {
@@ -108,8 +114,10 @@ export function checkContext(target: unknown, call: string): void {
   if (warned.has(target as object)) return;
   warned.add(target as object);
   console.warn(
-    `${PREFIX} ${call}: this Tone.js object was made before useTone(Tone, audio), so it plays in another AudioContext ` +
-      `and you may hear nothing. Make your Tone.js instruments after useTone(), inside the click.`,
+    `${PREFIX} ${call}: this Tone.js object plays in another AudioContext than the toolkit, so you may hear nothing. ` +
+      'Make your Tone.js instruments after useTone(Tone, audio), inside the click. ' +
+      'Tone.Transport, Tone.Destination and Tone.context also stay on that other AudioContext: ' +
+      'use Tone.getTransport(), Tone.getDestination() and Tone.getContext() instead.',
   );
 }
 

@@ -14,9 +14,9 @@
  *
  * Student guide: docs/students/tonejs.md.
  */
-export { useTone, TONE_SCRIPT } from './link.js';
-export { FRAME_TAU, LOST_TAU, mapSignal, RETURN_TAU, TEMPO_EVERY } from './signal.js';
-export { DEFAULT_DURATION, DEFAULT_NOTE, mapEvent, MIN_GAP } from './event.js';
+export { useTone } from './link.js';
+export { mapSignal } from './signal.js';
+export { mapEvent } from './event.js';
 export type {
   CrossingOptions,
   EventCallback,
@@ -26,9 +26,9 @@ export type {
   SignalCallback,
   SignalOptions,
   SignalTarget,
+  ToneEventTarget,
   ToneInstrumentLike,
   ToneLike,
   ToneNote,
   TonePlayerLike,
-  TriggerTarget,
 } from './types.js';
