@@ -215,6 +215,37 @@ export interface BioEventMap {
 export type Unsubscribe = () => void;
 
 // ---------------------------------------------------------------------------
+// Crossings: an Event when a signal passes a level you choose (Bio.onCross)
+// ---------------------------------------------------------------------------
+
+/** Which crossings to listen to: rising past the level, falling past it, or both. */
+export type CrossDirection = 'up' | 'down' | 'both';
+
+export interface CrossOptions {
+  /** The level, 0–1 on the signal's own range (the same scale as Bio.n()). */
+  level: number;
+  /** 'up' (default): the signal rises past the level. 'down': it falls past it. 'both': either way. */
+  direction?: CrossDirection;
+  /**
+   * How far past the level, 0–1, the signal has to go to count as crossing.
+   * Default 0.02 (CROSS_MARGIN). It must come back as far on the other side
+   * before it can cross again, so a signal that wobbles around the level
+   * fires once, not again and again.
+   */
+  margin?: number;
+}
+
+/** A signal crossed a level (CONTEXT.md: Crossing). */
+export interface CrossEvent extends BioEventBase {
+  signal: ReadableName;
+  level: number;
+  /** Which way it went. */
+  direction: 'up' | 'down';
+  /** The signal's 0–1 value when it crossed. */
+  value: number;
+}
+
+// ---------------------------------------------------------------------------
 // Core: connect() returns a Bio (ticket T01)
 // ---------------------------------------------------------------------------
 
@@ -257,6 +288,16 @@ export interface Bio {
   /** Why this signal is lost, or null when it is live. */
   lost(name: SignalName): LostReason | null;
   on<E extends EventName>(event: E, callback: (event: BioEventMap[E]) => void): Unsubscribe;
+  /**
+   * Call back each time a signal crosses a level, 0–1 (CONTEXT.md: Crossing).
+   * Nothing fires for where the signal starts, nor while it is lost.
+   *
+   * ```js
+   * bio.onCross('calm', 0.7, (e) => bell(e.time));                       // calm rises past 0.7
+   * bio.onCross('bpm', { level: 0.5, direction: 'both' }, (e) => console.log(e.direction));
+   * ```
+   */
+  onCross(signal: ReadableName, level: number | CrossOptions, callback: (event: CrossEvent) => void): Unsubscribe;
   onFrame(callback: (frame: BioFrame) => void): Unsubscribe;
   onStatus(callback: (status: BioStatus) => void): Unsubscribe;
   /** Seconds. performance.now() / 1000 by default; startAudio() switches it to the AudioContext clock. */
@@ -398,11 +439,22 @@ export interface Mapping {
   enabled?: boolean;
 }
 
-/** One event to one instrument trigger. */
+/**
+ * One event to one instrument trigger. The event can be a signal crossing a
+ * level: give a signal in `from` and the `level` (CONTEXT.md: Crossing), like
+ * { "from": "calm", "level": 0.7, "direction": "up", "to": "bell" }.
+ */
 export interface EventMapping {
   /** Shown to students instead of "heartbeat → beat". Optional. */
   name?: string;
-  from: EventName;
+  /** An event, or a signal: then the trigger fires each time the signal crosses `level`. */
+  from: EventName | ReadableName;
+  /** Signals only, and needed for them: the level to cross, 0–1. */
+  level?: number;
+  /** Signals only: 'up' (default), 'down' or 'both'. */
+  direction?: CrossDirection;
+  /** Signals only: how far past the level the signal must go. Default 0.02 (CROSS_MARGIN). */
+  margin?: number;
   /** An instrument trigger name. */
   to: string;
   /** Default true. */

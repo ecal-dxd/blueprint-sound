@@ -5,6 +5,8 @@ import type {
   BioStatus,
   ConnectOptions,
   ConnectionStatus,
+  CrossEvent,
+  CrossOptions,
   EventName,
   LostReason,
   ReadableName,
@@ -19,6 +21,7 @@ import { SIGNALS } from '../contracts.js';
 import { LOST_ON_DETACH, normalise, rangeOf, stateIdOf } from '../schema/index.js';
 import { FakeSimDataSocket } from '../fake/fake-socket.js';
 import { Smoother } from './smoother.js';
+import { watchCross } from './cross.js';
 import { demoPreset, resolveUrl } from './url.js';
 
 /** The part of the WebSocket interface the core uses. FakeSimDataSocket has it too. */
@@ -179,6 +182,10 @@ export class BioCore implements Bio {
 
   on<E extends EventName>(event: E, callback: (event: BioEventMap[E]) => void): Unsubscribe {
     return this.listen(event, callback);
+  }
+
+  onCross(signal: ReadableName, level: number | CrossOptions, callback: (event: CrossEvent) => void): Unsubscribe {
+    return watchCross(this, signal, level, callback);
   }
 
   onFrame(callback: (frame: BioFrame) => void): Unsubscribe {

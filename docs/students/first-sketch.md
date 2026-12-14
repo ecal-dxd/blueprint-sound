@@ -74,6 +74,24 @@ Several Scenes at once, with volume, pause and crossfades that follow the body's
   draw();
 ```
 
+## 6. When a signal crosses a level
+
+A [crossing](glossary.md#crossing) is an event you make yourself: pick a signal and a level from 0 to 1. Add this before `</script>`:
+
+```js
+  bio.onCross('calm', 0.7, (e) => console.log('calmer', e.value));
+```
+
+It writes "calmer" each time calm rises past 0.7. For the other way, write `{ level: 0.7, direction: 'down' }` instead of `0.7`, and `direction: 'both'` for either way: `e.direction` then says `'up'` or `'down'`. Nothing happens for where the signal starts, only when it crosses. The signal has to go a little past the level (`margin`, 0.02 by default), so a signal that wobbles around 0.7 counts once.
+
+The level is from 0 to 1, like `bio.n()`. For a heart rate of 90 beats per minute, write `BlueprintSound.normalise('bpm', 90)`.
+
+To play a sound on it, put the crossing in your Scene's `"events"`, with the sound it plays in `"to"`:
+
+```json
+{ "from": "calm", "level": 0.7, "direction": "up", "to": "bell" }
+```
+
 ## No internet?
 
 The page loads the toolkit from the internet. On a Wi-Fi without internet, change the first `<script>` line to:

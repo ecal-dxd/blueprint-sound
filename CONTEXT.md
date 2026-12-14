@@ -27,8 +27,12 @@ The state of a signal that no longer carries a live body: SimData is paused, a s
 _Avoid_: dropout, silence, zero (a lost signal is not a signal at zero)
 
 **Event**:
-A moment derived from signals, such as a heartbeat, a breath turn, an EDA burst or a change of state.
+A moment derived from signals, such as a heartbeat, a breath turn, an EDA burst, a change of state or a crossing.
 _Avoid_: trigger, message, cue
+
+**Crossing**:
+An event that happens when a signal passes a level the student chooses (0–1): going up, going down, or both. The signal has to go a small margin past the level, so a signal that wobbles around it counts once.
+_Avoid_: threshold, level event, trigger
 
 ### The sound
 

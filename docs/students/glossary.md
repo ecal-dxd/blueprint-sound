@@ -40,6 +40,11 @@ Example: pause SimData in its own window and listen to the fade. Press **Play** 
 A moment found in the signals, such as a heartbeat, the turn of a breath, an EDA burst or a change of state. SimData sends no events itself: the toolkit finds them. The full list is [below](#the-events).
 Example: the dot that flashes on an event mapping in the player, such as **Breath out → Next chord**.
 
+### Crossing
+
+An event you make yourself: it happens when a signal passes a level you choose, from 0 to 1, going up, going down, or both. The signal has to go a little past the level, so a signal that wobbles around it counts once.
+Example: in your own page, `bio.onCross('calm', 0.7, …)` runs each time calm rises past 0.7 (see [your first sketch](first-sketch.md#6-when-a-signal-crosses-a-level)).
+
 ### Artifact
 
 A sensor problem, not a feeling. SimData can fake three: a **blink**, a **clench** (of the jaw) and a **detach** (a sensor falls off). A detach lasts until someone presses **Reattach sensor** in the player, or **Normalize signals** in SimData.
@@ -166,6 +171,7 @@ The toolkit also works out three values of its own:
 | `stage.change` | SimData's stage name changes, for example when it switches mode. |
 | `artifact.on` | A sensor problem starts: a blink, a clench or a detach. Not a feeling. |
 | `artifact.off` | The sensor problem ends. |
+| a signal and a level | A [crossing](#crossing): the signal passes the level you chose, going up, down or both. |
 
 ## Setup words
 
